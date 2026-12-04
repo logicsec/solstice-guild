@@ -284,7 +284,7 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
         updateSummary();
         copy.append(heading,time,summary);
         const actions=el('div',null,'team-schedule-actions');
-        const share=el('a','Share event','text-link guild-event-flyer-link');
+        const share=el('a','Share event','button gold');
         share.href=flyerUrl;
         share.setAttribute('aria-label','Share event: '+event.title);
         actions.append(share);
