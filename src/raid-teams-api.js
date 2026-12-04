@@ -4,22 +4,40 @@ import {armorySpecs,fetchGuildRoster,fetchForeverGuild,publicRosterProfile,guild
 const roles=['Tank','Healer','Melee DPS','Ranged DPS'];
 const validId=value=>typeof value==='string'&&/^[0-9a-f-]{36}$/.test(value);
 
-export async function guildRoster(env,refresh=false,context={region:'us',guild_slug:'solstice',ruleset:2}){
+const publicRosterRequests = new WeakMap();
+const solsticeRosterContext = {region:'us',guild_slug:'solstice',ruleset:2};
+
+export async function publicGuildRoster(env,refresh=false,context=solsticeRosterContext){
   const region=context.region||'us',guildSlug=context.guild_slug;
   if(!guildSlug)return {guild:'',characters:[],source:'unlinked',updatedAt:null};
   const cacheKey=region==='us'&&guildSlug==='solstice'?'solstice':region+':'+guildSlug;
   const allowLinked=region==='us'&&guildSlug==='solstice'&&context.ruleset===2;
   const db=env.DB;
   const cached=await db.prepare('SELECT payload,updated_at FROM guild_roster_snapshots WHERE guild_slug=?').bind(cacheKey).first();
-  let data;
-  if(cached&&Date.now()-cached.updated_at<(refresh?30000:300000))data=JSON.parse(cached.payload);
-  else try{
-    data=await fetchGuildRoster(env,{region,guildSlug});
-    await db.prepare('INSERT INTO guild_roster_snapshots(guild_slug,payload,updated_at) VALUES(?,?,?) ON CONFLICT(guild_slug) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at').bind(cacheKey,JSON.stringify(data),Date.now()).run();
-  }catch{
-    if(cached&&Date.now()-cached.updated_at<86400000)data={...JSON.parse(cached.payload),warning:'Blizzard is unavailable. Showing the last synced guild roster.'};
-    else data={guild:context.guild_name||guildSlug,characters:[],source:allowLinked?'linked':'unavailable',updatedAt:null,warning:allowLinked?'Full Blizzard guild roster is unavailable. Showing site-linked characters; refresh to try again.':'Guild roster is unavailable. Refresh to try again.'};
+  if(cached&&Date.now()-cached.updated_at<(refresh?30000:300000))return JSON.parse(cached.payload);
+  let requests=publicRosterRequests.get(db);
+  if(!requests){requests=new Map();publicRosterRequests.set(db,requests);}
+  if(!requests.has(cacheKey)){
+    const request=(async()=>{
+      try{
+        const data=await fetchGuildRoster(env,{region,guildSlug});
+        await db.prepare('INSERT INTO guild_roster_snapshots(guild_slug,payload,updated_at) VALUES(?,?,?) ON CONFLICT(guild_slug) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at').bind(cacheKey,JSON.stringify(data),Date.now()).run();
+        return data;
+      }catch{
+        if(cached&&Date.now()-cached.updated_at<86400000)return {...JSON.parse(cached.payload),warning:'Blizzard is unavailable. Showing the last synced guild roster.'};
+        return {guild:context.guild_name||guildSlug,characters:[],source:allowLinked?'linked':'unavailable',updatedAt:null,warning:allowLinked?'Full Blizzard guild roster is unavailable. Showing site-linked characters; refresh to try again.':'Guild roster is unavailable. Refresh to try again.'};
+      }
+    })().finally(()=>requests.delete(cacheKey));
+    requests.set(cacheKey,request);
   }
+  return {...await requests.get(cacheKey)};
+}
+
+export async function guildRoster(env,refresh=false,context=solsticeRosterContext){
+  const data=await publicGuildRoster(env,refresh,context);
+  if(!context.guild_slug)return data;
+  const db=env.DB,region=context.region||'us';
+  const allowLinked=region==='us'&&context.guild_slug==='solstice'&&context.ruleset===2;
   const linked=(await db.prepare(`SELECT slug,name,class_name,spec,role,member FROM armory_links`).bind().all()).results;
   const manual=(await db.prepare('SELECT name,class_name,spec,role,member FROM raid_characters').bind().all()).results;
   const bySlug=new Map(linked.map(row=>[row.slug,row]));

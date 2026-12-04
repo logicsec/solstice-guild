@@ -3,6 +3,7 @@ import { armorySpecs, findForeverCharacter, linkedRosterProfiles, publicRosterPr
 import { articleMarkup, startArticleEditor } from './article-editor.js';
 import { flyerCharacterRoles, flyerRsvpIsOpen, publicEventDetails, saveFlyerRsvp } from './guild-events.js';
 import { raidInstance } from './raid-loot.js';
+import { publicGuildRoster } from './raid-teams-api.js';
 import { raidReserves } from './reserves.js';
 import { sameOriginWrite } from './auth.js';
 
@@ -24,7 +25,7 @@ export function canEditArticles(env, session) {
 }
 
 function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid' } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-event-roster-specs"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-character-suggestions"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
@@ -124,6 +125,22 @@ export async function publicEventPage(request, env, url, flyerId, session, raidR
     return response;
   };
   const event = await publicEventDetails(env.DB, flyerId);
+  if ((request.method === 'GET' || request.method === 'HEAD') && url.searchParams.has('suggest')) {
+    const reply = (characters, status = 200) => Response.json({ characters }, {
+      status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' },
+    });
+    if (!event || !flyerRsvpIsOpen(event)) return reply([], 404);
+    const query = url.searchParams.get('suggest').trim().toLowerCase();
+    if (query.length < 2 || query.length > 61 || !/^[\p{L} -]+$/u.test(query)) return reply([]);
+    const words = query.split(/[ -]+/).filter(Boolean);
+    if (!words.length) return reply([]);
+    const roster = await publicGuildRoster(env);
+    const matches = roster.characters.filter(({ name }) => {
+      const nameParts = name.toLowerCase().split(/[ -]+/);
+      return words.every(word => nameParts.some(part => part.startsWith(word)));
+    });
+    return reply(matches.slice(0, 8).map(({ name, className }) => ({ name, className })));
+  }
   if (!event) return respond('Event unavailable',
     '<main class="article-page"><h1>Event unavailable</h1><p>This event may have been deleted or cancelled.</p><a class="text-link" href="/">Back to Solstice</a></main>', 404);
 
@@ -217,10 +234,15 @@ function publicRaiderIcon(className, spec) {
 }
 
 function flyerRsvpForm(path, query, character, approvalRequired) {
-  return `<form action="${path}#event-rsvp" method="get" class="public-event-form">
-    <label>Character name<input name="character" type="search" placeholder="First Last" value="${escape(query)}" maxlength="61" required></label>
+  return `<form id="event-character-search" action="${path}#event-rsvp" method="get" class="public-event-form">
+    <div class="public-event-character-picker">
+      <label>Character name<input name="character" type="search" placeholder="First Last" value="${escape(query)}" maxlength="61" autocomplete="off" aria-controls="event-character-matches" required></label>
+      <ul id="event-character-matches" aria-label="Matching characters" hidden></ul>
+      <div role="status" aria-live="polite" class="public-event-character-status"></div>
+    </div>
     <button class="button outline" type="submit">Find character</button>
   </form>
+  <script>(${enhanceFlyerCharacterSearch.toString()})();</script>
   ${character ? `<form action="${path}#event-rsvp" method="post" class="public-event-form">
     <input type="hidden" name="character" value="${escape(character.slug)}">
     <p><strong>${escape(character.name)}</strong> · ${escape(character.className)}</p>
@@ -232,6 +254,78 @@ function flyerRsvpForm(path, query, character, approvalRequired) {
     </select></label>
     <button class="button gold" type="submit">${approvalRequired ? 'Request RSVP' : 'Save RSVP'}</button>
   </form>` : ''}`;
+}
+
+function enhanceFlyerCharacterSearch() {
+  const form = document.getElementById('event-character-search');
+  const input = form.elements.character;
+  const list = document.getElementById('event-character-matches');
+  const status = form.querySelector('[role="status"]');
+  let timer;
+  let request;
+
+  function close() {
+    clearTimeout(timer);
+    request?.abort();
+    list.replaceChildren();
+    list.hidden = true;
+    status.textContent = '';
+  }
+
+  input.addEventListener('input', () => {
+    close();
+    const query = input.value.trim();
+    if (query.length < 2) return;
+    timer = setTimeout(async () => {
+      const pending = new AbortController();
+      request = pending;
+      const url = new URL(form.action);
+      url.searchParams.set('suggest', query);
+      try {
+        const response = await fetch(url, { signal: pending.signal });
+        if (!response.ok) return;
+        const { characters } = await response.json();
+        if (pending.signal.aborted) return;
+        list.replaceChildren(...characters.map(character => {
+          const item = document.createElement('li');
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = character.name + ' · ' + character.className;
+          button.addEventListener('click', () => {
+            input.value = character.name;
+            close();
+            form.requestSubmit();
+          });
+          item.append(button);
+          return item;
+        }));
+        list.hidden = !characters.length;
+        status.textContent = characters.length
+          ? characters.length + (characters.length === 1 ? ' matching character' : ' matching characters')
+          : 'No matching guild characters. Enter the full name to search the Armory.';
+      } catch {
+        if (!pending.signal.aborted) status.textContent = 'Enter the full name to search the Armory.';
+      }
+    }, 250);
+  });
+
+  form.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !list.hidden) {
+      event.preventDefault();
+      close();
+      input.focus();
+    } else if (event.key === 'ArrowDown' && event.target === input && !list.hidden) {
+      event.preventDefault();
+      list.querySelector('button')?.focus();
+    }
+  });
+  list.addEventListener('pointerdown', event => {
+    if (event.target.closest('button')) event.preventDefault();
+  });
+  form.addEventListener('focusout', event => {
+    if (!form.contains(event.relatedTarget)) close();
+  });
+  form.addEventListener('submit', close);
 }
 
 export async function publicRaidPage(env, id, roles, session, requested) {

@@ -576,6 +576,11 @@ body:has(> .guild-home) { background: var(--surface); }
 .public-event-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; }
 .public-event-form p { flex-basis: 100%; margin: 0; }
 .public-event-form label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
+.public-event-character-picker { position: relative; }
+#event-character-matches { position: absolute; top: 100%; inset-inline-start: 0; z-index: 2; min-width: 100%; width: max-content; max-width: min(80vw, 20rem); list-style: none; padding: 4px; margin: 4px 0 0; border: 1px solid var(--line); border-radius: 8px; background: var(--field); box-shadow: 0 6px 18px #0005; }
+#event-character-matches button { width: 100%; border: 0; background: transparent; color: var(--ink); text-align: left; border-radius: 5px; padding: 7px 9px; font: inherit; font-size: 13px; cursor: pointer; }
+#event-character-matches button:is(:hover,:focus-visible) { background: var(--hover); color: var(--gold); }
+.public-event-character-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .public-event-form :is(input,select) { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px; min-height: 34px; padding: 6px 10px; }
 .public-raid .public-raid-sections { display: grid; gap: clamp(22px,3vw,36px); }
 .public-raid-section { min-width: 0; display: grid; gap: 12px; }
