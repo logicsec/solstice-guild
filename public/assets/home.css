@@ -115,15 +115,14 @@ footer { border-top: 1px solid var(--line); border-bottom: 0; color: var(--muted
 .guild-app .raid-sidebar button[aria-current=true] { background: #1a1d20; color: var(--gold); }
 .guild-app .raid-shell p { color: var(--muted); }
 .guild-app .raid-form label :is(input,select,textarea) { background: #1a1d20; border-color: var(--line); }
-.raid-event-summary { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
-.raid-event-overview-main { min-width: 0; }
-.raid-event-overview-sidebar { display: grid; gap: 16px; min-width: 0; }
+.raid-event-summary { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr); gap: 20px; align-items: start; margin-block: 10px; }
+.raid-event-overview-main, .raid-event-overview-sidebar { display: grid; gap: 16px; min-width: 0; }
+.guild-app .raid-event-summary :is(.raid-event-overview-main, .raid-event-overview-sidebar, #raidOverviewIssues) > .raid-card { margin: 0; padding: 14px; min-width: 0; }
 #raidOverviewIssues:empty { display: none; }
-.guild-app #raidOverviewIssues .comp-issues { margin: 0; }
 .raid-detail-tabs:not([hidden]) { display: flex; gap: 8px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
 .raid-detail-tabs a { border-bottom: 2px solid transparent; color: var(--muted); padding: 9px 14px; font-size: 13px; font-weight: 650; }
 .raid-detail-tabs a:is([aria-current="page"],:hover) { border-color: var(--gold); color: var(--gold); }
-#raidDetail #raidSignup { width: 100%; max-width: none; margin: 0; }
+#raidDetail #raidSignup { width: 100%; max-width: none; }
 @media (max-width: 900px) {
   .raid-event-summary { grid-template-columns: minmax(0, 1fr) 270px; gap: 12px; }
 }
