@@ -572,17 +572,33 @@ body:has(> .guild-home) { background: var(--surface); }
 .public-event-banner .eyebrow { color: var(--gold); font-size: 11px; }
 .public-event-banner .public-event-time { color: var(--ink); font-weight: 600; }
 .public-event-layout { display: grid; gap: 16px; padding-top: 20px; }
-.public-event-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.public-event-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
 .public-event-tabs a {
-  padding: 7px 12px; border: 1px solid var(--line); border-radius: 7px;
-  background: var(--field); color: var(--muted); font-size: 13px; font-weight: 650;
+  padding: 9px 14px; border-bottom: 2px solid transparent; color: var(--muted); font-size: 13px; font-weight: 650;
 }
-.public-event-tabs a[aria-current="page"] {
-  border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
-  background: color-mix(in srgb, var(--gold) 11%, var(--field)); color: var(--gold);
-}
+.public-event-tabs a[aria-current="page"] { border-color: var(--gold); color: var(--gold); }
 .public-event-tabs a:hover { color: var(--gold); }
 .public-event-tabs .public-event-manage { margin-inline-start: auto; }
+.public-event-summary { border: 1px solid var(--line); border-radius: 8px; background: var(--container); overflow: hidden; }
+.public-event-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line); }
+.public-event-metric { min-width: 0; padding: 12px 14px 10px; background: var(--container); }
+.public-event-metric-label { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.public-event-metric strong { color: var(--team-role-color, var(--ink)); font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.public-event-metric-target { margin-inline-start: 4px; color: var(--muted); font-size: 13px; }
+.public-event-metric progress { display: block; width: 100%; margin-top: 3px; height: 5px; accent-color: var(--team-role-color, var(--gold)); }
+.public-event-shortfall { margin: 0; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--gold); font-size: 13px; }
+.public-event-panel.public-event-rsvp-disclosure { padding-block: 0; }
+.public-event-signup-row { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 11px 0; list-style: none; cursor: pointer; }
+.public-event-signup-row::-webkit-details-marker { display: none; }
+.public-event-signup-row > span:first-child { font-size: 14px; }
+.public-event-signup-row .button { flex: none; }
+.public-event-rsvp-body { border-top: 1px solid var(--line); padding: 14px 0 18px; }
+.public-event-rsvp-body > p:not([role]) { margin: 0; font-size: 13px; color: var(--muted); }
+.public-event-rsvp-body [role="alert"] { color: var(--theme-danger-text-emphasis); }
+@media (max-width: 620px) {
+  .public-event-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .public-event-metric:last-child { grid-column: 1 / -1; }
+}
 .public-event-panel { min-width: 0; padding: clamp(14px, 3vw, 22px); border-radius: 8px; }
 .public-event-panel h2 { margin: 0 0 12px; font: 650 clamp(18px, 2.5vw, 22px)/1.2 var(--site-font); }
 .public-event-details p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
