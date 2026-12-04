@@ -132,6 +132,22 @@ function parseTalents(data) {
   }));
 }
 
+export async function findForeverCharacter(env, query) {
+  const slug = profileSlug(query);
+  if (!slug) return { error: 'Enter your character’s first and last name.', status: 400 };
+  try {
+    const response = await requestCharacterProfile(await battleNetToken(env), slug, '', 5000);
+    if (response.status === 404) return { error: 'Character not found. Check the full name and try again.', status: 404 };
+    if (response.ok) {
+      const profile = await response.json();
+      const name = [localized(profile.name), localized(profile.surname)].filter(Boolean).join(' ');
+      const className = localized(profile.character_class?.name);
+      if (name && Object.hasOwn(armorySpecs, className)) return { character: { slug, name, className } };
+    }
+  } catch { /* Keep the flyer available when Armory is unreachable. */ }
+  return { error: 'Armory search is temporarily unavailable. Please try again.', status: 503 };
+}
+
 async function loadCharacter(env, slug, region = 'us') {
   const token = await battleNetToken(env);
   const requestProfile = suffix => requestCharacterProfile(token,slug,suffix,10000,region);

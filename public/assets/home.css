@@ -557,6 +557,13 @@ body:has(> .guild-home) { background: var(--surface); }
 .public-raid-banner h1 { font-size: clamp(38px, 6vw, 68px); overflow-wrap: anywhere; }
 .public-raid-banner p + p { margin-top: 4px; }
 .public-raid-banner .home-banner-content > p:last-child { max-width: 72ch; margin-top: 8px; color: var(--muted); }
+.public-event-details { padding-block: clamp(24px, 4vw, 48px); }
+.public-event-details p { max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.public-event-rsvp { scroll-margin-top: 72px; }
+.public-event-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; }
+.public-event-form p { flex-basis: 100%; margin: 0; }
+.public-event-form label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
+.public-event-form :is(input,select) { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px; min-height: 34px; padding: 6px 10px; }
 .public-raid .public-raid-sections { display: grid; gap: clamp(22px,3vw,36px); }
 .public-raid-section { min-width: 0; display: grid; gap: 12px; }
 .public-raid .public-raid-section h2 { margin: 0; font-size: clamp(23px, 3vw, 34px); }
@@ -1453,6 +1460,9 @@ body:has(> :is(.editor,.chronicle-article)) .site-header .discord { background: 
   white-space: nowrap;
 }
 .guild-event-actions button { width: 84px; }
+.guild-event-flyer-link { margin: 0; font-size: 11px; white-space: nowrap; }
+.guild-event-signups { font-size: 12px; color: var(--muted); }
+.guild-event-signups ul { margin: 5px 0 0; padding-inline-start: 18px; }
 .guild-app .guild-events-agenda > .guild-events-status button { padding-inline: 8px; }
 .guild-app .guild-event-actions button:not(.raid-control-danger) {
   border: 1px solid var(--line);
@@ -2200,3 +2210,18 @@ body.guild-dashboard-active #raidPanel > .raid-content {
 .guild-dashboard-top .guild-dashboard-totals > div { background: #17181ead; border: 1px solid #29303666; }
 .guild-dashboard-top > .guild-upcoming-events { background: #1e1f27f2; }
 @media(max-width:1050px) { body.guild-dashboard-active #raidPanel > .raid-content { background-size: 100% 380px,100% 380px,100% 380px; } }
+
+/* Event titles link to their flyers. Unoccupied calendar space still selects the date. */
+.guild-event-title-link, .guild-calendar-preview[href] { color: inherit; }
+.guild-event-title-link:hover, .guild-calendar-preview[href]:hover { color: var(--gold); text-decoration: underline; }
+.guild-calendar-cell { position: relative; min-width: 0; min-height: 100px; padding: 37px 7px 7px; }
+.guild-app #raidList .guild-events-calendar .guild-calendar-cell > button { position: absolute; inset: 0; width: 100%; height: 100%; }
+.guild-calendar-cell .guild-calendar-previews { position: relative; pointer-events: none; }
+.guild-calendar-cell .guild-calendar-preview[href] { pointer-events: auto; }
+.team-schedule-events { margin-top: 24px; }
+.team-schedule-events h3 { margin-bottom: 10px; }
+.team-schedule-events time { display: block; color: var(--muted); font-size: 13px; }
+.team-schedule-events details { margin-top: 12px; }
+@media (max-width: 600px) {
+  .guild-calendar-cell { min-height: 72px; padding: 28px 3px 4px; }
+}

@@ -71,6 +71,15 @@ export async function raidTeamsApi(request,env,url,session){
       return reply({teams:results});
     }
     await ensureTeamRaidSchedule(db,teamId);
+    if(url.searchParams.get('section')==='events'){
+      const {results}=await db.prepare(`SELECT id,flyer_id,title,starts_at,state,
+        json_extract(settings,'$.endsAt') AS ends_at,
+        (SELECT COUNT(*) FROM raid_signups WHERE raid_id = raids.id AND status = 'Going') AS signups
+        FROM raids WHERE json_extract(settings,'$.team.id') = ? AND state <> 'Cancelled'
+        AND (state = 'Open' OR owner = ? OR EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = raids.id AND member = ?))
+        ORDER BY starts_at,id`).bind(teamId,user,user).all();
+      return reply({events:results});
+    }
     const roster=await guildRoster(env,false,team);
     const members=await membersFor(db,teamId,roster);
     if(url.searchParams.get('section')==='professions'){

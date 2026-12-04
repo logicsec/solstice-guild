@@ -19,6 +19,7 @@ export function createSchedulePicker({ label, optional = false }) {
   const localDay = date => new Date(date.getFullYear(),date.getMonth(),date.getDate());
   const monthOf = (date, offset = 0) => new Date(date.getFullYear(),date.getMonth()+offset,1);
   let selectedDay;
+  let originalDate;
   let month;
   const element = make('div',null,'raid-schedule');
   const dateField = make('fieldset',null,'raid-date-field');
@@ -80,10 +81,7 @@ export function createSchedulePicker({ label, optional = false }) {
     for (let day = 1; day <= last; day++) {
       const date = new Date(month.getFullYear(),month.getMonth(),day);
       const cell = button(day,()=>{
-        selectedDay = date;
-        summary.textContent = dayLabel.format(date);
-        timeField.disabled = false;
-        if (clear) clear.hidden = false;
+        selectDay(date);
         picker.open = false;
         summary.focus();
       },dayLabel.format(date));
@@ -99,8 +97,23 @@ export function createSchedulePicker({ label, optional = false }) {
     draw();
   });
 
+  function selectDay(date) {
+    selectedDay = localDay(date);
+    summary.textContent = dayLabel.format(date);
+    timeField.disabled = false;
+    if (clear) clear.hidden = false;
+  }
+  function setValue(date) {
+    originalDate = date;
+    selectDay(date);
+    const hours = date.getHours();
+    hour.value = String(hours % 12 || 12);
+    minute.value = String(date.getMinutes()).padStart(2,'0');
+    period.value = hours >= 12 ? 'PM' : 'AM';
+  }
   function reset() {
     selectedDay = undefined;
+    originalDate = undefined;
     summary.textContent = 'Choose a date';
     picker.open = false;
     timeField.disabled = optional;
@@ -110,6 +123,8 @@ export function createSchedulePicker({ label, optional = false }) {
     if (!selectedDay || !minute.checkValidity()) return null;
     const hours = Number(hour.value)%12 + (period.value === 'PM' ? 12 : 0);
     const minutes = Number(minute.value);
+    if (originalDate && +localDay(originalDate) === +selectedDay &&
+        originalDate.getHours() === hours && originalDate.getMinutes() === minutes) return new Date(originalDate);
     const date = new Date(selectedDay);
     date.setHours(hours,minutes,0,0);
     return date.getHours() === hours && date.getMinutes() === minutes ? date : null;
@@ -121,5 +136,5 @@ export function createSchedulePicker({ label, optional = false }) {
       summary.focus();
     }
   }
-  return { element, value, focus, reset, hasDate: () => Boolean(selectedDay) };
+  return { element, value, focus, reset, setValue, hasDate: () => Boolean(selectedDay) };
 }

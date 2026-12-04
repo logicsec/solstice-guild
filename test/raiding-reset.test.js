@@ -33,10 +33,13 @@ test('Raiding reset clears raid data once and preserves guild characters, events
     let migrated=openSqlite(file);
     for(const table of ['raids','raid_signups','raid_prep','raid_reserves','raid_log_links','raid_log_cache','raid_loot_awards','raid_loot_tables'])assert.equal(migrated.prepare('SELECT COUNT(*) AS n FROM '+table).bind().first().n,0,table);
     for(const table of ['raid_characters','guild_events','guild_event_signups','gear_builds'])assert.equal(migrated.prepare('SELECT COUNT(*) AS n FROM '+table).bind().first().n,1,table);
+    const flyer = migrated.prepare('SELECT flyer_id FROM guild_events WHERE id = ?').bind('event').first();
+    assert.match(flyer.flyer_id,/^[0-9a-f]{32}$/);
     migrated.close();
     const after=new DatabaseSync(file);after.exec(raid);after.close();
     migrated=openSqlite(file);
     assert.equal(migrated.prepare('SELECT COUNT(*) AS n FROM raids').bind().first().n,1,'reset is never repeated on restart');
+    assert.equal(migrated.prepare('SELECT flyer_id FROM guild_events WHERE id = ?').bind('event').first().flyer_id,flyer.flyer_id);
     migrated.close();
   }finally{rmSync(directory,{recursive:true,force:true});}
 });
