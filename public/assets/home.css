@@ -572,25 +572,10 @@ body:has(> .guild-home) { background: var(--surface); }
 .public-event-banner .eyebrow { color: var(--gold); font-size: 11px; }
 .public-event-banner .public-event-time { color: var(--ink); font-weight: 600; }
 .public-event-layout { display: grid; gap: 16px; padding-top: 20px; }
-.public-event-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.public-event-tabs a {
-  padding: 7px 12px; border: 1px solid var(--line); border-radius: 7px;
-  background: var(--field); color: var(--muted); font-size: 13px; font-weight: 650;
-}
-.public-event-tabs a[aria-current="page"] {
-  border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
-  background: color-mix(in srgb, var(--gold) 11%, var(--field)); color: var(--gold);
-}
-.public-event-tabs a:hover { color: var(--gold); }
-.public-event-tabs .public-event-manage { margin-inline-start: auto; }
 .public-event-panel { min-width: 0; padding: clamp(14px, 3vw, 22px); border-radius: 8px; }
 .public-event-panel h2 { margin: 0 0 12px; font: 650 clamp(18px, 2.5vw, 22px)/1.2 var(--site-font); }
 .public-event-details p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .public-event-rsvp { scroll-margin-top: 24px; }
-.public-event-rsvp h3 { margin: 0 0 6px; font-size: 15px; }
-.public-event-rsvp > p:not([role]), .public-event-waitlist p { margin: 0; font-size: 13px; color: var(--muted); }
-.public-event-waitlist { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
-.public-event-waitlist > .button { margin-top: 4px; }
 .public-event-rsvp > p[role] { padding: 8px 10px; border-radius: 6px; background: color-mix(in srgb, var(--gold) 9%, var(--field)); }
 .public-event-roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 10px; }
 .public-event-role { padding: 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); }
