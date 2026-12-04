@@ -1,7 +1,6 @@
 import {ensureTeamRaidSchedule} from './team-schedules.js';
 import { sameOriginWrite } from './auth.js';
 import { armorySpecs, findForeverCharacter } from './armory.js';
-import { saveRaidSignup } from './raid-signups.js';
 
 export const eventTypes = {
   Raid: 'var(--theme-primary)' ,
@@ -15,11 +14,11 @@ const eventCreator = `COALESCE(event.creator_name, (
 )) AS created_by`;
 
 export function publicEventDetails(db, flyerId) {
-  return db.prepare(`SELECT id, title, type, starts_at, ends_at, description, ${eventCreator},
+  return db.prepare(`SELECT id, owner, title, type, starts_at, ends_at, description, ${eventCreator},
       NULL AS team_name, NULL AS instance, NULL AS size, 'Open' AS state, NULL AS settings
     FROM guild_events AS event WHERE flyer_id = ?1
     UNION ALL
-    SELECT id, title, 'Raid', starts_at, json_extract(settings, '$.endsAt'), notes, ${eventCreator},
+    SELECT id, owner, title, 'Raid', starts_at, json_extract(settings, '$.endsAt'), notes, ${eventCreator},
       json_extract(settings, '$.team.name'), instance, size, state, settings
     FROM raids AS event WHERE flyer_id = ?1 AND state IN ('Open', 'Locked')
     LIMIT 1`).bind(flyerId).first();
@@ -52,18 +51,9 @@ export async function saveFlyerRsvp(env, event, session, form) {
   const guest = 'flyer:' + slug;
   let result;
   if (event.type === 'Raid') {
-    if (member) {
-      result = await saveRaidSignup(db, event, JSON.parse(event.settings || '{}'), member, {
-        character: name, className, role, status: 'Going', flyerSpec: spec,
-      });
-    } else {
-      result = await db.prepare(`INSERT INTO raid_signups (raid_id, member, character, class_name, role, status, flyer_spec)
-        SELECT id, ?, ?, ?, ?, 'Pending', ? FROM raids
-        WHERE id = ? AND state = 'Open' AND starts_at > ?
-        AND NOT EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = raids.id AND character = ? COLLATE NOCASE)
-        AND (SELECT COUNT(*) FROM raid_signups WHERE raid_id = raids.id AND member LIKE 'flyer:%') < 100
-        ON CONFLICT DO NOTHING`).bind(guest, name, className, role, spec, event.id, now, name).run();
-    }
+    result = await saveFlyerRaidRequest(db, event.id, {
+      member, guest, name, className, role, spec, status: 'Pending',
+    });
   } else {
     result = await db.prepare(`INSERT INTO guild_event_signups (event_id, member, character, class_name, role, spec)
       SELECT id, ?, ?, ?, ?, ? FROM guild_events
@@ -74,8 +64,43 @@ export async function saveFlyerRsvp(env, event, session, form) {
         class_name = excluded.class_name, role = excluded.role, spec = excluded.spec
       WHERE ? IS NOT NULL`).bind(member ?? guest, name, className, role, spec, event.id, now, member ?? guest, name, member ?? null, member ?? null).run();
   }
-  return result.meta.changes ? { pending: !member && event.type === 'Raid' } : {
+  return result.meta.changes ? { pending: event.type === 'Raid' } : {
     character, error: 'The RSVP could not be saved. This character may already be signed up, or sign-ups may be closed.', status: 409,
+  };
+}
+
+function saveFlyerRaidRequest(db, raidId, {member, guest, name, className, role, spec, status}) {
+  return db.prepare(`INSERT INTO raid_signups (raid_id, member, character, class_name, role, status, flyer_spec)
+    SELECT id, ?1, ?2, ?3, ?4, ?5, ?6 FROM raids
+    WHERE id = ?7 AND state = 'Open' AND starts_at > ?8
+    AND NOT EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = raids.id AND member <> ?1 AND character = ?2 COLLATE NOCASE)
+    AND (?9 IS NOT NULL OR (SELECT COUNT(*) FROM raid_signups WHERE raid_id = raids.id AND member LIKE 'flyer:%') < 100)
+    ON CONFLICT (raid_id, member) DO UPDATE SET character = excluded.character, class_name = excluded.class_name,
+      role = excluded.role, status = excluded.status, flyer_spec = excluded.flyer_spec, group_no = NULL,
+      assignment = '', readiness = '{}', readiness_note = '', reviewed_at = NULL
+    WHERE ?9 IS NOT NULL AND raid_signups.status = 'Declined'`)
+    .bind(member ?? guest, name, className, role, status, spec ?? null, raidId, new Date().toISOString(), member ?? null).run();
+}
+
+export async function flyerWaitlistCharacters(db, member) {
+  const {results} = await db.prepare(`SELECT name, class_name, role, spec FROM armory_links WHERE member = ?1
+    UNION ALL SELECT c.name, c.class_name, c.role, c.spec FROM raid_characters c WHERE c.member = ?1
+    AND NOT EXISTS (SELECT 1 FROM armory_links a WHERE a.member = c.member AND a.name = c.name COLLATE NOCASE)
+    ORDER BY name COLLATE NOCASE`).bind(member).all();
+  return results.filter(char => Object.hasOwn(armorySpecs, char.class_name) && flyerCharacterRoles(char.class_name).includes(char.role));
+}
+
+export async function joinFlyerWaitlist(env, event, session, form) {
+  if (event.type !== 'Raid' || !flyerRsvpIsOpen(event)) return {error: 'Sign-ups are closed for this raid.', status: 409};
+  const member = session?.discord_id;
+  if (!member) return {error: 'Sign in with Discord to join the waitlist.', status: 401};
+  const saved = (await flyerWaitlistCharacters(env.DB, member)).find(char => char.name === form.get('savedCharacter'));
+  if (!saved) return {error: 'Choose one of your saved characters.', status: 400};
+  const result = await saveFlyerRaidRequest(env.DB, event.id, {
+    member, name: saved.name, className: saved.class_name, role: saved.role, spec: saved.spec || null, status: 'Waitlist',
+  });
+  return result.meta.changes ? {waitlisted: true} : {
+    error: 'This character may already be signed up, or sign-ups may be closed.', status: 409,
   };
 }
 
@@ -116,7 +141,7 @@ export async function guildEventsApi(request, env, url, { discord_id: user, disp
       json_extract(settings, '$.team.id') AS team_id, json_extract(settings, '$.team.name') AS team_name,
       json_extract(settings, '$.teamSchedule.id') IS NOT NULL AS is_recurring,
       CASE WHEN event.owner = ? THEN (
-        SELECT COUNT(*) FROM raid_signups WHERE raid_id = event.id AND status = 'Pending' AND member LIKE 'flyer:%'
+        SELECT COUNT(*) FROM raid_signups WHERE raid_id = event.id AND status = 'Pending'
       ) END AS flyer_pending,
       (SELECT status FROM raid_signups WHERE raid_id = event.id AND member = ?) AS my_status,
       (SELECT COUNT(*) FROM raid_signups WHERE raid_id = event.id AND status = 'Going') AS signups
