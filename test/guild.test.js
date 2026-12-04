@@ -307,9 +307,15 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((await signIn(raidFlyerPath)).headers.get('location'),raidFlyerPath);
   const emptyGroups = await (await send(groupsPath)).text();
   assert.match(emptyGroups,/aria-current="page">Groups<\/a>/);
-  assert.match(emptyGroups,/Group 1 <span>0\/5<\/span>/);
-  assert.match(emptyGroups,/Group 2 <span>0\/5<\/span>/);
-  assert.match(emptyGroups,/Group assignments/);
+  const publicGroup = (html, group) => html.split(`data-group="${group}">`)[1]?.split('</section>')[0] ?? '';
+  for (const group of [1,2]) {
+    const card = publicGroup(emptyGroups,group);
+    assert.match(card,/\(0\/5\)/);
+    assert.match(card,/0%<\/span>/);
+    assert.equal((card.match(/class="public-group-empty"/g) ?? []).length,5);
+  }
+  assert.match(emptyGroups,/Raid Groups/);
+  assert.doesNotMatch(publicGroup(emptyGroups,1),/<button|draggable/);
   assert.doesNotMatch(emptyGroups,/event-character-search|Manage raid|Sign-ups by status|Raid composition/);
   assert.match(await (await send(groupsPath,options)).text(),/>Manage raid<\/a>/);
   assert.match(raidFlyer,/Guild raid night/);
@@ -381,18 +387,20 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((await post('/api/raids/'+inlineId,groupUpdate)).status,200);
   assert.equal((await post('/api/raids/'+inlineId,{...groupUpdate,action:'assignment',assignment:'Private leader note'})).status,200);
   let currentGroups = await (await send(groupsFragment)).text();
-  assert.match(currentGroups,/Group 1 <span>1\/5<\/span><\/h3>\s*<ul>[\s\S]*?Astra Mortis/);
+  assert.match(publicGroup(currentGroups,1),/\(1\/5\)[\s\S]*?Astra Mortis/);
+  assert.match(publicGroup(currentGroups,1),/Buff coverage: 1 of /);
+  assert.equal((publicGroup(currentGroups,1).match(/class="public-group-empty"/g) ?? []).length,4);
   assert.doesNotMatch(currentGroups,/Private leader note|flyer:astra/);
   const saveGroups = {action:'save-groups',changes:[{member:groupUpdate.member,previous:1,group:2}]};
   assert.equal((await post('/api/raids/'+inlineId,saveGroups,member)).status,403);
   assert.equal((await post('/api/raids/'+inlineId,{...saveGroups,
     changes:[...saveGroups.changes,{member:'missing',previous:null,group:2}]})).status,409);
-  assert.match(await (await send(groupsFragment)).text(),/Group 1 <span>1\/5<\/span>/);
+  assert.match(publicGroup(await (await send(groupsFragment)).text(),1),/\(1\/5\)/);
   assert.equal((await post('/api/raids/'+inlineId,saveGroups)).status,200);
   assert.equal((await post('/api/raids/'+inlineId,saveGroups)).status,409);
   currentGroups = await (await send(groupsFragment)).text();
-  assert.match(currentGroups,/Group 1 <span>0\/5<\/span>/);
-  assert.match(currentGroups,/Group 2 <span>1\/5<\/span><\/h3>\s*<ul>[\s\S]*?Astra Mortis/);
+  assert.match(publicGroup(currentGroups,1),/\(0\/5\)/);
+  assert.match(publicGroup(currentGroups,2),/\(1\/5\)[\s\S]*?Astra Mortis/);
   const signedRsvp = await flyerSignup(raidFlyerPath,{character:'guild-tester',spec:'Holy',role:'Healer',cookie:member});
   assert.equal(signedRsvp.status,303);
   assert.match(signedRsvp.headers.get('location'),/rsvp=requested/);

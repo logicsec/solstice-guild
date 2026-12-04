@@ -3,6 +3,7 @@ import { armorySpecs, findForeverCharacter, linkedRosterProfiles, publicRosterPr
 import { articleMarkup, startArticleEditor } from './article-editor.js';
 import { eventAttendanceStatuses, flyerCharacterRoles, flyerRsvpIsOpen, flyerWaitlistCharacters, joinFlyerWaitlist, publicEventAttendance, publicEventDetails, saveFlyerRsvp } from './guild-events.js';
 import { raidInstance } from './raid-loot.js';
+import { compositionBuffs } from './raid-composition.js';
 import { guildRoster, publicGuildRoster } from './raid-teams-api.js';
 import { raidReserves } from './reserves.js';
 import { sameOriginWrite } from './auth.js';
@@ -26,7 +27,7 @@ export function canEditArticles(env, session) {
 }
 
 function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid' } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-event-attendance-buckets"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-public-raid-group-cards"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
@@ -233,7 +234,7 @@ export async function publicEventPage(request, env, url, flyerId, session, raidR
         ${session?.discord_id === event.owner ? `<a class="public-event-manage" href="${escape(manageRaid)}">Manage raid</a>` : ''}
       </nav>` : ''}
       ${viewGroups ? `<section class="news-card public-event-panel" aria-labelledby="event-groups-title">
-        <h2 id="event-groups-title">Group assignments</h2>
+        <h2 id="event-groups-title">${publicGroupIcon('users')}Raid Groups</h2>
         <div id="event-groups">${publicFlyerGroups(players, event.size)}</div>
       </section><script>(${refreshPublicGroups.toString()})();</script>` : `
       <div class="public-event-overview${isRaid ? ' public-event-overview-with-roster' : ''}">
@@ -401,9 +402,9 @@ async function publicFlyerPlayers(db, raidId, assignedOnly) {
   });
 }
 
-function publicFlyerPlayer(player, {showRole = false, showStatus = false} = {}) {
-  const {character, class_name: className, spec, role} = player;
-  const label = [spec, className, showRole ? role : null].filter(Boolean).join(' · ');
+function publicFlyerPlayer(player, {showStatus = false} = {}) {
+  const {character, class_name: className, spec} = player;
+  const label = [spec, className].filter(Boolean).join(' · ');
   return `<li data-wow-class="${escape(className)}">
     ${Object.hasOwn(armorySpecs, className) ? `<span class="public-raider-icons">${publicRaiderIcon(className)}${spec ? publicRaiderIcon(className, spec) : ''}</span>` : ''}
     <div><strong>${escape(character)}</strong><small>${escape(label)}</small>${showStatus
@@ -418,15 +419,43 @@ function publicFlyerRolePlayers(players) {
 }
 
 function publicFlyerGroups(players, size) {
-  return `<div class="public-event-roster">${Array.from({length: size / 5}, (_, index) => {
+  const coverage = compositionBuffs({players: players.map(player=>({
+    group:player.group_no,className:player.class_name,spec:player.spec,role:player.role,
+    blessing:'Kings',aura:'Devotion',air:'Windfury',
+  }))});
+  const roleIcons = {'Tank':'shield-check','Healer':'heart','Melee DPS':'swords','Ranged DPS':'target'};
+  return `<div class="comp-groups public-event-groups">${Array.from({length: size / 5}, (_, index) => {
     const group = index + 1;
     const members = players.filter(player => player.group_no === group);
-    return `<section class="public-event-role" data-group="${group}">
-      <h3>Group ${group} <span>${members.length}/5</span></h3>
-      ${members.length ? `<ul>${members.map(player => publicFlyerPlayer(player, {showRole: true})).join('')}</ul>`
-        : '<p>Open group</p>'}
+    const covered = coverage.filter(buff=>buff.groups.includes(group));
+    const partyBuffs = covered.filter(buff=>buff.scope==='Group');
+    const coverageLabel = `Buff coverage: ${covered.length} of ${coverage.length} planned effects available to this group.`;
+    return `<section class="comp-group" data-group="${group}">
+      <h4>Group ${group} <small>(${members.length}/5)</small>
+        <span class="comp-group-coverage" title="${coverageLabel}" aria-label="${coverageLabel}">${Math.round(covered.length / coverage.length * 100)}%</span>
+      </h4>
+      <div class="comp-group-roles">${Object.entries(roleIcons).map(([role,icon])=>{
+        const count=members.filter(player=>player.role===role).length;
+        return count ? `<span class="comp-role-mini" data-role="${role}" aria-label="${role}: ${count}" title="${role}: ${count}">${publicGroupIcon(icon)}${count}</span>` : '';
+      }).join('')}</div>
+      <ol class="public-group-slots" aria-label="Group ${group} slots">
+        ${members.map(({character,class_name,spec,role})=>`<li class="comp-player" data-wow-class="${escape(class_name)}" title="${escape(role)}">
+          ${Object.hasOwn(armorySpecs,class_name)?publicRaiderIcon(class_name,spec):''}
+          <span><strong>${escape(character)}</strong><small>${[spec,class_name].filter(Boolean).map(escape).join(' · ')}</small></span>
+        </li>`).join('')}
+        ${'<li class="public-group-empty">Empty</li>'.repeat(Math.max(0,5-members.length))}
+      </ol>
+      <div class="comp-group-hint">
+        ${partyBuffs.length ? `<small>Group Buffs:</small>${partyBuffs.map(buff=>`<span class="comp-buff-chip" title="${escape(buff.name)}">${escape(buff.shortName)}</span>`).join('')}`
+          : `<small>${members.length?'No group-only buffs':'Group is empty'}</small>`}
+      </div>
     </section>`;
   }).join('')}</div>`;
+}
+
+function publicGroupIcon(icon) {
+  return `<svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#${icon}"></use></svg>`;
 }
 
 function refreshPublicGroups() {
