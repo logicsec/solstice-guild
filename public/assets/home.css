@@ -115,6 +115,15 @@ footer { border-top: 1px solid var(--line); border-bottom: 0; color: var(--muted
 .guild-app .raid-sidebar button[aria-current=true] { background: #1a1d20; color: var(--gold); }
 .guild-app .raid-shell p { color: var(--muted); }
 .guild-app .raid-form label :is(input,select,textarea) { background: #1a1d20; border-color: var(--line); }
+.raid-event-summary:not([hidden]) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
+#raidEventPlanner { margin-block: 16px; }
+#raidDetail #raidSignup { width: 100%; max-width: none; margin: 0; }
+@media (max-width: 900px) {
+  .raid-event-summary:not([hidden]) { grid-template-columns: minmax(0, 1fr) 270px; gap: 12px; }
+}
+@media (max-width: 720px) {
+  .raid-event-summary:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+}
 .guild-app .raid-primary { color: #1a1d20; background: linear-gradient(110deg,#fbd99b,#f9bf59); }
 .guild-app :is(.raid-steps span[aria-current=step],.raid-stats strong) { color: var(--gold); border-color: var(--gold); }
 .guild-app .profession-grid svg { background: radial-gradient(circle at top,#664d03,#1a1d20); }

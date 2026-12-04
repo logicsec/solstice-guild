@@ -259,6 +259,39 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
     if (!result.meta.changes) return reply({ error: 'This sign-up changed. Reopen the raid before reviewing.' }, 409);
     return reply({ ok: true });
   }
+  if (input.action === 'save-groups') {
+    if (!organizer) return reply({ error: 'Only the raid organizer can assign groups.' }, 403);
+    const changes = input.changes;
+    const validGroup = group => group === null || (Number.isInteger(group) && group >= 1 && group <= raid.size / 5);
+    if (!Array.isArray(changes) || !changes.length || changes.some(change =>
+      !change || typeof change.member !== 'string' || !change.member || change.member.length > 250 ||
+      !validGroup(change.group) || !validGroup(change.previous)) ||
+      new Set(changes.map(change => change.member)).size !== changes.length) {
+      return reply({ error: 'Invalid group changes.' }, 400);
+    }
+    const result = await db.prepare(`WITH moves AS MATERIALIZED (
+        SELECT json_extract(value, '$.member') AS member, json_extract(value, '$.group') AS target,
+          json_extract(value, '$.previous') AS previous FROM json_each(?1)
+      ), allowed AS MATERIALIZED (
+        SELECT 1 FROM raids WHERE id = ?2 AND state <> 'Cancelled' AND size = ?3
+        AND NOT EXISTS (
+          SELECT 1 FROM moves m LEFT JOIN raid_signups s ON s.raid_id = ?2 AND s.member = m.member
+          WHERE s.member IS NULL OR s.status <> 'Going' OR s.group_no IS NOT m.previous
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM (
+            SELECT CASE WHEN m.member IS NOT NULL THEN m.target ELSE s.group_no END AS destination
+            FROM raid_signups s LEFT JOIN moves m ON s.member = m.member
+            WHERE s.raid_id = ?2 AND s.status = 'Going'
+          ) WHERE destination IS NOT NULL GROUP BY destination HAVING COUNT(*) > 5
+        )
+      )
+      UPDATE raid_signups AS s SET group_no = (SELECT target FROM moves WHERE member = s.member)
+      WHERE s.raid_id = ?2 AND s.member IN (SELECT member FROM moves) AND EXISTS (SELECT 1 FROM allowed)`)
+      .bind(JSON.stringify(changes), id, raid.size).run();
+    if (!result.meta.changes) return reply({ error: 'The groups or sign-ups changed, or a group would have more than five players. Reload the event and try again.' }, 409);
+    return reply({ ok: true });
+  }
   if (input.action === 'assign') {
     if (!organizer) return reply({ error: 'Only the raid organizer can assign groups.' }, 403);
     const group = input.group === null ? null : Number(input.group);
@@ -430,7 +463,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 <script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
-<link rel="stylesheet" href="/assets/home.css?v=solstice-team-events"><link rel="stylesheet" href="/assets/theme.css?v=solstice-account-menu" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-account-menu&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-event-group-planner"><link rel="stylesheet" href="/assets/theme.css?v=solstice-account-menu" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-account-menu&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
@@ -570,16 +603,20 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 <div id="raidControls" class="raid-controls" role="group" aria-label="Raid actions"></div>
 <div id="raidStats" class="raid-stats"></div>
 <div id="raidRequirements" class="raid-card" hidden></div>
+<div id="raidEventPlanner" hidden></div>
+<div id="raidGroupSummary" class="raid-event-summary">
+<div class="raid-card"><h3>Raid groups</h3><div id="raidGroups" class="raid-stats"></div></div>
+<aside id="raidRsvpSide" aria-label="Your RSVP">
 <form id="raidSignup" class="raid-card raid-form">
 <h3>Your RSVP</h3><label>Saved character<select id="signupCharacter"><option value="">Enter manually</option></select></label>
 <label>Character<input name="character" required maxlength="61"></label><label>Class<select name="className"></select></label><label>Role<select name="role"></select></label><label>Status<select name="status"><option>Going</option><option>Tentative</option><option>Bench</option><option>Declined</option></select></label><button class="raid-primary">Save RSVP</button></form>
+</aside></div>
 <div class="raid-card"><p class="eyebrow">Raid workspace</p><h3>Roster &amp; readiness</h3>
 <div id="readinessSummary" class="raid-stats"></div><p class="readiness-caption">Readiness is reviewed by the raid organizer. Counts cover players marked Going.</p>
 <div class="roster-filters"><label>Find a character<input id="rosterSearch" type="search" placeholder="Name or class"></label>
 <label>Role<select id="rosterRole"><option value="">All roles</option></select></label>
 <label>Readiness<select id="rosterReadiness"><option value="">All readiness</option><option>Ready</option><option>Blocked</option><option>Unreviewed</option></select></label>
 <label>Filter sign-ups<select id="rosterFilter"><option value="">All statuses</option><option>Going</option><option>Pending</option><option>Waitlist</option><option>Tentative</option><option>Bench</option><option>Declined</option></select></label></div><div id="raidRoster"></div></div>
-<div class="raid-card"><h3>Group planner</h3><div id="raidGroups" class="raid-stats"></div></div>
 </div>
 </div></section>
 <footer id="marketFooter"><a href="https://ahledger.com">Prices from AHledger</a> · Player-submitted scans · Feed checked every 10 minutes while open</footer>
@@ -2468,14 +2505,33 @@ function renderRaid(data) {
     byId('raidMessage').textContent = [event.notes, 'Your RSVP: '+mine.status].filter(Boolean).join(' · ');
   }
   renderRoster({ event, organizer, roster });
-  const groups = byId('raidGroups');
-  groups.replaceChildren();
-  for (let group = 1; group <= event.size/5; group++) {
-    const card = raidElement('div');
-    const assigned = going.filter(row => row.group_no === group);
-    card.append(raidElement('strong','Group '+group+' · '+assigned.length+'/5'));
-    for (const player of assigned) card.append(raidElement('p',player.character+' · '+player.role));
-    groups.append(card);
+  const planner = byId('raidEventPlanner');
+  planner.hidden = !organizer;
+  byId('raidGroupSummary').hidden = organizer;
+  if (organizer) {
+    const players = going.map(player => {
+      const available = armorySpecs[player.class_name] ?? [];
+      const savedSpec = (player.flyer_spec || player.spec || '').toLowerCase();
+      const spec = available.find(([name]) => name.toLowerCase() === savedSpec)?.[0] ?? '';
+      return {character:{key:player.member,name:player.character},className:player.class_name,
+        spec,role:player.role,group:player.group_no};
+    });
+    renderRaidComposition(planner,{specs:armorySpecs,eventPlanner:{
+      plan:{size:event.size,players},rsvp:signupForm,
+      save:changes=>raidRequest('/'+event.id,{action:'save-groups',changes}),
+    }});
+  } else {
+    byId('raidRsvpSide').append(signupForm);
+    planner.replaceChildren();
+    const groups = byId('raidGroups');
+    groups.replaceChildren();
+    for (let group = 1; group <= event.size/5; group++) {
+      const card = raidElement('div');
+      const assigned = going.filter(row => row.group_no === group);
+      card.append(raidElement('strong','Group '+group+' · '+assigned.length+'/5'));
+      for (const player of assigned) card.append(raidElement('p',player.character+' · '+player.role));
+      groups.append(card);
+    }
   }
   byId('raidDetail').hidden = false;
   signupForm.hidden = event.state !== 'Open';
@@ -2518,22 +2574,6 @@ function renderRoster({ event, organizer, roster }) {
       const history = raidElement('button','Reserve history');
       history.addEventListener('click',()=>showReserveHistory(event.id,'member:'+player.member,player.character));
       actions.append(review,assignment,history); row.append(actions);
-    }
-    if (organizer && player.status === 'Going') {
-      const select = raidElement('select');
-      select.setAttribute('aria-label','Group for '+player.character);
-      select.add(new Option('Unassigned',''));
-      for (let group = 1; group <= event.size/5; group++) select.add(new Option('Group '+group,String(group)));
-      select.value = player.group_no ?? '';
-      select.addEventListener('change', async () => {
-        select.disabled = true;
-        try {
-          await raidRequest('/'+event.id,{ action:'assign', member:player.member, group:select.value ? Number(select.value) : null });
-          if (activeRaid === event.id) await openRaidView('detail',event.id);
-        } catch (error) { select.value = player.group_no ?? ''; raidError(error); }
-        finally { select.disabled = false; }
-      });
-      row.append(select);
     }
     row.append(reviewCharacter(event, player, organizer));
     rows.append(row);
