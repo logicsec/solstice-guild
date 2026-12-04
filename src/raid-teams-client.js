@@ -281,7 +281,12 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
         }
         updateSummary();
         copy.append(heading,time,summary);
-        card.append(copy);
+        const actions=el('div',null,'team-schedule-actions');
+        const share=el('a','Share event','text-link guild-event-flyer-link');
+        share.href=title.href;
+        share.setAttribute('aria-label','Share event: '+event.title);
+        actions.append(share);
+        card.append(copy,actions);
         const signingUp=event.state==='Open'&&+start>now;
         if(signingUp&&changeRaidSignup){
           const feedback=el('small');
@@ -299,8 +304,8 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
             }catch(error){feedback.textContent=error.message;}
             finally{action.disabled=false;}
           });
-          card.append(action);
-        }else if(openEvent)card.append(btn(signingUp?'Sign up':'View raid',()=>openEvent(event.id,signingUp)));
+          actions.append(action);
+        }else if(openEvent)actions.append(btn(signingUp?'Sign up':'View raid',()=>openEvent(event.id,signingUp)));
         return card;
       }
       const upcoming=events.filter(event=>Date.parse(event.starts_at)>now);
