@@ -490,6 +490,8 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.match(meetingForm,/name="status"/);
   for (const status of ['Going','Late','Tentative','Absent']) assert.ok(meetingForm.includes(`<option>${status}</option>`));
   assert.doesNotMatch(meetingForm,/name="(?:spec|role)"/);
+  assert.match(meetingForm,/aria-label="Attendance"/);
+  assert.doesNotMatch(dungeonFlyer,/aria-label="Attendance"/);
   const meetingSignup = (character,status,cookie='') => send(flyerPath,{
     method:'POST',headers:{Origin:origin,Cookie:cookie},body:new URLSearchParams({character,status}),
   });
@@ -507,7 +509,13 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.deepEqual(organizerDungeon.flyer_signups.sort((a,b)=>a.character.localeCompare(b.character)),
     [{character:'Astra Mortis',status:'Late'},{character:'Guild Tester',status:'Absent'}]);
   assert.equal((await listEvents(memberOptions)).find(event=>event.id===dungeonId).flyer_signups,undefined);
-  assert.doesNotMatch(await (await send(flyerPath)).text(),/Astra Mortis/);
+  const attendanceFlyer = await (await send(flyerPath)).text();
+  assert.match(metric(attendanceFlyer, 'Late'),/class="public-event-metric-count">1<\/strong>[\s\S]*?Astra Mortis/);
+  assert.match(metric(attendanceFlyer, 'Absent'),/class="public-event-metric-count">1<\/strong>[\s\S]*?Guild Tester/);
+  for (const status of ['Going','Tentative']) {
+    assert.match(metric(attendanceFlyer, status),/class="public-event-metric-count">0<\/strong>/);
+  }
+  assert.doesNotMatch(attendanceFlyer,/flyer:astra-mortis/);
   assert.equal((await post(eventsPath,{action:'delete',id:dungeonId})).status,200);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM guild_event_signups WHERE event_id = ?').get(dungeonId).count,0);
   assert.ok(!(await listEvents(options)).some(event => event.id === dungeonId));

@@ -650,7 +650,9 @@ body:has(> .public-event) { --event-width: min(92vw, 1160px); }
   font-size: 11px;
 }
 .public-event-summary [data-status="Going"] { color: var(--theme-success-text-emphasis); }
-.public-event-summary [data-status="Pending"] { color: var(--gold); }
+.public-event-summary :is([data-status="Pending"], [data-status="Late"]) { color: var(--gold); }
+.public-event-summary [data-status="Tentative"] { color: var(--theme-info-text-emphasis); }
+.public-event-summary [data-status="Absent"] { color: var(--theme-danger-text-emphasis); }
 .public-event-shortfall { margin: 0; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--gold); font-size: 13px; }
 .public-event-panel.public-event-rsvp-disclosure { padding-block: 0; }
 .public-event-signup-row { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 11px 0; list-style: none; cursor: pointer; }
