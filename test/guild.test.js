@@ -248,8 +248,22 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const memberRaidPage = await (await send(memberRaidPath,memberOptions)).text();
   assert.match(memberRaidPage,/<form id="raidSignup"/);
   assert.match(memberRaidPage,/<nav id="raidDetailTabs"[^>]*>\s*<a id="raidOverviewTab">Overview<\/a><a id="raidPlannerTab">Group Planner<\/a>/);
-  assert.match(memberRaidPage,/<aside aria-label="Your RSVP">\s*<form id="raidSignup"/);
+  assert.match(memberRaidPage,/<aside[^>]*aria-label="Raid overview sidebar">\s*<form id="raidSignup"[\s\S]*?<\/form>\s*<div id="raidOverviewIssues"><\/div>\s*<\/aside>/);
   assert.match(memberRaidPage,/<section id="raidDetailPlanner"[^>]*hidden>\s*<div id="raidEventPlanner"><\/div>/);
+  assert.ok(memberRaidPage.indexOf('id="raidTitle"') < memberRaidPage.indexOf('id="raidDetailTabs"'));
+  const tabPanels = Object.fromEntries(['raidDetailOverview','raidDetailPlanner'].map(id=>[id,{hidden:false}]));
+  const tabLinks = Object.fromEntries(['raidOverviewTab','raidPlannerTab'].map(id=>[id,{
+    setAttribute(key,value){this[key]=value;}, removeAttribute(key){delete this[key];},
+  }]));
+  const tabSource = memberRaidPage.slice(memberRaidPage.indexOf('function selectRaidDetailTab('),
+    memberRaidPage.indexOf("for (const [id, groups] of [['raidOverviewTab'",memberRaidPage.indexOf('function selectRaidDetailTab(')));
+  const switchTab = new Function('byId',tabSource+'return selectRaidDetailTab;')(id=>tabPanels[id] ?? tabLinks[id]);
+  for (const planner of [true,false]) {
+    switchTab(planner);
+    assert.equal(tabPanels.raidDetailOverview.hidden,planner);
+    assert.equal(tabPanels.raidDetailPlanner.hidden,!planner);
+    assert.equal(tabLinks[planner?'raidPlannerTab':'raidOverviewTab']['aria-current'],'page');
+  }
   const openEvent = new Function('location','writeRoute','setView','raidReset','loadWorkingRaids','raidRequest','byId','renderRaid','signupForm',`
     let activeRaid, raidRevision = 0, savedCharacters, activeRaidData;
     const resetView = raidReset;
