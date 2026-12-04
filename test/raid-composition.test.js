@@ -60,17 +60,19 @@ test('the event planner uses approved characters and saves changed groups withou
   const document={createElement:tag=>new Element(tag),createTextNode:text=>new Element('text',text)};
   const localStorage={getItem:()=>assert.fail('Event planner read a draft'),setItem:()=>assert.fail('Event planner saved a draft')};
   const render=new Function('document','Option','localStorage','showSolsticeDialog','createCompositionPlan','compositionBuffs','compositionCapabilities','guildIcon','tablerIcon','return ('+renderRaidComposition.toString()+')')(document,Element,localStorage,async()=>({}),createCompositionPlan,compositionBuffs,compositionCapabilities,()=>new Element('span'),()=>new Element('svg'));
-  const root=new Element('main'),rsvp=new Element('form');
+  const root=new Element('main');
   const saves=[];
-  const players=Array.from({length:11},(_,i)=>({className:'Mage',spec:'',role:'Ranged DPS',
+  const players=Array.from({length:11},(_,i)=>({className:'Mage',spec:i===1?'Arcane':'',role:'Ranged DPS',
     character:{key:String(i),name:'Raider '+i},group:i===0?1:null}));
-  const ui=render(root,{specs:armorySpecs,eventPlanner:{plan:{size:10,players},rsvp,save:async changes=>saves.push(changes)}});
+  const ui=render(root,{specs:armorySpecs,eventPlanner:{plan:{size:10,players},save:async changes=>saves.push(changes)}});
   assert.equal(ui.model.snapshot().players.length,11);
-  assert.ok(find(root,e=>e.className==='comp-sidebar').children.includes(rsvp));
-  assert.equal(find(root,e=>e.className==='comp-picker'),undefined);
+  assert.equal(find(root,e=>e.tagName==='form'&&e.textContent==='Your RSVP'),undefined);
+  const arcane=find(root,e=>e.attributes['aria-label']?.startsWith('Select Arcane Mage'));
+  assert.equal(arcane.disabled,false);
+  assert.equal(find(root,e=>e.attributes['aria-label']?.startsWith('Select Fire Mage')).disabled,true);
   const save=find(root,e=>e.textContent==='Save groups');
   assert.equal(save.disabled,true);
-  find(root,e=>e.dataset.playerSelect==='2').listeners.click();
+  arcane.listeners.click();
   find(root,e=>e.attributes['aria-label']==='Group 2, empty slot 1, place selected player').listeners.click();
   await save.listeners.click();
   assert.deepEqual(saves,[[{member:'1',previous:null,group:2}]]);

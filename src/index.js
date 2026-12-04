@@ -463,7 +463,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 <script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
-<link rel="stylesheet" href="/assets/home.css?v=solstice-event-group-planner"><link rel="stylesheet" href="/assets/theme.css?v=solstice-account-menu" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-account-menu&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-event-planner-tabs"><link rel="stylesheet" href="/assets/theme.css?v=solstice-event-planner-tabs" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-event-planner-tabs&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
@@ -599,24 +599,33 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 <div class="raid-actions"><button type="button" id="raidBack">Back</button><button type="button" id="raidNext" class="raid-primary">Continue</button><button id="raidSubmit" class="raid-primary" hidden>Create raid</button></div>
 </form>
 <div id="raidDetail" hidden>
+<nav id="raidDetailTabs" class="raid-detail-tabs" aria-label="Raid management" hidden>
+<a id="raidOverviewTab">Overview</a><a id="raidPlannerTab">Group Planner</a>
+</nav>
+<div id="raidDetailOverview">
 <div class="raid-card"><h3>Invite link</h3><div class="raid-actions"><input id="raidLink" readonly aria-label="Invite link"><button id="copyRaid" type="button">Copy link</button></div></div>
 <div id="raidControls" class="raid-controls" role="group" aria-label="Raid actions"></div>
 <div id="raidStats" class="raid-stats"></div>
 <div id="raidRequirements" class="raid-card" hidden></div>
-<div id="raidEventPlanner" hidden></div>
-<div id="raidGroupSummary" class="raid-event-summary">
-<div class="raid-card"><h3>Raid groups</h3><div id="raidGroups" class="raid-stats"></div></div>
-<aside id="raidRsvpSide" aria-label="Your RSVP">
-<form id="raidSignup" class="raid-card raid-form">
-<h3>Your RSVP</h3><label>Saved character<select id="signupCharacter"><option value="">Enter manually</option></select></label>
-<label>Character<input name="character" required maxlength="61"></label><label>Class<select name="className"></select></label><label>Role<select name="role"></select></label><label>Status<select name="status"><option>Going</option><option>Tentative</option><option>Bench</option><option>Declined</option></select></label><button class="raid-primary">Save RSVP</button></form>
-</aside></div>
+<div class="raid-event-summary">
+<div class="raid-event-overview-main">
+<div id="raidGroupSummary" class="raid-card"><h3>Raid groups</h3><div id="raidGroups" class="raid-stats"></div></div>
 <div class="raid-card"><p class="eyebrow">Raid workspace</p><h3>Roster &amp; readiness</h3>
 <div id="readinessSummary" class="raid-stats"></div><p class="readiness-caption">Readiness is reviewed by the raid organizer. Counts cover players marked Going.</p>
 <div class="roster-filters"><label>Find a character<input id="rosterSearch" type="search" placeholder="Name or class"></label>
 <label>Role<select id="rosterRole"><option value="">All roles</option></select></label>
 <label>Readiness<select id="rosterReadiness"><option value="">All readiness</option><option>Ready</option><option>Blocked</option><option>Unreviewed</option></select></label>
 <label>Filter sign-ups<select id="rosterFilter"><option value="">All statuses</option><option>Going</option><option>Pending</option><option>Waitlist</option><option>Tentative</option><option>Bench</option><option>Declined</option></select></label></div><div id="raidRoster"></div></div>
+</div>
+<aside aria-label="Your RSVP">
+<form id="raidSignup" class="raid-card raid-form">
+<h3>Your RSVP</h3><label>Saved character<select id="signupCharacter"><option value="">Enter manually</option></select></label>
+<label>Character<input name="character" required maxlength="61"></label><label>Class<select name="className"></select></label><label>Role<select name="role"></select></label><label>Status<select name="status"><option>Going</option><option>Tentative</option><option>Bench</option><option>Declined</option></select></label><button class="raid-primary">Save RSVP</button></form>
+</aside></div>
+</div>
+<section id="raidDetailPlanner" aria-labelledby="raidPlannerTab" hidden>
+<div id="raidEventPlanner"></div>
+</section>
 </div>
 </div></section>
 <footer id="marketFooter"><a href="https://ahledger.com">Prices from AHledger</a> · Player-submitted scans · Feed checked every 10 minutes while open</footer>
@@ -1845,7 +1854,7 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
       });
     }
     if (view === 'detail') {
-      const [data, chars] = await Promise.all([raidRequest('/' + id), raidRequest('characters')]);
+      const [data, chars] = await Promise.all([raidRequest('/' + id + '?armory=1'), raidRequest('characters')]);
       if (revision !== raidRevision) return;
       savedCharacters = chars.signupCharacters;
       activeRaidData = data;
@@ -2506,7 +2515,11 @@ function renderRaid(data) {
   }
   renderRoster({ event, organizer, roster });
   const planner = byId('raidEventPlanner');
-  planner.hidden = !organizer;
+  byId('raidDetailTabs').hidden = !organizer;
+  const overviewUrl = new URL('/?'+new URLSearchParams({tool:'raid',view:'detail',raid:event.id}),location.origin);
+  byId('raidOverviewTab').href = overviewUrl.href;
+  overviewUrl.searchParams.set('tab','groups');
+  byId('raidPlannerTab').href = overviewUrl.href;
   byId('raidGroupSummary').hidden = organizer;
   if (organizer) {
     const players = going.map(player => {
@@ -2516,12 +2529,14 @@ function renderRaid(data) {
       return {character:{key:player.member,name:player.character},className:player.class_name,
         spec,role:player.role,group:player.group_no};
     });
-    renderRaidComposition(planner,{specs:armorySpecs,eventPlanner:{
-      plan:{size:event.size,players},rsvp:signupForm,
+    const banner = raidSectionBanner('Group Planner',event.title+' · '+event.size+' players');
+    const composition = raidElement('div',null,'raid-event-composition');
+    planner.replaceChildren(banner,composition);
+    renderRaidComposition(composition,{specs:armorySpecs,raidNames:{[event.size]:event.title},eventPlanner:{
+      plan:{size:event.size,players},
       save:changes=>raidRequest('/'+event.id,{action:'save-groups',changes}),
     }});
   } else {
-    byId('raidRsvpSide').append(signupForm);
     planner.replaceChildren();
     const groups = byId('raidGroups');
     groups.replaceChildren();
@@ -2533,8 +2548,28 @@ function renderRaid(data) {
       groups.append(card);
     }
   }
+  selectRaidDetailTab(organizer && new URLSearchParams(location.search).get('tab') === 'groups');
   byId('raidDetail').hidden = false;
   signupForm.hidden = event.state !== 'Open';
+}
+
+function selectRaidDetailTab(groups) {
+  byId('raidDetailOverview').hidden = groups;
+  byId('raidDetailPlanner').hidden = !groups;
+  document.querySelector('#sharedRaidContent > .raid-heading').hidden = groups;
+  for (const [id, active] of [['raidOverviewTab',!groups],['raidPlannerTab',groups]]) {
+    const link = byId(id);
+    if (active) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+}
+for (const [id, groups] of [['raidOverviewTab',false],['raidPlannerTab',true]]) {
+  byId(id).addEventListener('click',event=>{
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (location.href !== event.currentTarget.href) history.pushState(null,'',event.currentTarget.href);
+    selectRaidDetailTab(groups);
+  });
 }
 
 function renderRoster({ event, organizer, roster }) {
@@ -2738,6 +2773,8 @@ function writeRoute(tool, view, raid, showAllEvents = false) {
   const url = new URL('/',location.origin);
   if (raid) {
     url.search = new URLSearchParams({tool:'raid',view:'detail',raid});
+    const current = new URLSearchParams(location.search);
+    if (current.get('raid') === raid && current.get('tab') === 'groups') url.searchParams.set('tab','groups');
   } else {
     url.searchParams.set('tool',tool);
     if (tool === 'raid' && view && view !== 'signups') url.searchParams.set('view',view);
