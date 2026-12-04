@@ -25,7 +25,7 @@ export function canEditArticles(env, session) {
 }
 
 function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid' } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-event-groups"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-raid-summary"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
@@ -217,20 +217,60 @@ export async function publicEventPage(request, env, url, flyerId, session, raidR
       ${event.description?.trim() ? `<section class="news-card public-event-panel public-event-details" aria-labelledby="event-details">
         <h2 id="event-details">Event details</h2><p>${escape(event.description)}</p>
       </section>` : ''}
-      <section class="news-card public-event-panel public-event-rsvp" id="event-rsvp" aria-labelledby="event-rsvp-title">
-        <h2 id="event-rsvp-title">Sign up</h2>
-        ${status ? `<p role="status">${status}</p>` : ''}
-        ${search.error ? `<p role="alert">${escape(search.error)}</p>` : ''}
-        ${signupsOpen ? `
-          ${isRaid ? flyerWaitlistForm(path, session, waitlistCharacters, viewerSignup) : ''}
-          ${isRaid ? '<h3>Manual entry</h3><p>Manual sign-ups go to Pending Approval.</p>' : ''}
-          ${flyerRsvpForm(path, query || search.character?.name, search.character, isRaid)}
-        ` : '<p>Sign-ups are closed.</p>'}
-      </section>
-      ${isRaid ? publicFlyerRoster(players, raidRoles) : ''}
+      ${isRaid ? publicFlyerSummary(event, players, raidRoles) : ''}
+      ${publicFlyerSignupPanel({
+        path, isRaid, signupsOpen, session, viewerSignup, waitlistCharacters, status, search, query,
+        openForm: url.searchParams.get('signup') === '1',
+      })}
+      ${isRaid && players.length ? publicFlyerRoster(players, raidRoles) : ''}
       `}
     </div>
   </main>`, request.method === 'POST' ? search.status : undefined);
+}
+
+function publicFlyerSummary(event, players, roles) {
+  const defaults = {10: [2, 2, 3, 3], 20: [2, 4, 7, 7], 40: [4, 10, 12, 14]};
+  const configured = JSON.parse(event.settings || '{}').roles;
+  const labels = ['Tank', 'Healer', 'Melee', 'Ranged'];
+  const needs = roles.map((role, index) => ({
+    label: labels[index],
+    target: configured?.[role] ?? defaults[event.size][index],
+    count: players.filter(player => player.role === role).length,
+    role,
+  }));
+  const short = needs.filter(({target, count}) => count < target)
+    .map(({label, target, count}) => (target - count) + ' ' + label.toLowerCase());
+  const progress = [...needs, {label:'Roster', target:event.size, count:players.length}];
+  return `<section class="public-event-summary" aria-label="Raid composition">
+    <div class="public-event-metrics">
+      ${progress.map(({label, target, count, role}) => `<div class="public-event-metric"${role ? ` data-role="${escape(role)}"` : ''}>
+        <span class="public-event-metric-label">${label}</span>
+        <div><strong>${count}</strong><span class="public-event-metric-target">/${target}</span></div>
+        <progress aria-label="${label} filled" value="${Math.min(count, target)}" max="${Math.max(target, 1)}"></progress>
+      </div>`).join('')}
+    </div>
+    ${short.length ? `<p class="public-event-shortfall">Short ${short.join(', ')}.</p>` : ''}
+  </section>`;
+}
+
+function publicFlyerSignupPanel({path, isRaid, signupsOpen, session, viewerSignup, waitlistCharacters, status, search, query, openForm}) {
+  const state = {Going:'Your RSVP is approved.', Pending:'Your RSVP is pending approval.',
+    Waitlist:'You’re on the raid waitlist.', Bench:'You’re on the bench.', Tentative:'Your RSVP is tentative.'};
+  const message = state[viewerSignup?.status] || status;
+  if (!signupsOpen) return '<section id="event-rsvp" class="news-card public-event-panel public-event-rsvp"><p>Sign-ups are closed.</p></section>';
+  const fields = `${search.error ? `<p role="alert">${escape(search.error)}</p>` : ''}
+    ${isRaid ? flyerWaitlistForm(path, session, waitlistCharacters, viewerSignup) : ''}
+    ${isRaid ? '<h3>Manual entry</h3><p>Manual sign-ups go to Pending Approval.</p>' : ''}
+    ${flyerRsvpForm(path, query || search.character?.name, search.character, isRaid)}`;
+  if (!isRaid) return `<section id="event-rsvp" class="news-card public-event-panel public-event-rsvp" aria-labelledby="event-rsvp-title">
+    <h2 id="event-rsvp-title">Sign up</h2>${message ? `<p role="status">${message}</p>` : ''}${fields}</section>`;
+  return `<details id="event-rsvp" class="news-card public-event-panel public-event-rsvp public-event-rsvp-disclosure"${openForm || query || search.error ? ' open' : ''}>
+    <summary class="public-event-signup-row">
+      <span>${message || (session ? 'You haven’t signed up yet.' : 'Sign up for this raid.')}</span>
+      <span class="button gold">${viewerSignup ? 'View RSVP' : 'Sign up'}</span>
+    </summary>
+    <div class="public-event-rsvp-body">${fields}</div>
+  </details>`;
 }
 
 async function publicFlyerPlayers(db, raidId) {
@@ -260,10 +300,10 @@ function publicFlyerRoster(players, roles) {
     <div class="public-event-roster">
       ${roles.map(role => {
         const matching = players.filter(player => player.role === role);
+        if (!matching.length) return '';
         return `<section class="public-event-role" data-role="${escape(role)}">
           <h3>${escape(role)} <span>${matching.length}</span></h3>
-          ${matching.length ? `<ul>${matching.map(player => publicFlyerPlayer(player)).join('')}</ul>`
-            : '<p>No grouped players yet.</p>'}
+          <ul>${matching.map(player => publicFlyerPlayer(player)).join('')}</ul>
         </section>`;
       }).join('')}
     </div>
@@ -322,7 +362,7 @@ function flyerWaitlistForm(path, session, characters, signup) {
   const signupStatus = {Waitlist: 'You’re on the raid waitlist.', Pending: 'Your RSVP is pending approval.', Going: 'Your RSVP is approved.'};
   return `<div class="public-event-waitlist">
     <h3>Discord waitlist</h3>
-    ${!session ? `<a class="button gold" href="${escape(loginLink(path))}">Sign in with Discord</a>`
+    ${!session ? `<a class="button gold" href="${escape(loginLink(path + '?signup=1'))}">Sign in with Discord</a>`
       : signup ? `<p>${escape(signupStatus[signup.status] || 'Your RSVP is saved.')}</p>`
       : characters.length ? `<form method="post" action="${path}#event-rsvp" class="public-event-form public-event-search">
         <input type="hidden" name="action" value="waitlist">

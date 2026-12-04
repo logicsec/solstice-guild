@@ -284,11 +284,20 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.match(await (await send(groupsPath,options)).text(),/>Manage raid<\/a>/);
   assert.match(raidFlyer,/Guild raid night/);
   assert.match(raidFlyer,/Hosted by Raider · Team A · Barrow Deeps · 10 players/);
-  assert.match(raidFlyer,/Confirmed sign-ups \(0\)/);
-  assert.match(raidFlyer,/<h3>Tank <span>0<\/span><\/h3>/);
-  assert.match(raidFlyer,/<h3>Healer <span>0<\/span><\/h3>/);
-  assert.match(raidFlyer,/<h3>Melee DPS <span>0<\/span><\/h3>/);
-  assert.match(raidFlyer,/<h3>Ranged DPS <span>0<\/span><\/h3>/);
+  assert.match(raidFlyer,/aria-label="Raid composition"/);
+  assert.match(raidFlyer,/<progress aria-label="Tank filled" value="0" max="2">/);
+  assert.match(raidFlyer,/<progress aria-label="Healer filled" value="0" max="2">/);
+  assert.match(raidFlyer,/<progress aria-label="Melee filled" value="0" max="3">/);
+  assert.match(raidFlyer,/<progress aria-label="Ranged filled" value="0" max="3">/);
+  assert.match(raidFlyer,/<progress aria-label="Roster filled" value="0" max="10">/);
+  assert.match(raidFlyer,/Short 2 tank, 2 healer, 3 melee, 3 ranged/);
+  assert.match(raidFlyer,/<details id="event-rsvp"[^>]+disclosure">/);
+  assert.match(await (await send(raidFlyerPath+'?signup=1')).text(),/<details id="event-rsvp"[^>]+disclosure" open>/);
+  const storedTargets = db.prepare('SELECT settings FROM raids WHERE id=?').get(inlineId).settings;
+  db.prepare("UPDATE raids SET settings=json_set(settings,'$.roles',json(?)) WHERE id=?")
+    .run(JSON.stringify({Tank:1,Healer:2,'Melee DPS':3,'Ranged DPS':4}),inlineId);
+  assert.match(await (await send(raidFlyerPath)).text(),/Short 1 tank, 2 healer, 3 melee, 4 ranged/);
+  db.prepare('UPDATE raids SET settings=? WHERE id=?').run(storedTargets,inlineId);
   assert.doesNotMatch(raidFlyer,/Confirmed Roster|Raid Composition|Soft Reserves|Gear/);
   const searchFlyer = async (path, name) => (await send(path+'?'+new URLSearchParams({character:name}))).text();
   const flyerSignup = (path, { character = 'astra-mortis', spec = 'Arcane', role = 'Ranged DPS', originHeader = origin, cookie = '' } = {}) =>
@@ -297,7 +306,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.match(raidFlyer, /id="event-character-matches"/);
   assert.match(raidFlyer, /class="public-event-layout"/);
   assert.match(raidFlyer, /class="public-event-banner"/);
-  assert.match(raidFlyer, /class="public-event-role" data-role="Tank"/);
+  assert.match(raidFlyer, /class="public-event-metric" data-role="Tank"/);
   assert.match(raidFlyer, /guildIcon\('class', character.className\)/);
   const suggestion = await suggestFlyer('as mor');
   assert.equal(suggestion.status,200);
@@ -361,6 +370,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.match(lockedFlyer,/Sign-ups are closed/);
   assert.equal((await suggestFlyer('as')).status,404);
   assert.match(lockedFlyer,/Confirmed sign-ups \(1\)/);
+  assert.match(lockedFlyer,/<progress aria-label="Ranged filled" value="1" max="3">/);
   assert.match(lockedFlyer,/<h3>Ranged DPS <span>1<\/span><\/h3>\s*<ul><li data-wow-class="Mage">/);
   assert.match(lockedFlyer,/<strong>Astra Mortis<\/strong><small>Arcane · Mage<\/small>/);
   assert.ok(!lockedFlyer.includes(guestRaidList.roster[0].member));
