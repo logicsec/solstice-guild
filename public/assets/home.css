@@ -608,8 +608,12 @@ body:has(> .public-event) { --event-width: min(92vw, 1160px); }
 .public-event-tabs a[aria-current="page"] { border-color: var(--gold); color: var(--gold); }
 .public-event-tabs a:hover { color: var(--gold); }
 .public-event-tabs .public-event-manage { margin-inline-start: auto; }
+.public-event-overview, .public-event-overview-main, .public-event-sidebar { display: grid; gap: 16px; min-width: 0; align-content: start; }
+@media (min-width: 961px) {
+  .public-event-overview-with-roster { grid-template-columns: minmax(0, 1fr) minmax(255px, 27%); align-items: start; }
+}
 .public-event-summary { border: 1px solid var(--line); border-radius: 8px; background: var(--container); overflow: hidden; }
-.public-event-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line); }
+.public-event-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); }
 .public-event-metric { min-width: 0; padding: 12px 14px 10px; background: var(--container); }
 .public-event-metric-label { margin: 0; color: var(--muted); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .05em; }
 .public-event-metric-count { color: var(--team-role-color, var(--ink)); font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -625,6 +629,17 @@ body:has(> .public-event) { --event-width: min(92vw, 1160px); }
 .public-event-status-totals div { display: flex; justify-content: space-between; gap: 6px; }
 .public-event-status-totals dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
 .public-event-status-totals + p { margin-top: 12px; }
+.public-event-guild-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.public-event-guild-filters label { display: grid; font-size: 13px; gap: 3px; }
+.public-event-guild-filters label:first-child { grid-column: 1 / -1; }
+.public-event-guild-filters :is(input,select) {
+  width: 100%; min-width: 0; min-height: 34px; padding: 5px 8px;
+  font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 6px;
+}
+.public-event-guild-note { color: var(--muted); margin: 8px 0 0; font-size: 13px; }
+.public-event-guild-scroll { max-height: 24rem; margin-top: 8px; overflow-y: auto; scrollbar-gutter: stable; }
+.public-event-guild-scroll .public-event-metric-players { margin-top: 0; }
+.public-event-guild-scroll li[hidden] { display: none; }
 .public-event-player-status {
   display: table;
   margin-top: 3px;
@@ -647,7 +662,6 @@ body:has(> .public-event) { --event-width: min(92vw, 1160px); }
 .public-event-rsvp-body [role="alert"] { color: var(--theme-danger-text-emphasis); }
 @media (max-width: 790px) {
   .public-event-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .public-event-metric:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 430px) {
   .public-event-metrics { grid-template-columns: minmax(0, 1fr); }

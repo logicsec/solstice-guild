@@ -233,8 +233,8 @@ test('team schedule lists one-off team events even without a recurring schedule'
   const render=new Function('document','Option','location','history','tablerIcon','guildIcon','raidTeamSummary',
     'return ('+renderRaidTeams.toString()+')')(document,Element,location,history,()=>new Element('svg'),()=>new Element('span'),raidTeamSummary);
   const team={id:'team-a',name:'Solstice A',size:20,accent:'#7b70ef'};
-  const upcoming={id:'raid-a',title:'Hyjal Summit',flyer_id:'a'.repeat(32),starts_at:new Date(Date.now()+86400000).toISOString(),state:'Open',signups:1};
-  const past={...upcoming,id:'raid-b',flyer_id:'b'.repeat(32),title:'Previous Hyjal raid',starts_at:new Date(Date.now()-86400000).toISOString()};
+  const upcoming={id:'raid-a',title:'Hyjal Summit',flyer_id:'a'.repeat(32),starts_at:new Date(Date.now()+86400000).toISOString(),state:'Open',signups:1,organizer:1};
+  const past={...upcoming,id:'raid-b',flyer_id:'b'.repeat(32),title:'Previous Hyjal raid',starts_at:new Date(Date.now()-86400000).toISOString(),organizer:0};
   const opened=[];
   const root=new Element('main');
   await render(root,{specs:{},request:async path=>{
@@ -247,10 +247,13 @@ test('team schedule lists one-off team events even without a recurring schedule'
   }});
   assert.ok(find(root,e=>e.textContent==='This team has no recurring schedules.'));
   const title=find(root,e=>e.tagName==='a'&&e.textContent===upcoming.title);
-  assert.equal(title.href,'/event/'+upcoming.flyer_id);
+  assert.equal(title.href,'/?tool=raid&view=detail&raid=raid-a');
+  assert.equal(find(root,e=>e.attributes['aria-label']==='Manage raid: '+upcoming.title).href,title.href);
+  assert.equal(find(root,e=>e.attributes['aria-label']==='Manage raid: '+past.title),undefined);
+  assert.equal(find(root,e=>e.tagName==='a'&&e.textContent===past.title).href,'/event/'+past.flyer_id);
   const share=find(root,e=>e.tagName==='a'&&e.attributes['aria-label']==='Share event: '+upcoming.title);
   assert.equal(share.textContent,'Share event');
-  assert.equal(share.href,title.href);
+  assert.equal(share.href,'/event/'+upcoming.flyer_id);
   const pastShare=find(root,e=>e.tagName==='a'&&e.attributes['aria-label']==='Share event: '+past.title);
   assert.equal(pastShare.href,'/event/'+past.flyer_id);
   assert.ok(find(root,e=>e.tagName==='summary'&&e.textContent==='Past events (1)'));

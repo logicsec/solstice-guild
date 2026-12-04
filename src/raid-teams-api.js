@@ -90,13 +90,13 @@ export async function raidTeamsApi(request,env,url,session){
     }
     await ensureTeamRaidSchedule(db,teamId);
     if(url.searchParams.get('section')==='events'){
-      const {results}=await db.prepare(`SELECT id,flyer_id,title,starts_at,state,
+      const {results}=await db.prepare(`SELECT id,flyer_id,title,starts_at,state,(owner = ?1) AS organizer,
         json_extract(settings,'$.endsAt') AS ends_at,
-        (SELECT status FROM raid_signups WHERE raid_id = raids.id AND member = ?) AS my_status,
+        (SELECT status FROM raid_signups WHERE raid_id = raids.id AND member = ?1) AS my_status,
         (SELECT COUNT(*) FROM raid_signups WHERE raid_id = raids.id AND status = 'Going') AS signups
-        FROM raids WHERE json_extract(settings,'$.team.id') = ? AND state <> 'Cancelled'
-        AND (state = 'Open' OR owner = ? OR EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = raids.id AND member = ?))
-        ORDER BY starts_at,id`).bind(user,teamId,user,user).all();
+        FROM raids WHERE json_extract(settings,'$.team.id') = ?2 AND state <> 'Cancelled'
+        AND (state = 'Open' OR owner = ?1 OR EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = raids.id AND member = ?1))
+        ORDER BY starts_at,id`).bind(user,teamId).all();
       return reply({events:results.map(event=>({...event,joined:Boolean(event.my_status&&event.my_status!=='Declined')}))});
     }
     const roster=await guildRoster(env,false,team);

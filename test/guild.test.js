@@ -298,6 +298,14 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.match(raidFlyer,/Guild raid night/);
   assert.match(raidFlyer,/Team A · Barrow Deeps · 10 players · Hosted by Raider/);
   assert.match(raidFlyer,/aria-label="Raid composition"/);
+  assert.match(raidFlyer,/<aside class="public-event-sidebar"[^>]*>[\s\S]*?aria-label="Roster"/);
+  assert.doesNotMatch(raidFlyer,/id="event-guild-roster"/);
+  const signedInFlyer = await (await send(raidFlyerPath, memberOptions)).text();
+  assert.match(signedInFlyer,/<section id="event-guild-roster"/);
+  assert.match(signedInFlyer,/Search characters|Guild roster is unavailable/);
+  assert.match(signedInFlyer,/<option value="">All classes<\/option>/);
+  assert.match(signedInFlyer,/<option value="">All roles<\/option>/);
+  assert.match(signedInFlyer,/Unlinked Hunter/);
   assert.match(raidFlyer,/<progress aria-label="Tank filled" value="0" max="2">/);
   assert.match(raidFlyer,/<progress aria-label="Healer filled" value="0" max="2">/);
   assert.match(raidFlyer,/<progress aria-label="Melee filled" value="0" max="3">/);
@@ -419,7 +427,9 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const teamEventsPath = '/api/raid-teams?team='+teamId+'&section=events';
   const {events:teamEvents} = await (await send(teamEventsPath,memberOptions)).json();
   assert.equal(teamEvents.length,3);
-  assert.ok(teamEvents.some(event=>event.id===inlineId&&event.flyer_id===eventsRaid.flyer_id));
+  assert.ok(teamEvents.some(event=>event.id===inlineId&&event.flyer_id===eventsRaid.flyer_id&&event.organizer===0));
+  const {events:organizedTeamEvents} = await (await send(teamEventsPath,options)).json();
+  assert.equal(organizedTeamEvents.find(event=>event.id===inlineId).organizer,1);
   assert.ok(!teamEvents.some(event=>event.id===id),'unassigned raids stay off the team schedule');
   assert.equal((await post('/api/raids',{...raidDraft,fromEvents:true,endsAt:raidDraft.startsAt})).status,400);
 
@@ -476,13 +486,26 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal(updatedDungeon.signups,1);
   assert.equal(updatedDungeon.flyer_id,dungeonListing.flyer_id);
   assert.match(await (await send(flyerPath)).text(),/New meeting point/);
-  const guestDungeon = await flyerSignup(flyerPath);
+  const meetingForm = await searchFlyer(flyerPath,'Astra Mortis');
+  assert.match(meetingForm,/name="status"/);
+  for (const status of ['Going','Late','Tentative','Absent']) assert.ok(meetingForm.includes(`<option>${status}</option>`));
+  assert.doesNotMatch(meetingForm,/name="(?:spec|role)"/);
+  const meetingSignup = (character,status,cookie='') => send(flyerPath,{
+    method:'POST',headers:{Origin:origin,Cookie:cookie},body:new URLSearchParams({character,status}),
+  });
+  assert.equal((await meetingSignup('astra-mortis','Unknown')).status,400);
+  const guestDungeon = await meetingSignup('astra-mortis','Late');
   assert.equal(guestDungeon.status,303);
   assert.match(guestDungeon.headers.get('location'),/rsvp=saved/);
-  assert.equal((await flyerSignup(flyerPath)).status,409);
+  assert.equal((await meetingSignup('astra-mortis','Going')).status,409);
+  assert.equal((await meetingSignup('guild-tester','Tentative',member)).status,303);
+  assert.equal((await meetingSignup('guild-tester','Absent',member)).status,303);
+  assert.equal((await listEvents(memberOptions)).find(event=>event.id===dungeonId).my_status,'Absent');
+  assert.match(await (await send(flyerPath,memberOptions)).text(),/Your RSVP is Absent/);
   const organizerDungeon = (await listEvents(options)).find(event=>event.id===dungeonId);
   assert.equal(organizerDungeon.signups,2);
-  assert.deepEqual(organizerDungeon.flyer_signups,[{character:'Astra Mortis',className:'Mage',spec:'Arcane',role:'Ranged DPS'}]);
+  assert.deepEqual(organizerDungeon.flyer_signups.sort((a,b)=>a.character.localeCompare(b.character)),
+    [{character:'Astra Mortis',status:'Late'},{character:'Guild Tester',status:'Absent'}]);
   assert.equal((await listEvents(memberOptions)).find(event=>event.id===dungeonId).flyer_signups,undefined);
   assert.doesNotMatch(await (await send(flyerPath)).text(),/Astra Mortis/);
   assert.equal((await post(eventsPath,{action:'delete',id:dungeonId})).status,200);
