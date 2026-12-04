@@ -642,12 +642,12 @@ body:has(> .public-event) { --event-width: min(92vw, 1160px); }
 .public-event-guild-scroll li[hidden] { display: none; }
 .public-event-player-status {
   display: table;
-  margin-top: 3px;
-  padding: 1px 5px;
+  margin-top: 2px;
+  padding: 1px 4px;
   border-radius: 4px;
   background: var(--container);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
 }
 .public-event-summary [data-status="Going"] { color: var(--theme-success-text-emphasis); }
 .public-event-summary [data-status="Pending"] { color: var(--gold); }
@@ -695,7 +695,12 @@ body:has(> .public-event) { --event-width: min(92vw, 1160px); }
 }
 :is(.public-event-roster, .public-event-metric-players) li strong, .public-event-character-row strong { display: block; font-size: 14px; }
 .public-event-roster :is(small,p), :is(.public-event-metric-players,.public-event-character-row) small { color: var(--muted); font-size: 13px; margin: 0; }
-.public-event-metric-players .public-raider-icons { flex-wrap: wrap; width: 20px; }
+.public-event-metric .public-event-metric-players { gap: 4px; margin-top: 7px; }
+.public-event-metric .public-event-metric-players li { gap: 6px; padding: 4px 6px; border-radius: 5px; line-height: 1.2; }
+.public-event-metric .public-event-metric-players strong { font-size: 13px; }
+.public-event-metric .public-event-metric-players small { display: block; font-size: 12px; }
+.public-event-metric .public-raider-icons { flex-direction: column; gap: 2px; }
+.public-event-metric .public-raider-icons .forever-icon { width: 16px; height: 16px; }
 .public-event-character-row small { display: block; }
 .public-event-form { display: grid; gap: 12px; margin-top: 12px; max-width: 36rem; }
 .public-event-search { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
