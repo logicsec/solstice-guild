@@ -24,7 +24,7 @@ export function canEditArticles(env, session) {
 }
 
 function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid' } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-event-roster"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-event-roster-specs"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
@@ -182,8 +182,9 @@ export async function publicEventPage(request, env, url, flyerId, session, raidR
 }
 
 async function publicFlyerRoster(db, raidId, roles) {
-  const { results } = await db.prepare(`SELECT character, class_name, role FROM raid_signups
+  const { results } = await db.prepare(`SELECT member, character, class_name, role, flyer_spec FROM raid_signups
     WHERE raid_id = ? AND status = 'Going' ORDER BY character COLLATE NOCASE`).bind(raidId).all();
+  const profiles = results.some(player => !player.flyer_spec) ? await linkedRosterProfiles(db, raidId) : new Map();
   return `<section class="chronicle public-event-details" aria-labelledby="event-roster-title">
     <h2 id="event-roster-title">Confirmed sign-ups (${results.length})</h2>
     <div class="public-event-roster">
@@ -191,12 +192,28 @@ async function publicFlyerRoster(db, raidId, roles) {
         const players = results.filter(player => player.role === role);
         return `<section class="news-card">
           <h3>${escape(role)} <span>${players.length}</span></h3>
-          ${players.length ? `<ul>${players.map(player => `<li>${escape(player.character)} <small>${escape(player.class_name)}</small></li>`).join('')}</ul>`
+          ${players.length ? `<ul>${players.map(player => {
+            const specs = Object.hasOwn(armorySpecs, player.class_name) ? armorySpecs[player.class_name] : null;
+            const savedSpec = player.flyer_spec || profiles.get(player.member)?.spec;
+            const spec = specs?.find(([name]) => name.toLowerCase() === savedSpec?.toLowerCase())?.[0];
+            return `<li data-wow-class="${escape(player.class_name)}">
+              ${specs ? `<span class="public-raider-icons">${publicRaiderIcon(player.class_name)}${spec ? publicRaiderIcon(player.class_name, spec) : ''}</span>` : ''}
+              <div><strong>${escape(player.character)}</strong><small>${escape([spec, player.class_name].filter(Boolean).join(' · '))}</small></div>
+            </li>`;
+          }).join('')}</ul>`
             : '<p>No sign-ups yet.</p>'}
         </section>`;
       }).join('')}
     </div>
   </section>`;
+}
+
+function publicRaiderIcon(className, spec) {
+  const classes = Object.keys(armorySpecs);
+  const index = spec ? classes.length + Object.entries(armorySpecs)
+    .flatMap(([owner, specs]) => specs.map(([name]) => owner + ':' + name)).indexOf(className + ':' + spec)
+    : classes.indexOf(className);
+  return `<span class="guild-symbol forever-icon" style="background-position:${index % 6 * 20}% ${Math.floor(index / 6) * 20}%" title="${escape(spec || className)}" aria-hidden="true"></span>`;
 }
 
 function flyerRsvpForm(path, query, character, approvalRequired) {
@@ -254,15 +271,10 @@ export async function publicRaidPage(env, id, roles, session, requested) {
     const profile = await publicRosterProfile(env,link?.slug);
     const specs = Object.hasOwn(armorySpecs,player.class_name) ? armorySpecs[player.class_name] : null;
     const spec = specs?.find(([name])=>name.toLowerCase() === (link?.spec ?? '').toLowerCase());
-    const icon = (kind,name) => {
-      const names = Object.keys(armorySpecs);
-      const index = kind === 'class' ? names.indexOf(name) : names.length+Object.entries(armorySpecs).flatMap(([className,specs])=>specs.map(([specName])=>className+':'+specName)).indexOf(player.class_name+':'+name);
-      return `<span class="guild-symbol forever-icon" style="background-position:${index%6*20}% ${Math.floor(index/6)*20}%" title="${escape(name)}" aria-hidden="true"></span>`;
-    };
     const metadata = [player.class_name,spec?.[0],player.role,profile?.level != null ? 'Level '+profile.level : ''].filter(Boolean);
     return `<li class="news-card public-raider">
       <div class="public-raider-identity">
-        ${specs ? `<span class="public-raider-icons" data-wow-class="${escape(player.class_name)}">${icon('class',player.class_name)}${spec ? icon('spec',spec[0]) : ''}</span>` : ''}
+        ${specs ? `<span class="public-raider-icons" data-wow-class="${escape(player.class_name)}">${publicRaiderIcon(player.class_name)}${spec ? publicRaiderIcon(player.class_name, spec[0]) : ''}</span>` : ''}
         <div><strong data-wow-class="${escape(player.class_name)}">${escape(player.character)}</strong>
           <p>${metadata.map(escape).join(' · ')}</p>
         </div>

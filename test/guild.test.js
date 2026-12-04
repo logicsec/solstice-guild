@@ -298,7 +298,8 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const lockedFlyer = await (await send(raidFlyerPath)).text();
   assert.match(lockedFlyer,/Sign-ups are closed/);
   assert.match(lockedFlyer,/Confirmed sign-ups \(1\)/);
-  assert.match(lockedFlyer,/<h3>Ranged DPS <span>1<\/span><\/h3>\s*<ul><li>Astra Mortis <small>Mage<\/small><\/li>/);
+  assert.match(lockedFlyer,/<h3>Ranged DPS <span>1<\/span><\/h3>\s*<ul><li data-wow-class="Mage">/);
+  assert.match(lockedFlyer,/<strong>Astra Mortis<\/strong><small>Arcane · Mage<\/small>/);
   assert.ok(!lockedFlyer.includes(guestRaidList.roster[0].member));
   assert.equal((await flyerSignup(raidFlyerPath)).status,409);
   assert.equal((await post('/api/raids/'+inlineId,{action:'state',state:'Open'})).status,200);
