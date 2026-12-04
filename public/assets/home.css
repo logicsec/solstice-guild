@@ -563,7 +563,7 @@ body:has(> .guild-home) { background: var(--surface); }
   padding-block: clamp(20px, 4vw, 48px) 64px;
   background: linear-gradient(180deg, #17181e30, var(--night) 400px),
     linear-gradient(90deg, var(--night) 0%, #17181e99 62%, #17181e40 100%),
-    var(--night) url('/assets/solstice-twilight.webp') center top / auto 460px no-repeat;
+    var(--night) url('/assets/solstice-twilight.webp') center top / max(100%, 850px) auto no-repeat;
 }
 .public-event-banner, .public-event-layout { width: var(--home-width); margin-inline: auto; }
 .public-event-banner { padding-block: 18px 22px; border-bottom: 1px solid var(--line); }
@@ -598,14 +598,14 @@ body:has(> .guild-home) { background: var(--surface); }
 .public-event-roster :is(small,p), .public-event-character-row small { color: var(--muted); font-size: 13px; margin: 0; }
 .public-event-character-row small { display: block; }
 .public-event-form { display: grid; gap: 12px; margin-top: 12px; max-width: 36rem; }
-.public-event-search { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.public-event-search { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+.public-event-search > button { margin-top: calc(1.6em + 6px); }
 .public-event-choices { padding-top: 14px; border-top: 1px solid var(--line); }
 .public-event-choices > button { justify-self: start; }
 .public-event-form label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
 .public-event-character-picker { position: relative; min-width: 0; }
 #event-character-matches {
-  position: absolute; top: 100%; inset-inline-start: 0; z-index: 2; min-width: 100%; width: max-content;
-  max-width: min(76vw, 22rem); max-height: 300px; overflow-y: auto; list-style: none; padding: 5px;
+  max-height: 300px; overflow-y: auto; list-style: none; padding: 5px;
   margin: 5px 0 0; border: 1px solid var(--line); border-radius: 9px; background: var(--field); box-shadow: 0 8px 24px #0007;
 }
 #event-character-matches li + li { margin-top: 4px; }
