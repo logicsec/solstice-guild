@@ -52,6 +52,9 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
         {character:{id:2,name:'Guild',surname:'Tester',slug:'guild-tester',level:40,playable_class:{id:5}},rank:3},
         {character:{id:3,name:'Unlinked',surname:'Hunter',slug:'unlinked-hunter',level:1,playable_class:{id:3}},rank:5},
       ]});
+      if (profile.pathname === '/profile/wow/character/guild-tester') {
+        return Response.json({name:'Guild',surname:'Tester',character_class:{name:'Priest'}});
+      }
       if(profile.pathname.startsWith('/profile/wow/character/')&&!profile.pathname.includes('/astra-mortis'))return new Response(null,{status:404});
 
       if (profile.pathname.endsWith('/achievements/statistics')) return Response.json({categories:[{name:'Quests',statistics:[{id:98,name:'Quests completed',quantity:830}]}]});
@@ -268,6 +271,17 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const publicRaidEvent = await send(raidFlyerPath);
   assert.equal(publicRaidEvent.status,200);
   const raidFlyer = await publicRaidEvent.text();
+  const groupsPath = raidFlyerPath+'?tab=groups';
+  const groupsFragment = groupsPath+'&fragment=groups';
+  assert.match(raidFlyer,/aria-current="page">Sign-ups<\/a>/);
+  assert.ok(raidFlyer.includes('/auth/discord?next='+encodeURIComponent(raidFlyerPath)));
+  assert.equal((await signIn(raidFlyerPath)).headers.get('location'),raidFlyerPath);
+  const emptyGroups = await (await send(groupsPath)).text();
+  assert.match(emptyGroups,/aria-current="page">Groups<\/a>/);
+  assert.match(emptyGroups,/Group 1 <span>0\/5<\/span>/);
+  assert.match(emptyGroups,/Group 2 <span>0\/5<\/span>/);
+  assert.doesNotMatch(emptyGroups,/event-character-search|Manage raid|Assignments/);
+  assert.match(await (await send(groupsPath,options)).text(),/>Manage raid<\/a>/);
   assert.match(raidFlyer,/Guild raid night/);
   assert.match(raidFlyer,/Hosted by Raider · Team A · Barrow Deeps · 10 players/);
   assert.match(raidFlyer,/Confirmed sign-ups \(0\)/);
@@ -306,6 +320,42 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.doesNotMatch(await (await send(raidFlyerPath)).text(),/Astra Mortis/);
   assert.equal((await post('/api/raids/'+inlineId,{action:'review',member:guestRaidList.roster[0].member,status:'Going'})).status,200);
   assert.equal((await listEvents(options)).find(event=>event.id===inlineId).signups,1);
+  assert.doesNotMatch(await (await send(raidFlyerPath)).text(),/Astra Mortis/);
+  assert.doesNotMatch(await (await send(groupsFragment)).text(),/Astra Mortis/);
+  const groupUpdate = {action:'assign',member:guestRaidList.roster[0].member,group:1};
+  assert.equal((await post('/api/raids/'+inlineId,groupUpdate,member)).status,403);
+  assert.equal((await post('/api/raids/'+inlineId,groupUpdate)).status,200);
+  assert.equal((await post('/api/raids/'+inlineId,{...groupUpdate,action:'assignment',assignment:'Private leader note'})).status,200);
+  let currentGroups = await (await send(groupsFragment)).text();
+  assert.match(currentGroups,/Group 1 <span>1\/5<\/span><\/h3>\s*<ul>[\s\S]*?Astra Mortis/);
+  assert.doesNotMatch(currentGroups,/Private leader note|flyer:astra/);
+  assert.equal((await post('/api/raids/'+inlineId,{...groupUpdate,group:2})).status,200);
+  currentGroups = await (await send(groupsFragment)).text();
+  assert.match(currentGroups,/Group 1 <span>0\/5<\/span>/);
+  assert.match(currentGroups,/Group 2 <span>1\/5<\/span><\/h3>\s*<ul>[\s\S]*?Astra Mortis/);
+  const signedRsvp = await flyerSignup(raidFlyerPath,{character:'guild-tester',spec:'Holy',role:'Healer',cookie:member});
+  assert.equal(signedRsvp.status,303);
+  assert.match(signedRsvp.headers.get('location'),/rsvp=requested/);
+  assert.equal((await (await send('/api/raids/'+inlineId,memberOptions)).json()).mine.status,'Pending');
+  assert.equal((await listEvents(options)).find(event=>event.id===inlineId).flyer_pending,1);
+  assert.doesNotMatch(await (await send(groupsPath)).text(),/Guild Tester/);
+  assert.doesNotMatch(await (await send(raidFlyerPath)).text(),/Guild Tester/);
+  assert.equal((await post('/api/raid-characters',{name:'Guild Tester',className:'Priest',spec:'Holy',role:'Healer'},member)).status,200);
+  const waitlist = (cookie = '', savedCharacter = 'Guild Tester') => send(raidFlyerPath,{
+    method:'POST',headers:{Origin:origin,Cookie:cookie},body:new URLSearchParams({action:'waitlist',savedCharacter}),
+  });
+  assert.equal((await waitlist()).status,401);
+  assert.equal((await waitlist(member,'Someone Else')).status,400);
+  assert.equal((await waitlist(member)).status,409,'a duplicate cannot replace a pending approval');
+  assert.equal((await post('/api/raids/'+inlineId,{action:'review',member:'31',status:'Declined'})).status,200);
+  assert.match(await (await send(raidFlyerPath,memberOptions)).text(),/Join waitlist/);
+  const joinedWaitlist = await waitlist(member);
+  assert.match(joinedWaitlist.headers.get('location'),/rsvp=waitlisted/);
+  assert.equal((await (await send('/api/raids/'+inlineId,memberOptions)).json()).mine.status,'Waitlist');
+  assert.match(await (await send(raidFlyerPath,memberOptions)).text(),/You’re on the raid waitlist/);
+  assert.doesNotMatch(await (await send(groupsPath)).text(),/Guild Tester/);
+  assert.equal((await post('/api/raids/'+inlineId,{action:'review',member:'31',status:'Going'})).status,200);
+  assert.doesNotMatch(await (await send(raidFlyerPath)).text(),/Guild Tester/);
   assert.equal((await post('/api/raids/'+inlineId,{action:'state',state:'Locked'})).status,200);
   const lockedFlyer = await (await send(raidFlyerPath)).text();
   assert.match(lockedFlyer,/Sign-ups are closed/);
@@ -406,6 +456,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
 
   assert.equal((await post('/api/raids/'+inlineId,{action:'state',state:'Cancelled'})).status,200);
   assert.equal((await send(raidFlyerPath)).status,404);
+  assert.equal((await send(groupsFragment)).status,404);
   assert.ok(!(await (await send(teamEventsPath,options)).json()).events.some(event=>event.id===inlineId));
   assert.equal((await send('/api/raid-characters?guild=1')).status,401);
   assert.equal((await post('/api/raid-characters',{name:'Guild Tester',className:'Priest',spec:'Holy',role:'Healer'},member)).status,200);
