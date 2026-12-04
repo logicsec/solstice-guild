@@ -9,6 +9,8 @@ export const eventTypes = {
   Other: 'var(--theme-warning)' ,
 };
 
+export const eventAttendanceStatuses = ['Going', 'Late', 'Tentative', 'Absent'];
+
 const eventCreator = `COALESCE(event.creator_name, (
   SELECT display_name FROM discord_sessions WHERE discord_id = event.owner ORDER BY expires_at DESC LIMIT 1
 )) AS created_by`;
@@ -38,10 +40,15 @@ export async function saveFlyerRsvp(env, event, session, form) {
   if (!flyerRsvpIsOpen(event)) return { error: 'Sign-ups are closed for this event.', status: 409 };
   const { character, error, status } = await findForeverCharacter(env, form.get('character'));
   if (!character) return { error, status };
-  const spec = form.get('spec');
-  const role = form.get('role');
+  const attendanceOnly = event.type === 'Other';
+  const attendance = attendanceOnly ? form.get('status') : 'Going';
+  const spec = attendanceOnly ? null : form.get('spec');
+  const role = attendanceOnly ? null : form.get('role');
   const { slug, name, className } = character;
-  if (!armorySpecs[className].some(([label]) => label === spec) || !flyerCharacterRoles(className).includes(role)) {
+  if (attendanceOnly && !eventAttendanceStatuses.includes(attendance)) {
+    return { character, error: 'Choose an attendance status.', status: 400 };
+  }
+  if (!attendanceOnly && (!armorySpecs[className].some(([label]) => label === spec) || !flyerCharacterRoles(className).includes(role))) {
     return { character, error: 'Choose a specialization and role for this character.', status: 400 };
   }
 
@@ -55,14 +62,15 @@ export async function saveFlyerRsvp(env, event, session, form) {
       member, guest, name, className, role, spec, status: 'Pending',
     });
   } else {
-    result = await db.prepare(`INSERT INTO guild_event_signups (event_id, member, character, class_name, role, spec)
-      SELECT id, ?, ?, ?, ?, ? FROM guild_events
-      WHERE id = ? AND starts_at > ?
+    result = await db.prepare(`INSERT INTO guild_event_signups (event_id, member, character, class_name, role, spec, status)
+      SELECT id, ?, ?, ?, ?, ?, ? FROM guild_events
+      WHERE id = ? AND starts_at > ? AND type = ?
       AND NOT EXISTS (SELECT 1 FROM guild_event_signups WHERE event_id = guild_events.id AND member <> ? AND character = ? COLLATE NOCASE)
       AND (? IS NOT NULL OR (SELECT COUNT(*) FROM guild_event_signups WHERE event_id = guild_events.id AND member LIKE 'flyer:%') < 100)
       ON CONFLICT (event_id, member) DO UPDATE SET character = excluded.character,
-        class_name = excluded.class_name, role = excluded.role, spec = excluded.spec
-      WHERE ? IS NOT NULL`).bind(member ?? guest, name, className, role, spec, event.id, now, member ?? guest, name, member ?? null, member ?? null).run();
+        class_name = excluded.class_name, role = excluded.role, spec = excluded.spec, status = excluded.status
+      WHERE ? IS NOT NULL`).bind(member ?? guest, name, className, role, spec, attendance, event.id, now, event.type,
+        member ?? guest, name, member ?? null, member ?? null).run();
   }
   return result.meta.changes ? { pending: event.type === 'Raid' } : {
     character, error: 'The RSVP could not be saved. This character may already be signed up, or sign-ups may be closed.', status: 409,
@@ -148,11 +156,13 @@ export async function guildEventsApi(request, env, url, { discord_id: user, disp
       FROM raids AS event WHERE starts_at >= ? AND (? IS NULL OR starts_at < ?) AND state <> 'Cancelled'
       AND (state = 'Open' OR owner = ? OR EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = event.id AND member = ?))`).bind(user,user,user,start,end,end,user,user);
     const events = db.prepare(`SELECT id, flyer_id, title, type, starts_at, ends_at, description, ${eventCreator}, (event.owner = ?) AS organizer,
-      CASE WHEN event.owner = ? THEN (SELECT json_group_array(json_object(
-        'character', character, 'className', class_name, 'role', role, 'spec', spec
-      )) FROM guild_event_signups WHERE event_id = event.id AND character IS NOT NULL) END AS flyer_signups,
+      CASE WHEN event.owner = ? THEN (SELECT json_group_array(CASE WHEN event.type = 'Other'
+        THEN json_object('character', character, 'status', status)
+        ELSE json_object('character', character, 'className', class_name, 'role', role, 'spec', spec) END
+      ) FROM guild_event_signups WHERE event_id = event.id AND character IS NOT NULL) END AS flyer_signups,
       (SELECT COUNT(*) FROM guild_event_signups WHERE event_id = event.id) AS signups,
-      EXISTS (SELECT 1 FROM guild_event_signups WHERE event_id = event.id AND member = ?) AS joined
+      EXISTS (SELECT 1 FROM guild_event_signups WHERE event_id = event.id AND member = ?3) AS joined,
+      CASE WHEN event.type = 'Other' THEN (SELECT status FROM guild_event_signups WHERE event_id = event.id AND member = ?3) END AS my_status
       FROM guild_events AS event WHERE starts_at >= ? AND (? IS NULL OR starts_at < ?)`).bind(user,user,user,start,end,end);
     const results = await Promise.all([raids.all(), events.all()]);
     return reply({ events: [
@@ -182,7 +192,7 @@ export async function guildEventsApi(request, env, url, { discord_id: user, disp
     if (typeof input.id !== 'string' || !/^[0-9a-f-]{36}$/.test(input.id) || typeof input.joined !== 'boolean') {
       return reply({ error: 'Invalid sign-up.' }, 400);
     }
-    const event = await db.prepare('SELECT starts_at FROM guild_events WHERE id = ?').bind(input.id).first();
+    const event = await db.prepare('SELECT starts_at, type FROM guild_events WHERE id = ?').bind(input.id).first();
     if (!event) return reply({ error: 'Event not found.' }, 404);
     if (Date.parse(event.starts_at) <= Date.now()) return reply({ error: 'This event has already started.' }, 409);
     if (input.joined) {
@@ -190,8 +200,9 @@ export async function guildEventsApi(request, env, url, { discord_id: user, disp
     } else {
       await db.prepare('DELETE FROM guild_event_signups WHERE event_id = ? AND member = ?').bind(input.id,user).run();
     }
-    const { signups } = await db.prepare('SELECT COUNT(*) AS signups FROM guild_event_signups WHERE event_id = ?').bind(input.id).first();
-    return reply({ signups, joined: input.joined });
+    const { signups, my_status } = await db.prepare(`SELECT COUNT(*) AS signups,
+      MAX(CASE WHEN member = ? THEN status END) AS my_status FROM guild_event_signups WHERE event_id = ?`).bind(user,input.id).first();
+    return reply({ signups, joined: input.joined, ...(event.type === 'Other' ? {my_status} : {}) });
   }
 
   const title = typeof input.title === 'string' ? input.title.trim().slice(0, 80) : '';

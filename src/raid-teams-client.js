@@ -267,8 +267,10 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
       const now=Date.now();
       function drawEvent(event){
         const card=el('article',null,'raid-card team-schedule-card');
+        const flyerUrl='/event/'+encodeURIComponent(event.flyer_id);
+        const manageUrl=event.organizer ? '/?'+new URLSearchParams({tool:'raid',view:'detail',raid:event.id}) : null;
         const title=el('a',event.title,'guild-event-title-link');
-        title.href='/event/'+encodeURIComponent(event.flyer_id);
+        title.href=manageUrl || flyerUrl;
         const start=new Date(event.starts_at);
         const time=el('time',format.format(start)+(event.ends_at?' – '+format.format(new Date(event.ends_at)):''));
         time.dateTime=event.starts_at;
@@ -283,9 +285,15 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
         copy.append(heading,time,summary);
         const actions=el('div',null,'team-schedule-actions');
         const share=el('a','Share event','text-link guild-event-flyer-link');
-        share.href=title.href;
+        share.href=flyerUrl;
         share.setAttribute('aria-label','Share event: '+event.title);
         actions.append(share);
+        if(manageUrl){
+          const manage=el('a','Manage raid','button gold');
+          manage.href=manageUrl;
+          manage.setAttribute('aria-label','Manage raid: '+event.title);
+          actions.append(manage);
+        }
         card.append(copy,actions);
         const signingUp=event.state==='Open'&&+start>now;
         if(signingUp&&changeRaidSignup){
@@ -305,7 +313,7 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
             finally{action.disabled=false;}
           });
           actions.append(action);
-        }else if(openEvent)actions.append(btn(signingUp?'Sign up':'View raid',()=>openEvent(event.id,signingUp)));
+        }else if(openEvent&&!manageUrl)actions.append(btn(signingUp?'Sign up':'View raid',()=>openEvent(event.id,signingUp)));
         return card;
       }
       const upcoming=events.filter(event=>Date.parse(event.starts_at)>now);

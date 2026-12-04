@@ -352,11 +352,12 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
         name.append(metadata);
         if (event.description) name.append(make('p',event.description,'guild-event-description'));
         function signupSummary() {
-          const parts = [event.signups ? event.signups+' signed up' : 'No sign-ups yet'];
+          const parts = [event.type === 'Other' ? event.signups+' RSVPs' : event.signups ? event.signups+' signed up' : 'No sign-ups yet'];
           if (event.flyer_pending) parts.push(event.flyer_pending+' pending');
           if (event.my_status === 'Pending') parts.push('Your RSVP is pending');
           if (event.my_status === 'Waitlist') parts.push('You’re on the waitlist');
           if (event.my_status === 'Going') parts.push('You’re going');
+          if (event.type === 'Other' && ['Late','Tentative','Absent'].includes(event.my_status)) parts.push('Your RSVP: '+event.my_status);
           return parts.join(' · ');
         }
         const count = make('small',signupSummary(),'guild-event-count');
@@ -392,7 +393,7 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
           people.append(make('summary','Flyer sign-ups'));
           const names = make('ul');
           for (const player of event.flyer_signups) {
-            names.append(make('li',[player.character,player.className,player.spec,player.role].filter(Boolean).join(' · ')));
+            names.append(make('li',[player.character,player.className,player.spec,player.role,player.status].filter(Boolean).join(' · ')));
           }
           people.append(names);
           row.append(people);
