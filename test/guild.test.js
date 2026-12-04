@@ -552,8 +552,19 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.deepEqual(plannedRaid.event.settings.groupPlan, groupPlan);
   assert.deepEqual(plannedRaid.roster, []);
   const publicPath = '/raid/' + id;
+  const reservesPath = publicPath + '?view=reserves';
+  const flyerInvite = '/event/' + plannedRaid.event.flyer_id;
+  for (const request of [undefined,options,{method:'HEAD'}]) {
+    const redirect = await send(publicPath,request);
+    assert.equal(redirect.status,302);
+    assert.equal(redirect.headers.get('location'),flyerInvite);
+  }
+  assert.match(await (await send(flyerInvite)).text(),/Raid views/);
+  const inviteUrlSource = page.slice(page.indexOf('function raidInviteUrl('),page.indexOf('async function copyRaidInvite('));
+  const inviteUrl = new Function('location',inviteUrlSource+'return raidInviteUrl;')({origin});
+  assert.equal(inviteUrl(plannedRaid.event),origin+flyerInvite);
   assert.equal((await signIn(publicPath)).headers.get('location'),publicPath);
-  for (const path of [publicPath,'/?tool=raid&raid='+id]) {
+  for (const path of [reservesPath,'/?tool=raid&raid='+id]) {
     const memberPage = await (await send(path,options)).text();
     assert.match(memberPage,/Confirmed Roster/);
     assert.match(memberPage,/view=detail&amp;raid=/);
@@ -574,7 +585,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal(reviewed.member, undefined);
   const detail = await (await send(raid, options)).json();
   assert.equal(detail.roster[0].status, 'Pending');
-  const pendingPublic = await send(publicPath);
+  const pendingPublic = await send(reservesPath);
   assert.equal(pendingPublic.status,200);
   assert.match(pendingPublic.headers.get('x-robots-tag'),/noindex/);
   const pendingPage = await pendingPublic.text();
@@ -643,7 +654,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const reported = await (await send(raid+'?prep=1',options)).json();
   assert.ok(reported.prep[0].reportedAt);
   assert.equal(reported.roster[0].readiness.access,'Blocked');
-  for (const path of [publicPath,'/?tool=raid&raid='+id]) {
+  for (const path of [reservesPath,'/?tool=raid&raid='+id]) {
     const guest = await send(path);
     assert.equal(guest.status,200);
     const body = await guest.text();
@@ -664,7 +675,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((await post(raid,lootTable,member)).status,403);
   assert.equal((await post(raid,lootTable)).status,200);
   assert.equal((await post(raid,{...picks,items:['Not in table']},member)).status,409);
-  const lootPage = await (await send(publicPath)).text();
+  const lootPage = await (await send(reservesPath)).text();
   assert.match(lootPage,/Automatic raid loot and reserve selection are coming soon/);
   assert.doesNotMatch(lootPage,/name="items"|Request guest reserves/);
   assert.equal((await post(raid,{...picks,guest:'Guest Raider'},member)).status,403);
@@ -677,21 +688,23 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   });
   assert.equal((await guestRequest('Public Pug','Copper Sword','https://other.example')).status,403);
   assert.equal((await guestRequest('Public Pug','One\nTwo\nThree')).status,409);
-  assert.equal((await guestRequest('Public Pug','Copper Sword')).status,303);
+  const guestReceipt = await guestRequest('Public Pug','Copper Sword');
+  assert.equal(guestReceipt.status,303);
+  assert.match(await (await send(guestReceipt.headers.get('location'))).text(),/Guest request sent/);
   assert.equal((await guestRequest('PUBLIC PUG','Other Sword')).status,409);
-  assert.doesNotMatch(await (await send(publicPath)).text(),/Public Pug/);
+  assert.doesNotMatch(await (await send(reservesPath)).text(),/Public Pug/);
   const guestQueue = (await (await send(raid,options)).json()).pendingReserves;
   assert.equal(guestQueue[0].character,'Public Pug');
   assert.deepEqual((await (await send(raid,{headers:{Cookie:member}})).json()).pendingReserves,[]);
   const approve = {action:'reserve-review',key:guestQueue[0].key,approve:true};
   assert.equal((await post(raid,approve,member)).status,403);
   assert.equal((await post(raid,approve)).status,200);
-  assert.match(await (await send(publicPath)).text(),/Public Pug<\/th><td>Copper Sword/);
+  assert.match(await (await send(reservesPath)).text(),/Public Pug<\/th><td>Copper Sword/);
   assert.equal((await post(raid,{action:'reserve-settings',locked:true},member)).status,403);
   assert.equal((await post(raid,{action:'reserve-settings',locked:true})).status,200);
   assert.equal((await post(raid,{...picks,items:[]},member)).status,409);
   assert.equal((await post(raid,{...picks,member:'31'})).status,409);
-  const publicReserves = await (await send(publicPath)).text();
+  const publicReserves = await (await send(reservesPath)).text();
   assert.match(publicReserves,/Locked · 2 per player/);
   assert.doesNotMatch(publicReserves,/Request guest reserves/);
   assert.equal((await guestRequest('Late Pug','Copper Sword')).status,409);

@@ -2195,7 +2195,7 @@ function renderReadinessWorkspace(root,{event,roster}) {
   const actions = raidElement('div',null,'raid-actions');
   const details = raidElement('button',event.state === 'Open' ? 'Open Raid & RSVP' : 'Open Raid Details');
   details.addEventListener('click',()=>openRaidView('detail',event.id));
-  byId('readinessInviteLink').value = raidInviteUrl(event.id);
+  byId('readinessInviteLink').value = raidInviteUrl(event);
   byId('copyReadinessInvite').textContent = 'Copy';
   byId('readinessInvite').hidden = false;
   actions.append(inspect,plan,details); intro.append(actions);
@@ -2484,7 +2484,7 @@ function renderRaid(data) {
     link.href = config.softReserve; link.target = '_blank'; link.rel = 'noopener noreferrer';
     requirements.append(link);
   }
-  byId('raidLink').value = raidInviteUrl(event.id);
+  byId('raidLink').value = raidInviteUrl(event);
   byId('copyRaid').textContent = 'Copy link';
   const going = roster.filter(row => row.status === 'Going');
   raidStats(byId('raidStats'), [...raidRoles.map(role => [role, going.filter(row => row.role === role).length + (config.roles ? ' / ' + config.roles[role] : '')]),['Going / capacity',going.length + ' / ' + event.size]]);
@@ -2718,8 +2718,9 @@ signupForm.addEventListener('submit',async event=>{
   catch (error) { raidError(error); }
   finally { button.disabled = false; }
 });
-function raidInviteUrl(id) {
-  return new URL('/raid/'+id,location.origin).href;
+function raidInviteUrl(event) {
+  const path = event.flyer_id ? '/event/'+event.flyer_id : '/raid/'+event.id;
+  return new URL(path,location.origin).href;
 }
 async function copyRaidInvite(button,field) {
   try {
@@ -3021,8 +3022,18 @@ export default {
     }
     const legacyRaidId = pathname === '/' && url.searchParams.get('tool') === 'raid' ? url.searchParams.get('raid') : null;
     const memberDetail = session && url.searchParams.get('view') === 'detail';
-    if (request.method === 'GET' && (raidPath || (/^[0-9a-f-]{36}$/.test(legacyRaidId ?? '') && !memberDetail && !url.searchParams.has('login')))) {
-      try { return await publicRaidPage(env, raidPath?.[1] ?? legacyRaidId, raidRoles, session, url.searchParams.get('reserve') === 'requested'); }
+    if (['GET','HEAD'].includes(request.method) && (raidPath || (/^[0-9a-f-]{36}$/.test(legacyRaidId ?? '') && !memberDetail && !url.searchParams.has('login')))) {
+      try {
+        const reserveRequested = url.searchParams.get('reserve') === 'requested';
+        if (raidPath && !reserveRequested && url.searchParams.get('view') !== 'reserves') {
+          const raid = await env.DB.prepare('SELECT flyer_id FROM raids WHERE id = ?').bind(raidPath[1]).first();
+          if (raid?.flyer_id) return new Response(null,{status:302,headers:{
+            Location:'/event/'+raid.flyer_id,'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow',
+          }});
+        }
+        const response = await publicRaidPage(env, raidPath?.[1] ?? legacyRaidId, raidRoles, session, reserveRequested);
+        return request.method === 'HEAD' ? new Response(null,response) : response;
+      }
       catch { return new Response('Raid storage is unavailable.', { status: 503 }); }
     }
     try {
