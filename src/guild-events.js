@@ -118,9 +118,10 @@ export async function guildEventsApi(request, env, url, { discord_id: user, disp
       CASE WHEN event.owner = ? THEN (
         SELECT COUNT(*) FROM raid_signups WHERE raid_id = event.id AND status = 'Pending' AND member LIKE 'flyer:%'
       ) END AS flyer_pending,
+      (SELECT status FROM raid_signups WHERE raid_id = event.id AND member = ?) AS my_status,
       (SELECT COUNT(*) FROM raid_signups WHERE raid_id = event.id AND status = 'Going') AS signups
       FROM raids AS event WHERE starts_at >= ? AND (? IS NULL OR starts_at < ?) AND state <> 'Cancelled'
-      AND (state = 'Open' OR owner = ? OR EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = event.id AND member = ?))`).bind(user,user,start,end,end,user,user);
+      AND (state = 'Open' OR owner = ? OR EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = event.id AND member = ?))`).bind(user,user,user,start,end,end,user,user);
     const events = db.prepare(`SELECT id, flyer_id, title, type, starts_at, ends_at, description, ${eventCreator}, (event.owner = ?) AS organizer,
       CASE WHEN event.owner = ? THEN (SELECT json_group_array(json_object(
         'character', character, 'className', class_name, 'role', role, 'spec', spec
@@ -130,7 +131,7 @@ export async function guildEventsApi(request, env, url, { discord_id: user, disp
       FROM guild_events AS event WHERE starts_at >= ? AND (? IS NULL OR starts_at < ?)`).bind(user,user,user,start,end,end);
     const results = await Promise.all([raids.all(), events.all()]);
     return reply({ events: [
-      ...results[0].results,
+      ...results[0].results.map(event => ({...event,joined: Boolean(event.my_status && event.my_status !== 'Declined')})),
       ...results[1].results.map(({ flyer_signups, ...event }) => ({
         ...event, ...(flyer_signups ? { flyer_signups: JSON.parse(flyer_signups) } : {}),
       })),
