@@ -557,31 +557,57 @@ body:has(> .guild-home) { background: var(--surface); }
 .public-raid-banner h1 { font-size: clamp(38px, 6vw, 68px); overflow-wrap: anywhere; }
 .public-raid-banner p + p { margin-top: 4px; }
 .public-raid-banner .home-banner-content > p:last-child { max-width: 72ch; margin-top: 8px; color: var(--muted); }
-.public-event-details { padding-block: clamp(24px, 4vw, 48px); }
-.public-event-details p { max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; }
-.public-event-rsvp { scroll-margin-top: 72px; }
-.public-event-roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }
+.public-event { --home-width: min(92vw, 1240px); }
+.public-event .home-banner-content { padding-block: clamp(42px, 7vw, 90px) clamp(38px, 5vw, 68px); }
+.public-event .home-banner h1 { font-size: clamp(38px, 6vw, 74px); }
+.public-event-layout { width: var(--home-width); margin-inline: auto; display: grid; gap: 24px; padding-block: 8px 60px; }
+.public-event-layout:not(.has-roster) { max-width: 700px; }
+.public-event-sidebar { display: grid; align-content: start; gap: 16px; min-width: 0; }
+.public-event-panel { min-width: 0; }
+.public-event-panel h2 { margin: 0 0 14px; font: 650 clamp(21px, 3vw, 28px)/1.2 var(--site-font); }
+.public-event-details p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.public-event-rsvp { scroll-margin-top: 24px; }
+.public-event-rsvp > p[role] { padding: 8px 10px; border-radius: 6px; background: color-mix(in srgb, var(--gold) 9%, var(--field)); }
+.public-event-roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 12px; }
 .public-event-roster .news-card { padding: 14px 16px; }
 .public-event-roster h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 16px; }
 .public-event-roster h3 span { color: var(--gold); }
 .public-event-roster ul { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
-.public-event-roster li {
+.public-event-roster li, .public-event-character-row {
   display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 7px;
   border: 1px solid color-mix(in srgb, var(--class-color, var(--line)) 23%, var(--line));
   background: color-mix(in srgb, var(--class-color, var(--field)) 10%, var(--field));
   overflow-wrap: anywhere;
 }
-.public-event-roster li strong { display: block; font-size: 14px; }
-.public-event-roster :is(small,p) { color: var(--muted); font-size: 13px; margin: 0; }
-.public-event-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; }
-.public-event-form p { flex-basis: 100%; margin: 0; }
+.public-event-roster li strong, .public-event-character-row strong { display: block; font-size: 14px; }
+.public-event-roster :is(small,p), .public-event-character-row small { color: var(--muted); font-size: 13px; margin: 0; }
+.public-event-character-row small { display: block; }
+.public-event-form { display: grid; gap: 12px; margin-top: 14px; }
+.public-event-search { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.public-event-choices { padding-top: 14px; border-top: 1px solid var(--line); }
+.public-event-choices > button { justify-self: start; }
 .public-event-form label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
-.public-event-character-picker { position: relative; }
-#event-character-matches { position: absolute; top: 100%; inset-inline-start: 0; z-index: 2; min-width: 100%; width: max-content; max-width: min(80vw, 20rem); list-style: none; padding: 4px; margin: 4px 0 0; border: 1px solid var(--line); border-radius: 8px; background: var(--field); box-shadow: 0 6px 18px #0005; }
-#event-character-matches button { width: 100%; border: 0; background: transparent; color: var(--ink); text-align: left; border-radius: 5px; padding: 7px 9px; font: inherit; font-size: 13px; cursor: pointer; }
-#event-character-matches button:is(:hover,:focus-visible) { background: var(--hover); color: var(--gold); }
+.public-event-character-picker { position: relative; min-width: 0; }
+#event-character-matches {
+  position: absolute; top: 100%; inset-inline-start: 0; z-index: 2; min-width: 100%; width: max-content;
+  max-width: min(76vw, 22rem); max-height: 300px; overflow-y: auto; list-style: none; padding: 5px;
+  margin: 5px 0 0; border: 1px solid var(--line); border-radius: 9px; background: var(--field); box-shadow: 0 8px 24px #0007;
+}
+#event-character-matches li + li { margin-top: 4px; }
+#event-character-matches button { width: 100%; text-align: left; color: var(--ink); font: inherit; cursor: pointer; }
+#event-character-matches button:is(:hover,:focus-visible) {
+  border-color: var(--class-color, var(--gold));
+  background: color-mix(in srgb, var(--class-color, var(--gold)) 22%, var(--field));
+}
 .public-event-character-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.public-event-form :is(input,select) { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px; min-height: 34px; padding: 6px 10px; }
+.public-event-form :is(input,select) {
+  width: 100%; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 6px 10px;
+  font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px;
+}
+@media (min-width: 800px) {
+  .public-event-layout.has-roster { grid-template-columns: minmax(17rem, 1fr) minmax(0, 2fr); align-items: start; }
+  .public-event-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .public-raid .public-raid-sections { display: grid; gap: clamp(22px,3vw,36px); }
 .public-raid-section { min-width: 0; display: grid; gap: 12px; }
 .public-raid .public-raid-section h2 { margin: 0; font-size: clamp(23px, 3vw, 34px); }
