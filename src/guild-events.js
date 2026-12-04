@@ -30,6 +30,23 @@ export function flyerRsvpIsOpen(event) {
   return event.state === 'Open' && Date.parse(event.starts_at) > Date.now();
 }
 
+export function publicEventAttendance(db, eventId) {
+  return db.prepare(`WITH unnamed AS (
+      SELECT member FROM guild_event_signups WHERE event_id = ?1 AND COALESCE(character, '') = ''
+    ), saved AS (
+      SELECT a.member, a.name, a.class_name FROM armory_links a JOIN unnamed USING (member)
+      UNION ALL
+      SELECT c.member, c.name, c.class_name FROM raid_characters c JOIN unnamed USING (member)
+      WHERE NOT EXISTS (SELECT 1 FROM armory_links a WHERE a.member = c.member AND a.name = c.name COLLATE NOCASE)
+    ), resolved AS (
+      SELECT member, MIN(name) AS name, MIN(class_name) AS class_name FROM saved GROUP BY member
+      HAVING COUNT(DISTINCT name COLLATE NOCASE) = 1
+    )
+    SELECT COALESCE(NULLIF(s.character, ''), r.name) AS character, COALESCE(s.class_name, r.class_name) AS class_name, s.status
+    FROM guild_event_signups s LEFT JOIN resolved r USING (member)
+    WHERE s.event_id = ?1 ORDER BY character COLLATE NOCASE`).bind(eventId).all();
+}
+
 export function flyerCharacterRoles(className) {
   const roles = new Set(armorySpecs[className].map(([,role]) => role));
   if (className === 'Druid') roles.add('Tank');
@@ -195,13 +212,25 @@ export async function guildEventsApi(request, env, url, { discord_id: user, disp
     const event = await db.prepare('SELECT starts_at, type FROM guild_events WHERE id = ?').bind(input.id).first();
     if (!event) return reply({ error: 'Event not found.' }, 404);
     if (Date.parse(event.starts_at) <= Date.now()) return reply({ error: 'This event has already started.' }, 409);
-    if (input.joined) {
+    if (input.joined && event.type === 'Other') {
+      const name = typeof input.character === 'string' ? input.character.trim() : '';
+      const character = await db.prepare(`SELECT name, class_name FROM armory_links WHERE member = ?1 AND name = ?2 COLLATE NOCASE
+        UNION ALL SELECT name, class_name FROM raid_characters WHERE member = ?1 AND name = ?2 COLLATE NOCASE LIMIT 1`).bind(user,name).first();
+      if (!character) return reply({error:'Choose an active character or sign up on the event page.'},400);
+      await db.prepare(`INSERT INTO guild_event_signups (event_id, member, character, class_name)
+        SELECT id, ?1, ?2, ?3 FROM guild_events WHERE id = ?4 AND type = 'Other' AND starts_at > ?5
+        AND NOT EXISTS (SELECT 1 FROM guild_event_signups
+          WHERE event_id = ?4 AND member <> ?1 AND character = ?2 COLLATE NOCASE)
+        ON CONFLICT (event_id, member) DO UPDATE SET character = excluded.character, class_name = excluded.class_name
+        WHERE COALESCE(guild_event_signups.character, '') = ''`).bind(user,character.name,character.class_name,input.id,new Date().toISOString()).run();
+    } else if (input.joined) {
       await db.prepare('INSERT INTO guild_event_signups (event_id, member) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(input.id,user).run();
     } else {
       await db.prepare('DELETE FROM guild_event_signups WHERE event_id = ? AND member = ?').bind(input.id,user).run();
     }
     const { signups, my_status } = await db.prepare(`SELECT COUNT(*) AS signups,
       MAX(CASE WHEN member = ? THEN status END) AS my_status FROM guild_event_signups WHERE event_id = ?`).bind(user,input.id).first();
+    if (input.joined && event.type === 'Other' && !my_status) return reply({error:'Could not sign up. The event may be closed or this character already has an RSVP.'},409);
     return reply({ signups, joined: input.joined, ...(event.type === 'Other' ? {my_status} : {}) });
   }
 
