@@ -270,6 +270,11 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const raidFlyer = await publicRaidEvent.text();
   assert.match(raidFlyer,/Guild raid night/);
   assert.match(raidFlyer,/Hosted by Raider · Team A · Barrow Deeps · 10 players/);
+  assert.match(raidFlyer,/Confirmed sign-ups \(0\)/);
+  assert.match(raidFlyer,/<h3>Tank <span>0<\/span><\/h3>/);
+  assert.match(raidFlyer,/<h3>Healer <span>0<\/span><\/h3>/);
+  assert.match(raidFlyer,/<h3>Melee DPS <span>0<\/span><\/h3>/);
+  assert.match(raidFlyer,/<h3>Ranged DPS <span>0<\/span><\/h3>/);
   assert.doesNotMatch(raidFlyer,/Confirmed Roster|Raid Composition|Soft Reserves|Gear/);
   const searchFlyer = async (path, name) => (await send(path+'?'+new URLSearchParams({character:name}))).text();
   const flyerSignup = (path, { character = 'astra-mortis', spec = 'Arcane', role = 'Ranged DPS', originHeader = origin, cookie = '' } = {}) =>
@@ -290,7 +295,11 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((await post('/api/raids/'+inlineId,{action:'review',member:guestRaidList.roster[0].member,status:'Going'})).status,200);
   assert.equal((await listEvents(options)).find(event=>event.id===inlineId).signups,1);
   assert.equal((await post('/api/raids/'+inlineId,{action:'state',state:'Locked'})).status,200);
-  assert.match(await (await send(raidFlyerPath)).text(),/Sign-ups are closed/);
+  const lockedFlyer = await (await send(raidFlyerPath)).text();
+  assert.match(lockedFlyer,/Sign-ups are closed/);
+  assert.match(lockedFlyer,/Confirmed sign-ups \(1\)/);
+  assert.match(lockedFlyer,/<h3>Ranged DPS <span>1<\/span><\/h3>\s*<ul><li>Astra Mortis <small>Mage<\/small><\/li>/);
+  assert.ok(!lockedFlyer.includes(guestRaidList.roster[0].member));
   assert.equal((await flyerSignup(raidFlyerPath)).status,409);
   assert.equal((await post('/api/raids/'+inlineId,{action:'state',state:'Open'})).status,200);
   const raidEdit = {action:'edit',id:inlineId,type:'Raid',title:'Updated raid night',

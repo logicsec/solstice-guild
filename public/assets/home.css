@@ -560,6 +560,13 @@ body:has(> .guild-home) { background: var(--surface); }
 .public-event-details { padding-block: clamp(24px, 4vw, 48px); }
 .public-event-details p { max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .public-event-rsvp { scroll-margin-top: 72px; }
+.public-event-roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }
+.public-event-roster .news-card { padding: 14px 16px; }
+.public-event-roster h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 16px; }
+.public-event-roster h3 span { color: var(--gold); }
+.public-event-roster ul { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.public-event-roster li { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 8px; overflow-wrap: anywhere; }
+.public-event-roster :is(small,p) { color: var(--muted); font-size: 13px; margin: 0; }
 .public-event-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; }
 .public-event-form p { flex-basis: 100%; margin: 0; }
 .public-event-form label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }

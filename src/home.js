@@ -24,7 +24,7 @@ export function canEditArticles(env, session) {
 }
 
 function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid' } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-team-events"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-event-roster"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
@@ -116,7 +116,7 @@ export async function publicHome(env, url, session) {
   </main>`, { session, editor: canEditArticles(env, session), next }));
 }
 
-export async function publicEventPage(request, env, url, flyerId, session) {
+export async function publicEventPage(request, env, url, flyerId, session, raidRoles) {
   const events = '/?tool=raid&view=calendar';
   const respond = (title, body, status) => {
     const response = html(shell(title, body, { next: events, session, raidView: true, hall: events }), status);
@@ -158,6 +158,8 @@ export async function publicEventPage(request, env, url, flyerId, session) {
     event.size && event.size + ' players',
   ].filter(Boolean);
 
+  const roster = event.type === 'Raid' ? await publicFlyerRoster(env.DB, event.id, raidRoles) : '';
+
   return respond(event.title, `<main class="guild-home public-event">
     <section class="home-banner public-raid-banner" aria-labelledby="event-title"><div class="home-banner-content">
       <p class="eyebrow">Solstice Guild · ${escape(event.type)}</p>
@@ -175,7 +177,26 @@ export async function publicEventPage(request, env, url, flyerId, session) {
       ${flyerRsvpIsOpen(event) ? flyerRsvpForm(path, query || search.character?.name, search.character, event.type === 'Raid' && !session)
         : '<p>Sign-ups are closed.</p>'}
     </section>
+    ${roster}
   </main>`, request.method === 'POST' ? search.status : undefined);
+}
+
+async function publicFlyerRoster(db, raidId, roles) {
+  const { results } = await db.prepare(`SELECT character, class_name, role FROM raid_signups
+    WHERE raid_id = ? AND status = 'Going' ORDER BY character COLLATE NOCASE`).bind(raidId).all();
+  return `<section class="chronicle public-event-details" aria-labelledby="event-roster-title">
+    <h2 id="event-roster-title">Confirmed sign-ups (${results.length})</h2>
+    <div class="public-event-roster">
+      ${roles.map(role => {
+        const players = results.filter(player => player.role === role);
+        return `<section class="news-card">
+          <h3>${escape(role)} <span>${players.length}</span></h3>
+          ${players.length ? `<ul>${players.map(player => `<li>${escape(player.character)} <small>${escape(player.class_name)}</small></li>`).join('')}</ul>`
+            : '<p>No sign-ups yet.</p>'}
+        </section>`;
+      }).join('')}
+    </div>
+  </section>`;
 }
 
 function flyerRsvpForm(path, query, character, approvalRequired) {
