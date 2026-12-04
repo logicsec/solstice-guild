@@ -241,13 +241,18 @@ test('team schedule lists one-off team events even without a recurring schedule'
     if(path==='?team=team-a&section=events')return {events:[past,upcoming]};
     if(path==='?team=team-a')return {team,members:[],roster:{characters:[]},setup:{schedules:[]}};
     return {teams:[team]};
-  },openEvent:(...args)=>opened.push(args)});
+  },openEvent:()=>assert.fail('RSVP should stay on the team schedule'),changeRaidSignup:async (id,joined)=>{
+    opened.push([id,joined]);
+    return {joined,signups:2,my_status:'Going'};
+  }});
   assert.ok(find(root,e=>e.textContent==='This team has no recurring schedules.'));
   const title=find(root,e=>e.tagName==='a'&&e.textContent===upcoming.title);
   assert.equal(title.href,'/event/'+upcoming.flyer_id);
   assert.ok(find(root,e=>e.tagName==='summary'&&e.textContent==='Past events (1)'));
-  find(root,e=>e.textContent==='Sign up').listeners.click();
+  await find(root,e=>e.textContent==='Sign up').listeners.click();
   assert.deepEqual(opened,[['raid-a',true]]);
+  assert.ok(find(root,e=>e.textContent==='Leave'));
+  assert.ok(find(root,e=>e.textContent==='2 signed up · You’re going'));
 });
 
 test('only creators see team deletion and confirmed deletion returns to the team list',async()=>{

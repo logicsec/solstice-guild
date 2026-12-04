@@ -193,6 +193,32 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
     const { owner, ...event } = raid;
     return reply({ event: { ...event, settings }, organizer, roster, prep, reserves, lootItems: await raidLoot(db,raid), pendingReserves: organizer ? await pendingGuestReserves(db,id) : [], myReserveItems, mine: mine ? { character: mine.character, class_name: mine.class_name, role: mine.role, status: mine.status } : null });
   }
+  if (input.action === 'quick-signup') {
+    if (typeof input.joined !== 'boolean') return reply({ error: 'Invalid sign-up.' }, 400);
+    const now = new Date().toISOString();
+    if (raid.state !== 'Open' || raid.starts_at <= now) return reply({ error: 'Sign-ups are closed for this raid.' }, 409);
+    if (input.joined) {
+      const name = clean(input.character, 61);
+      const saved = await db.prepare(`SELECT name, class_name, role, spec FROM armory_links WHERE member = ?1 AND name = ?2 COLLATE NOCASE
+        UNION ALL SELECT name, class_name, role, spec FROM raid_characters WHERE member = ?1 AND name = ?2 COLLATE NOCASE LIMIT 1`).bind(user,name).first();
+      if (!saved || !raidClasses.includes(saved.class_name) || !raidRoles.includes(saved.role)) {
+        return reply({ error: 'Choose an active character with a raid role.' }, 400);
+      }
+      await saveRaidSignup(db, raid, settings, user, {
+        character: saved.name, className: saved.class_name, role: saved.role, status: 'Going', flyerSpec: saved.spec || null, quick: true,
+      });
+    } else {
+      await db.prepare(`UPDATE raid_signups SET status = 'Declined', group_no = NULL WHERE raid_id = ?1 AND member = ?2
+        AND EXISTS (SELECT 1 FROM raids WHERE id = ?1 AND state = 'Open' AND starts_at > ?3)`).bind(id,user,now).run();
+    }
+    const result = await db.prepare(`SELECT state, starts_at, (SELECT status FROM raid_signups WHERE raid_id = ?1 AND member = ?2) AS my_status,
+      (SELECT COUNT(*) FROM raid_signups WHERE raid_id = ?1 AND status = 'Going') AS signups FROM raids WHERE id = ?1`).bind(id,user).first();
+    if (!result || result.state !== 'Open' || result.starts_at <= new Date().toISOString()) {
+      return reply({ error: 'Sign-ups are closed for this raid.' }, 409);
+    }
+    const {my_status, signups} = result;
+    return reply({my_status, signups, joined: Boolean(my_status && my_status !== 'Declined')});
+  }
   if (['reserve-instance','reserve-loot-table'].includes(input.action)) return changeRaidLoot(db,raid,user,input,reply);
   if (typeof input.action === 'string' && input.action.startsWith('reserve-')) return changeReserves(db,raid,user,input,reply);
   if (input.action === 'delete') {
@@ -1712,6 +1738,15 @@ function renderGuildRoster(list, characters) {
   return filterByProfession;
 }
 let openGuildEventForm;
+async function changeEventRaidSignup(id, joined) {
+  if (joined) await guildCharactersReady;
+  const character = byId('guildCharacter').value;
+  if (joined && !character) {
+    await openEventRaid(id,true);
+    return;
+  }
+  return raidRequest('/'+id,{action:'quick-signup',character,joined});
+}
 async function openEventRaid(id, signingUp) {
   await openRaidView('detail',id);
   if (signingUp && activeRaid === id && !byId('raidDetail').hidden && !signupForm.hidden) {
@@ -1739,7 +1774,7 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
   try {
     if (view === 'raiding') {
       await renderRaidTeams(byId('raidList'),{
-        request:(path,data)=>guildRequest('/api/raid-teams'+path,data),specs:armorySpecs,isCurrent:()=>revision===raidRevision,navigationRoot:byId('raidTeamNavigation'),raidInstances,renderRaidBanner:raidSectionBanner,openEvent:openEventRaid,
+        request:(path,data)=>guildRequest('/api/raid-teams'+path,data),specs:armorySpecs,isCurrent:()=>revision===raidRevision,navigationRoot:byId('raidTeamNavigation'),raidInstances,renderRaidBanner:raidSectionBanner,openEvent:openEventRaid,changeRaidSignup:changeEventRaidSignup,
         openCharacter:(character,target,onClose)=>openCharacterSheet({...character,character:character.name,armorySlug:character.slug,class_name:character.className},null,false,{target,onClose}),
         renderPlanner:(target,teamId,roster)=>renderRaidComposition(target,{specs:armorySpecs,roster,raidNames:compositionRaidNames,storageKey:teamId?'solstice-composition-v1:'+teamId:'solstice-composition-v1',request:data=>guildRequest('/api/raid-compositions',data)}),
       });return;
@@ -1867,7 +1902,7 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
       renderGuildEvents(eventsWidget,{
         eventTypes: ${JSON.stringify(eventTypes)}, raidInstances,
         request:(path,data)=>guildRequest('/api/guild-events'+path,data),
-        loadTeams:()=>guildRequest('/api/raid-teams'),createRaid:data=>raidRequest('',data), openRaid:openEventRaid,
+        loadTeams:()=>guildRequest('/api/raid-teams'),createRaid:data=>raidRequest('',data), openRaid:openEventRaid, changeRaidSignup:changeEventRaidSignup,
         agendaOnly:true, onViewAll:()=>openRaidView('calendar',null,true,true),
       });
       if(data.pending)guildRequest('/api/raid-characters?dashboard=1&professions=1').then(details=>{if(revision===raidRevision)drawCoverage(details);}).catch(()=>{if(revision===raidRevision)coverage.querySelector('p').textContent='Profession data is temporarily unavailable.';});
@@ -1910,7 +1945,7 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
         eventTypes: ${JSON.stringify(eventTypes)}, raidInstances,
         request: (path,data) => guildRequest('/api/guild-events'+path,data),
         loadTeams:()=>guildRequest('/api/raid-teams'),createRaid: data => raidRequest('',data),
-        openRaid: openEventRaid, showAll:showAllEvents,
+        openRaid: openEventRaid, changeRaidSignup:changeEventRaidSignup, showAll:showAllEvents,
       });
       return;
     }
@@ -2761,7 +2796,7 @@ async function loadGuildCharacterChoices() {
     picker.disabled = false;byId('guildCharacterTrigger').disabled=false;notifyGuildCharacter(selected);
   } catch { picker.replaceChildren(new Option('Characters unavailable',''));byId('guildCharacterName').textContent='Characters unavailable'; }
 }
-loadGuildCharacterChoices();
+const guildCharactersReady = loadGuildCharacterChoices();
 function route() {
   const params = new URLSearchParams(location.search);
   if (location.pathname === '/gear-planner') {

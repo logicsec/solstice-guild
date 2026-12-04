@@ -1,5 +1,5 @@
-export function saveRaidSignup(db, raid, settings, user, { character, className, role, status, flyerSpec = null }) {
-  const now = flyerSpec ? new Date().toISOString() : null;
+export function saveRaidSignup(db, raid, settings, user, { character, className, role, status, flyerSpec = null, quick = false }) {
+  const now = (flyerSpec || quick) ? new Date().toISOString() : null;
   const roleLimit = settings.roles?.[role] ?? raid.size;
   return db.prepare(`INSERT INTO raid_signups (raid_id, member, character, class_name, role, status, flyer_spec)
     SELECT id, ?, ?, ?, ?, CASE
@@ -16,7 +16,8 @@ export function saveRaidSignup(db, raid, settings, user, { character, className,
     readiness = CASE WHEN excluded.character = raid_signups.character AND excluded.class_name = raid_signups.class_name THEN raid_signups.readiness ELSE '{}' END,
     readiness_note = CASE WHEN excluded.character = raid_signups.character AND excluded.class_name = raid_signups.class_name THEN raid_signups.readiness_note ELSE '' END,
     reviewed_at = CASE WHEN excluded.character = raid_signups.character AND excluded.class_name = raid_signups.class_name THEN raid_signups.reviewed_at ELSE NULL END,
-    group_no = CASE WHEN excluded.status = 'Going' AND excluded.role = raid_signups.role THEN raid_signups.group_no ELSE NULL END`)
+    group_no = CASE WHEN excluded.status = 'Going' AND excluded.role = raid_signups.role THEN raid_signups.group_no ELSE NULL END
+    WHERE ? = 0 OR raid_signups.status = 'Declined'`)
     .bind(user, character, className, role, status, status, Number(Boolean(settings.review)), Number(Boolean(settings.waitlist)),
-      user, role, user, roleLimit, flyerSpec, raid.id, now, now).run();
+      user, role, user, roleLimit, flyerSpec, raid.id, now, now, Number(quick)).run();
 }

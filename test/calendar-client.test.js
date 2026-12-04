@@ -30,9 +30,13 @@ test('calendar renders one month grid, event previews and selectable days with m
   const now=new Date(Date.now()+86400000);
   const title='Guild dungeon night';
   let updated;
-  const openedRaids = [];
+  const raidChanges = [];
   const raids = ['Hyjal Summit','Onyxia’s Lair'].map((name,index)=>({id:'raid-'+index,title:name,type:'Raid',state:'Open',starts_at:now.toISOString()}));
-  render(root,{eventTypes:{Raid:'#236dc9',Dungeon:'#7b70ef'},raidInstances:{},showAll:true,request:async(path,data)=>data?.action==='edit'?(updated=data, {id:data.id}):data?.action==='signup'?{joined:true,signups:1}:({events:[{id:'event-1',flyer_id:'f'.repeat(32),organizer:1,title,type:'Dungeon',starts_at:now.toISOString(),ends_at:new Date(+now+3600000).toISOString(),created_by:'Astra'},...raids]}),createRaid(){},openRaid:(id,signingUp)=>openedRaids.push([id,signingUp])});
+  render(root,{eventTypes:{Raid:'#236dc9',Dungeon:'#7b70ef'},raidInstances:{},showAll:true,request:async(path,data)=>data?.action==='edit'?(updated=data, {id:data.id}):data?.action==='signup'?{joined:true,signups:1}:({events:[{id:'event-1',flyer_id:'f'.repeat(32),organizer:1,title,type:'Dungeon',starts_at:now.toISOString(),ends_at:new Date(+now+3600000).toISOString(),created_by:'Astra'},...raids]}),createRaid(){},openRaid:()=>assert.fail('RSVP should stay on Events'),
+    changeRaidSignup:async (id,joined)=>{
+      raidChanges.push([id,joined]);
+      return {joined,signups:0,my_status:joined?'Pending':'Declined'};
+    }});
   await new Promise(resolve=>setImmediate(resolve));
   const calendar=find(root,e=>e.className==='raid-card guild-events-calendar');
   assert.equal(root.children[0].children[0],calendar,'month calendar is the primary panel');
@@ -58,9 +62,14 @@ test('calendar renders one month grid, event previews and selectable days with m
   assert.ok(find(footer,e=>e.tagName==='button'&&e.textContent==='Delete event'),'creator can delete from the Events page');
   for (const raid of raids) {
     const row = all(root).find(e=>e.className==='guild-event-row'&&find(e,child=>child.className==='guild-event-title-link'&&child.textContent===raid.title));
-    find(row,e=>e.tagName==='button'&&e.textContent==='Sign up').listeners.click();
+    const button = find(row,e=>e.tagName==='button'&&e.textContent==='Sign up');
+    await button.listeners.click();
+    assert.equal(button.textContent,'Leave');
+    assert.match(find(row,e=>e.className==='guild-event-count').textContent,/Your RSVP is pending/);
+    await button.listeners.click();
+    assert.equal(button.textContent,'Sign up');
   }
-  assert.deepEqual(openedRaids,raids.map(raid=>[raid.id,true]));
+  assert.deepEqual(raidChanges,raids.flatMap(raid=>[[raid.id,true],[raid.id,false]]));
   await signup.listeners.click();
   assert.equal(find(footer,e=>e.className==='guild-event-count').textContent,'1 signed up');
   week.children[0].listeners.click();

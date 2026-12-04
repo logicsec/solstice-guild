@@ -74,11 +74,12 @@ export async function raidTeamsApi(request,env,url,session){
     if(url.searchParams.get('section')==='events'){
       const {results}=await db.prepare(`SELECT id,flyer_id,title,starts_at,state,
         json_extract(settings,'$.endsAt') AS ends_at,
+        (SELECT status FROM raid_signups WHERE raid_id = raids.id AND member = ?) AS my_status,
         (SELECT COUNT(*) FROM raid_signups WHERE raid_id = raids.id AND status = 'Going') AS signups
         FROM raids WHERE json_extract(settings,'$.team.id') = ? AND state <> 'Cancelled'
         AND (state = 'Open' OR owner = ? OR EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = raids.id AND member = ?))
-        ORDER BY starts_at,id`).bind(teamId,user,user).all();
-      return reply({events:results});
+        ORDER BY starts_at,id`).bind(user,teamId,user,user).all();
+      return reply({events:results.map(event=>({...event,joined:Boolean(event.my_status&&event.my_status!=='Declined')}))});
     }
     const roster=await guildRoster(env,false,team);
     const members=await membersFor(db,teamId,roster);

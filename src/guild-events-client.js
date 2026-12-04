@@ -1,7 +1,7 @@
 import { tablerIcon } from '../public/assets/icons.js';
 import { createSchedulePicker } from './schedule-picker.js';
 
-export function renderGuildEvents(root, { eventTypes, raidInstances, request, createRaid, openRaid, loadTeams, agendaOnly = false, showAll = false, limit = Infinity, onViewAll }) {
+export function renderGuildEvents(root, { eventTypes, raidInstances, request, createRaid, openRaid, changeRaidSignup, loadTeams, agendaOnly = false, showAll = false, limit = Infinity, onViewAll }) {
   const make = (tag, text, className) => {
     const element = document.createElement(tag);
     if (text !== undefined) element.textContent = text;
@@ -351,24 +351,35 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
         if (event.team_name) metadata.append(make('small',event.team_name,'guild-event-team'));
         name.append(metadata);
         if (event.description) name.append(make('p',event.description,'guild-event-description'));
-        const countText = event.signups ? event.signups+' signed up' : 'No sign-ups yet';
-        const count = make('small',event.flyer_pending ? countText+' · '+event.flyer_pending+' pending' : countText,'guild-event-count');
-        const action = event.type === 'Raid'
-          ? button(event.state === 'Open' ? 'Sign up' : 'View raid',()=>openRaid(event.id,event.state === 'Open'))
-          : Date.parse(event.starts_at) > Date.now() ? button(event.joined ? 'Leave' : 'Sign up',async () => {
-              action.disabled = true;
-              status.textContent = '';
-              try {
-                const result = await request('',{action:'signup',id:event.id,joined:!event.joined});
-                for (const item of [...agendaEvents,...monthEvents].filter(item => item.id === event.id)) Object.assign(item,result);
-                action.textContent = result.joined ? 'Leave' : 'Sign up';
-                count.textContent = result.signups ? result.signups+' signed up' : 'No sign-ups yet';
-              } catch (error) {
-                status.textContent = error.message;
-              } finally {
-                action.disabled = false;
-              }
-            }) : null;
+        function signupSummary() {
+          const parts = [event.signups ? event.signups+' signed up' : 'No sign-ups yet'];
+          if (event.flyer_pending) parts.push(event.flyer_pending+' pending');
+          if (event.my_status === 'Pending') parts.push('Your RSVP is pending');
+          if (event.my_status === 'Waitlist') parts.push('You’re on the waitlist');
+          if (event.my_status === 'Going') parts.push('You’re going');
+          return parts.join(' · ');
+        }
+        const count = make('small',signupSummary(),'guild-event-count');
+        const isRaid = event.type === 'Raid';
+        const canSignup = Date.parse(event.starts_at) > Date.now() && (!isRaid || event.state === 'Open');
+        const action = canSignup ? button(event.joined ? 'Leave' : 'Sign up',async () => {
+          action.disabled = true;
+          status.textContent = '';
+          try {
+            const result = isRaid
+              ? await changeRaidSignup(event.id,!event.joined)
+              : await request('',{action:'signup',id:event.id,joined:!event.joined});
+            if (!result) return;
+            Object.assign(event,result);
+            for (const item of [...agendaEvents,...monthEvents].filter(item => item.id === event.id)) Object.assign(item,result);
+            action.textContent = result.joined ? 'Leave' : 'Sign up';
+            count.textContent = signupSummary();
+          } catch (error) {
+            status.textContent = error.message;
+          } finally {
+            action.disabled = false;
+          }
+        }) : isRaid ? button('View raid',()=>openRaid(event.id,false)) : null;
         const row = make('article',undefined,'guild-event-row');
         row.style.setProperty('--event-color',eventTypes[event.type]);
         const main=make('div',undefined,'guild-event-main');

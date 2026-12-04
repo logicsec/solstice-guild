@@ -8,7 +8,7 @@ export function raidTeamSummary(members, mainsOnly=true){
   return {total:characters.length,roles,armor:Object.entries(armor).map(([name,classes])=>({name,classes,count:characters.filter(member=>classes.includes(member.className)).length})),itemLevels:{known:levels.length,average:levels.length?levels.reduce((a,b)=>a+b,0)/levels.length:null,min:levels.length?Math.min(...levels):null,max:levels.length?Math.max(...levels):null}};
 }
 
-export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,renderPlanner,renderRaidBanner,navigationRoot,openCharacter,openEvent,raidInstances={}}){
+export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,renderPlanner,renderRaidBanner,navigationRoot,openCharacter,openEvent,changeRaidSignup,raidInstances={}}){
   const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
   const btn=(text,action,cls)=>{const node=el('button',text,cls);node.type='button';node.addEventListener('click',action);return node;};
   const icon=name=>tablerIcon(name);
@@ -274,10 +274,33 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
         time.dateTime=event.starts_at;
         const copy=el('div');
         const heading=el('h4');heading.append(title);
-        copy.append(heading,time,el('small',event.signups+' signed up'));
+        const summary=el('small');
+        function updateSummary(){
+          const personal={Going:'You’re going',Pending:'Your RSVP is pending',Waitlist:'You’re on the waitlist'}[event.my_status];
+          summary.textContent=[event.signups+' signed up',personal].filter(Boolean).join(' · ');
+        }
+        updateSummary();
+        copy.append(heading,time,summary);
         card.append(copy);
         const signingUp=event.state==='Open'&&+start>now;
-        if(openEvent)card.append(btn(signingUp?'Sign up':'View raid',()=>openEvent(event.id,signingUp)));
+        if(signingUp&&changeRaidSignup){
+          const feedback=el('small');
+          feedback.setAttribute('role','status');
+          copy.append(feedback);
+          const action=btn(event.joined?'Leave':'Sign up',async()=>{
+            action.disabled=true;
+            feedback.textContent='';
+            try{
+              const result=await changeRaidSignup(event.id,!event.joined);
+              if(!result)return;
+              Object.assign(event,result);
+              action.textContent=event.joined?'Leave':'Sign up';
+              updateSummary();
+            }catch(error){feedback.textContent=error.message;}
+            finally{action.disabled=false;}
+          });
+          card.append(action);
+        }else if(openEvent)card.append(btn(signingUp?'Sign up':'View raid',()=>openEvent(event.id,signingUp)));
         return card;
       }
       const upcoming=events.filter(event=>Date.parse(event.starts_at)>now);
