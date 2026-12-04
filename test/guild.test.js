@@ -279,6 +279,14 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const searchFlyer = async (path, name) => (await send(path+'?'+new URLSearchParams({character:name}))).text();
   const flyerSignup = (path, { character = 'astra-mortis', spec = 'Arcane', role = 'Ranged DPS', originHeader = origin, cookie = '' } = {}) =>
     send(path,{method:'POST',headers:{Origin:originHeader,Cookie:cookie},body:new URLSearchParams({character,spec,role})});
+  const suggestFlyer = async query => send(raidFlyerPath+'?'+new URLSearchParams({suggest:query}));
+  assert.match(raidFlyer, /id="event-character-matches"/);
+  const suggestion = await suggestFlyer('as mor');
+  assert.equal(suggestion.status,200);
+  assert.deepEqual(await suggestion.json(),{characters:[{name:'Astra Mortis',className:'Mage'}]});
+  assert.deepEqual(await (await suggestFlyer('tester')).json(),{characters:[{name:'Guild Tester',className:'Priest'}]});
+  assert.deepEqual(await (await suggestFlyer('a')).json(),{characters:[]});
+  assert.deepEqual(await (await suggestFlyer('missing')).json(),{characters:[]});
   assert.match(await searchFlyer(raidFlyerPath,'Astra Mortis'),/Astra Mortis<\/strong> · Mage/);
   assert.match(await searchFlyer(raidFlyerPath,'Missing Player'),/Character not found/);
   assert.equal((await flyerSignup(raidFlyerPath,{originHeader:'https://example.com'})).status,403);
@@ -297,6 +305,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((await post('/api/raids/'+inlineId,{action:'state',state:'Locked'})).status,200);
   const lockedFlyer = await (await send(raidFlyerPath)).text();
   assert.match(lockedFlyer,/Sign-ups are closed/);
+  assert.equal((await suggestFlyer('as')).status,404);
   assert.match(lockedFlyer,/Confirmed sign-ups \(1\)/);
   assert.match(lockedFlyer,/<h3>Ranged DPS <span>1<\/span><\/h3>\s*<ul><li data-wow-class="Mage">/);
   assert.match(lockedFlyer,/<strong>Astra Mortis<\/strong><small>Arcane · Mage<\/small>/);
