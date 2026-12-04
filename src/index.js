@@ -2963,7 +2963,7 @@ export default {
         return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD, POST' } });
       }
       try {
-        const response = await publicEventPage(request, env, url, eventPath[1], session);
+        const response = await publicEventPage(request, env, url, eventPath[1], session, raidRoles);
         return request.method === 'HEAD' ? new Response(null, response) : response;
       } catch { return new Response('Event storage is unavailable.', { status: 503 }); }
     }
