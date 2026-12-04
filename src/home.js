@@ -25,7 +25,7 @@ export function canEditArticles(env, session) {
 }
 
 function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid' } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-event-flyer"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-event-guild-hall"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
@@ -178,25 +178,23 @@ export async function publicEventPage(request, env, url, flyerId, session, raidR
   const roster = event.type === 'Raid' ? await publicFlyerRoster(env.DB, event.id, raidRoles) : '';
 
   return respond(event.title, `<main class="guild-home public-event">
-    <section class="home-banner public-raid-banner raid-banner" data-raid-instance="${escape(event.instance)}" aria-labelledby="event-title"><div class="home-banner-content">
+    <header class="public-event-banner" aria-labelledby="event-title">
       <p class="eyebrow">Solstice Guild · ${escape(event.type)}</p>
       <h1 id="event-title">${escape(event.title)}</h1>
-      <p><time datetime="${escape(event.starts_at)}">${escape(startDay)} at ${escape(clock.format(start))}</time>${end ? ` – <time datetime="${escape(event.ends_at)}">${endDay !== startDay ? escape(endDay) + ' at ' : ''}${escape(clock.format(end))}</time>` : ''}</p>
+      <p class="public-event-time"><time datetime="${escape(event.starts_at)}">${escape(startDay)} at ${escape(clock.format(start))}</time>${end ? ` – <time datetime="${escape(event.ends_at)}">${endDay !== startDay ? escape(endDay) + ' at ' : ''}${escape(clock.format(end))}</time>` : ''}</p>
       ${details.length ? `<p>${details.map(escape).join(' · ')}</p>` : ''}
-    </div></section>
-    <div class="public-event-layout${roster ? ' has-roster' : ''}">
-      <div class="public-event-sidebar">
-        <section class="news-card public-event-panel public-event-rsvp" id="event-rsvp" aria-labelledby="event-rsvp-title">
-          <h2 id="event-rsvp-title">Sign up</h2>
-          ${status ? `<p role="status">${status}</p>` : ''}
-          ${search.error ? `<p role="alert">${escape(search.error)}</p>` : ''}
-          ${flyerRsvpIsOpen(event) ? flyerRsvpForm(path, query || search.character?.name, search.character, event.type === 'Raid' && !session)
-            : '<p>Sign-ups are closed.</p>'}
-        </section>
-        ${event.description?.trim() ? `<section class="news-card public-event-panel public-event-details" aria-labelledby="event-details">
-          <h2 id="event-details">Event details</h2><p>${escape(event.description)}</p>
-        </section>` : ''}
-      </div>
+    </header>
+    <div class="public-event-layout">
+      ${event.description?.trim() ? `<section class="news-card public-event-panel public-event-details" aria-labelledby="event-details">
+        <h2 id="event-details">Event details</h2><p>${escape(event.description)}</p>
+      </section>` : ''}
+      <section class="news-card public-event-panel public-event-rsvp" id="event-rsvp" aria-labelledby="event-rsvp-title">
+        <h2 id="event-rsvp-title">Sign up</h2>
+        ${status ? `<p role="status">${status}</p>` : ''}
+        ${search.error ? `<p role="alert">${escape(search.error)}</p>` : ''}
+        ${flyerRsvpIsOpen(event) ? flyerRsvpForm(path, query || search.character?.name, search.character, event.type === 'Raid' && !session)
+          : '<p>Sign-ups are closed.</p>'}
+      </section>
       ${roster}
     </div>
   </main>`, request.method === 'POST' ? search.status : undefined);
@@ -206,12 +204,12 @@ async function publicFlyerRoster(db, raidId, roles) {
   const { results } = await db.prepare(`SELECT member, character, class_name, role, flyer_spec FROM raid_signups
     WHERE raid_id = ? AND status = 'Going' ORDER BY character COLLATE NOCASE`).bind(raidId).all();
   const profiles = results.some(player => !player.flyer_spec) ? await linkedRosterProfiles(db, raidId) : new Map();
-  return `<section class="public-event-panel" aria-labelledby="event-roster-title">
+  return `<section class="news-card public-event-panel" aria-labelledby="event-roster-title">
     <h2 id="event-roster-title">Confirmed sign-ups (${results.length})</h2>
     <div class="public-event-roster">
       ${roles.map(role => {
         const players = results.filter(player => player.role === role);
-        return `<section class="news-card">
+        return `<section class="public-event-role" data-role="${escape(role)}">
           <h3>${escape(role)} <span>${players.length}</span></h3>
           ${players.length ? `<ul>${players.map(player => {
             const specs = Object.hasOwn(armorySpecs, player.class_name) ? armorySpecs[player.class_name] : null;
