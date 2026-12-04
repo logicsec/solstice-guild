@@ -1,7 +1,7 @@
 import { tablerIcon } from '../public/assets/icons.js';
 import { createSchedulePicker } from './schedule-picker.js';
 
-export function renderGuildEvents(root, { eventTypes, raidInstances, request, createRaid, openRaid, changeRaidSignup, loadTeams, agendaOnly = false, showAll = false, limit = Infinity, onViewAll }) {
+export function renderGuildEvents(root, { eventTypes, raidInstances, request, createRaid, openRaid, changeRaidSignup, getActiveCharacter, loadTeams, agendaOnly = false, showAll = false, limit = Infinity, onViewAll }) {
   const make = (tag, text, className) => {
     const element = document.createElement(tag);
     if (text !== undefined) element.textContent = text;
@@ -367,9 +367,10 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
           action.disabled = true;
           status.textContent = '';
           try {
+            const character = event.type === 'Other' && !event.joined ? await getActiveCharacter() : undefined;
             const result = isRaid
               ? await changeRaidSignup(event.id,!event.joined)
-              : await request('',{action:'signup',id:event.id,joined:!event.joined});
+              : await request('',{action:'signup',id:event.id,joined:!event.joined, ...(character ? {character} : {})});
             if (!result) return;
             Object.assign(event,result);
             for (const item of [...agendaEvents,...monthEvents].filter(item => item.id === event.id)) Object.assign(item,result);

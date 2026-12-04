@@ -1738,9 +1738,12 @@ function renderGuildRoster(list, characters) {
   return filterByProfession;
 }
 let openGuildEventForm;
+async function getActiveGuildCharacter() {
+  await guildCharactersReady;
+  return byId('guildCharacter').value;
+}
 async function changeEventRaidSignup(id, joined) {
-  if (joined) await guildCharactersReady;
-  const character = byId('guildCharacter').value;
+  const character = joined ? await getActiveGuildCharacter() : byId('guildCharacter').value;
   if (joined && !character) {
     await openEventRaid(id,true);
     return;
@@ -1903,7 +1906,7 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
         eventTypes: ${JSON.stringify(eventTypes)}, raidInstances,
         request:(path,data)=>guildRequest('/api/guild-events'+path,data),
         loadTeams:()=>guildRequest('/api/raid-teams'),createRaid:data=>raidRequest('',data), openRaid:openEventRaid, changeRaidSignup:changeEventRaidSignup,
-        agendaOnly:true, onViewAll:()=>openRaidView('calendar',null,true,true),
+        agendaOnly:true, getActiveCharacter:getActiveGuildCharacter, onViewAll:()=>openRaidView('calendar',null,true,true),
       });
       if(data.pending)guildRequest('/api/raid-characters?dashboard=1&professions=1').then(details=>{if(revision===raidRevision)drawCoverage(details);}).catch(()=>{if(revision===raidRevision)coverage.querySelector('p').textContent='Profession data is temporarily unavailable.';});
       if (showGuildRoster) jumpToRoster();
@@ -1945,7 +1948,7 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
         eventTypes: ${JSON.stringify(eventTypes)}, raidInstances,
         request: (path,data) => guildRequest('/api/guild-events'+path,data),
         loadTeams:()=>guildRequest('/api/raid-teams'),createRaid: data => raidRequest('',data),
-        openRaid: openEventRaid, changeRaidSignup:changeEventRaidSignup, showAll:showAllEvents,
+        openRaid: openEventRaid, changeRaidSignup:changeEventRaidSignup, getActiveCharacter:getActiveGuildCharacter, showAll:showAllEvents,
       });
       return;
     }

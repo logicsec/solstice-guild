@@ -486,6 +486,14 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal(updatedDungeon.signups,1);
   assert.equal(updatedDungeon.flyer_id,dungeonListing.flyer_id);
   assert.match(await (await send(flyerPath)).text(),/New meeting point/);
+  const legacyGoing = metric(await (await send(flyerPath)).text(), 'Going');
+  assert.match(legacyGoing,/Guild Tester/);
+  assert.doesNotMatch(legacyGoing,/without a character/);
+  const quickMeeting = character => post(eventsPath,{action:'signup',id:dungeonId,joined:true,character},member);
+  assert.equal((await quickMeeting('Astra Mortis')).status,400);
+  assert.deepEqual(await (await quickMeeting('guild tester')).json(),{signups:1,joined:true,my_status:'Going'});
+  assert.equal(db.prepare('SELECT character FROM guild_event_signups WHERE event_id = ?').get(dungeonId).character,'Guild Tester');
+  assert.match(metric(await (await send(flyerPath)).text(), 'Going'),/Guild Tester/);
   const meetingForm = await searchFlyer(flyerPath,'Astra Mortis');
   assert.match(meetingForm,/name="status"/);
   for (const status of ['Going','Late','Tentative','Absent']) assert.ok(meetingForm.includes(`<option>${status}</option>`));

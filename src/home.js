@@ -1,7 +1,7 @@
 import { showSolsticeDialog } from '../public/assets/solstice-dialog.js';
 import { armorySpecs, findForeverCharacter, linkedRosterProfiles, publicRosterProfile } from './armory.js';
 import { articleMarkup, startArticleEditor } from './article-editor.js';
-import { eventAttendanceStatuses, flyerCharacterRoles, flyerRsvpIsOpen, flyerWaitlistCharacters, joinFlyerWaitlist, publicEventDetails, saveFlyerRsvp } from './guild-events.js';
+import { eventAttendanceStatuses, flyerCharacterRoles, flyerRsvpIsOpen, flyerWaitlistCharacters, joinFlyerWaitlist, publicEventAttendance, publicEventDetails, saveFlyerRsvp } from './guild-events.js';
 import { raidInstance } from './raid-loot.js';
 import { guildRoster, publicGuildRoster } from './raid-teams-api.js';
 import { raidReserves } from './reserves.js';
@@ -206,8 +206,7 @@ export async function publicEventPage(request, env, url, flyerId, session, raidR
   const [players, guild, attendees] = await Promise.all([
     isRaid ? publicFlyerPlayers(env.DB, event.id, viewGroups) : [],
     isRaid && !viewGroups && session ? guildRoster(env) : null,
-    attendanceOnly ? env.DB.prepare(`SELECT character, class_name, status FROM guild_event_signups
-      WHERE event_id = ? ORDER BY character COLLATE NOCASE`).bind(event.id).all() : null,
+    attendanceOnly ? publicEventAttendance(env.DB, event.id) : null,
   ]);
   const manageRaid = '/?' + new URLSearchParams({tool:'raid',view:'detail',raid:event.id});
 
