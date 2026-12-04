@@ -171,13 +171,19 @@ code { color:var(--theme-code-color); }
 .guild-app :is(.guild-dashboard-tile,.guild-roster-directory) > h3 {
  margin:0 0 14px; padding-bottom:12px; border-bottom:1px solid var(--theme-border-color); font-size:16px;
 }
-.guild-app #raidList :is(.guild-dashboard-entry,.guild-character-row) {
+.guild-app #raidList :is(.guild-dashboard-entry,.guild-character-row),
+.guild-app #raidRoster > .raid-row {
  --row-accent:var(--class-color,var(--theme-primary-text-emphasis));
  min-height:48px; box-sizing:border-box; padding:8px 10px; gap:10px;
  border:1px solid color-mix(in srgb,var(--row-accent) 15%,var(--theme-border-color));
  border-radius:5px; box-shadow:none;
  background:color-mix(in srgb,var(--row-accent) 9%,var(--theme-secondary-bg));
 }
+.guild-app #raidRoster { display: grid; gap: 8px; }
+.raid-roster-identity { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.raid-roster-identity strong { color: var(--class-color, var(--theme-body-color)); }
+.guild-character-trailing { display: flex; align-items: center; gap: 8px; }
+.guild-character-linked { padding: 2px 6px; border-radius: 5px; background: var(--theme-success-bg-subtle); color: var(--theme-success-text-emphasis); font-size: 11px; font-weight: 600; }
 .guild-app #raidList .guild-profession-link { --row-accent:var(--profession-color); }
 .guild-app #raidList [data-role="Tank"] { --row-accent:var(--theme-primary-text-emphasis); }
 .guild-app #raidList [data-role="Healer"] { --row-accent:var(--theme-success-text-emphasis); }
@@ -686,7 +692,7 @@ body :is(button,input[type="submit"],input[type="button"],input[type="reset"],.b
 .guild-roster-total { display:inline-flex; align-items:center; justify-content:center; min-width:25px; margin-inline-start:auto; padding:3px 8px; border-radius:4px; font-size:12px; font-weight:500; color:var(--theme-primary-text-emphasis); background:var(--theme-primary-bg-subtle); }
 .guild-app #guildRoster > .roster-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,1fr) auto; gap:10px; }
 .guild-app #guildRoster > .roster-filters > button { display:inline-flex; align-items:center; justify-content:center; gap:6px; margin:0; min-height:38px; padding:7px 12px; }
-.guild-roster-advanced { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) minmax(80px,.5fr) minmax(80px,.5fr) auto; align-items:end; gap:10px; margin:0 0 14px; padding:14px; border:1px solid var(--theme-border-color); border-radius:8px; background:var(--theme-body-bg); }
+.guild-roster-advanced { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) minmax(80px,.5fr) minmax(80px,.5fr) auto; align-items:end; gap:10px; margin:0 0 14px; padding:14px; border:1px solid var(--theme-border-color); border-radius:8px; background:var(--theme-body-bg); }
 .guild-roster-advanced[hidden] { display:none; }
 .guild-roster-advanced label { display:block; font-size:12px; margin:0; color:var(--theme-secondary-color); }
 .guild-roster-advanced :is(select,input) { display:block; width:100%; box-sizing:border-box; margin:6px 0 0; min-height:36px; font-size:13px; }

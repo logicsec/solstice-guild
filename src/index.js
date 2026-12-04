@@ -463,7 +463,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 <script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
-<link rel="stylesheet" href="/assets/home.css?v=solstice-raid-overview-sidebar"><link rel="stylesheet" href="/assets/theme.css?v=solstice-event-planner-tabs" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-event-planner-tabs&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-raid-overview-alignment"><link rel="stylesheet" href="/assets/theme.css?v=solstice-roster-link-status" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-roster-link-status&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
@@ -1687,9 +1687,12 @@ function renderGuildRoster(list, characters) {
   const spec=raidElement('select');spec.setAttribute('aria-label','Filter roster by specialization');
   function specOptions(){const previous=spec.value;spec.replaceChildren(new Option('All specs',''));const names=className.value?(armorySpecs[className.value]??[]).map(([name])=>name):Object.values(armorySpecs).flatMap(values=>values.map(([name])=>name));for(const name of [...new Set(names)].sort())spec.add(new Option(name,name));spec.add(new Option('Not set','__unknown__'));if(names.includes(previous)||previous==='__unknown__')spec.value=previous;}
   specOptions();
+  const linkStatus=raidElement('select');
+  linkStatus.setAttribute('aria-label','Filter roster by link status');
+  for(const [label,value] of [['All characters',''],['Linked only','linked'],['Unlinked only','unlinked']])linkStatus.add(new Option(label,value));
   const minLevel=raidElement('input');minLevel.type='number';minLevel.min='1';minLevel.max='60';minLevel.placeholder='1';minLevel.setAttribute('aria-label','Minimum character level');
   const maxLevel=raidElement('input');maxLevel.type='number';maxLevel.min='1';maxLevel.max='60';maxLevel.placeholder='60';maxLevel.setAttribute('aria-label','Maximum character level');
-  for(const [label,input] of [['Race',race],['Class',className],['Spec',spec],['Min level',minLevel],['Max level',maxLevel]]){const field=raidElement('label',label);field.append(input);advanced.append(field);}
+  for(const [label,input] of [['Race',race],['Class',className],['Spec',spec],['Link status',linkStatus],['Min level',minLevel],['Max level',maxLevel]]){const field=raidElement('label',label);field.append(input);advanced.append(field);}
   const reset=raidElement('button','Reset filters');reset.type='button';advanced.append(reset);
   const total=raidElement('span',String(characters.length),'guild-roster-total');list.querySelector('#guildRosterTitle')?.append(total);
   toggle.addEventListener('click',()=>{advanced.hidden=!advanced.hidden;toggle.setAttribute('aria-expanded',String(!advanced.hidden));});
@@ -1707,7 +1710,7 @@ function renderGuildRoster(list, characters) {
   let professionName = '';
   const draw = () => {
     const query = search.value.trim().toLowerCase();
-    const active=[race.value,className.value,spec.value,minLevel.value,maxLevel.value].filter(Boolean).length;
+    const active=[race.value,className.value,spec.value,minLevel.value,maxLevel.value,linkStatus.value].filter(Boolean).length;
     toggle.replaceChildren(tablerIcon('adjustments-horizontal'),document.createTextNode('Filters'+(active?' ('+active+')':'')));
     let matches=0;
     rows.replaceChildren();
@@ -1721,9 +1724,9 @@ function renderGuildRoster(list, characters) {
       return (sort.value === 'level-asc' ? aLevel-bLevel : bLevel-aLevel) || nameOrder;
     });
     for (const character of ordered) {
-      if(!matchesGuildRosterFilter(character,{query,race:race.value,className:className.value,spec:spec.value,minLevel:minLevel.value,maxLevel:maxLevel.value,professionSlugs}))continue;
+      if(!matchesGuildRosterFilter(character,{query,race:race.value,className:className.value,spec:spec.value,minLevel:minLevel.value,maxLevel:maxLevel.value,linkStatus:linkStatus.value,professionSlugs}))continue;
       matches++;
-      const meta = [character.class_name,character.spec,character.role].filter(Boolean).join(' · ');
+      const meta = [character.class_name,character.spec,character.role,character.armory_linked?'Linked':null].filter(Boolean).join(' · ');
       const row = raidElement('button',null,'guild-character-row');
       row.dataset.wowClass = character.class_name;
       row.type = 'button';
@@ -1752,7 +1755,10 @@ function renderGuildRoster(list, characters) {
       const arrow = raidElement('span','›','guild-character-arrow');
       arrow.setAttribute('aria-hidden','true');
       const icons = characterIcons(character.class_name,character.spec);
-      row.append(level,icons,info,arrow);
+      const trailing = raidElement('span',null,'guild-character-trailing');
+      if(character.armory_linked)trailing.append(raidElement('span','Linked','guild-character-linked'));
+      trailing.append(arrow);
+      row.append(level,icons,info,trailing);
       row.addEventListener('click',()=>openCharacterSheet({...character,character:character.name}));
       rows.append(row);
     }
@@ -1763,7 +1769,8 @@ function renderGuildRoster(list, characters) {
   search.addEventListener('input',draw);
   sort.addEventListener('change',draw);
   race.addEventListener('change',draw);spec.addEventListener('change',draw);className.addEventListener('change',()=>{specOptions();draw();});minLevel.addEventListener('input',draw);maxLevel.addEventListener('input',draw);
-  reset.addEventListener('click',()=>{race.value='';className.value='';spec.value='';minLevel.value='';maxLevel.value='';specOptions();draw();});
+  linkStatus.addEventListener('change',draw);
+  reset.addEventListener('click',()=>{race.value='';className.value='';spec.value='';minLevel.value='';maxLevel.value='';linkStatus.value='';specOptions();draw();});
   function filterByProfession(profession) {
     professionSlugs = profession ? new Set(profession[1]) : null;
     professionRanks = new Map(profession?.[2] ?? []);
@@ -2589,14 +2596,23 @@ function renderRoster({ event, organizer, roster }) {
   if (!visibleRoster.length) rows.append(raidElement('p','No sign-ups match this view.'));
   for (const player of visibleRoster) {
     const row = raidElement('div',null,'raid-row');
+    row.dataset.wowClass = player.class_name;
+    const spec = player.flyer_spec || player.spec;
     const playerInfo = raidElement('div');
-    playerInfo.append(raidElement('strong',player.character),raidElement('small',[player.class_name,player.flyer_spec,player.role,player.status,player.flyer_guest ? 'Flyer guest' : ''].filter(Boolean).join(' · ')));
+    playerInfo.append(raidElement('strong',player.character),raidElement('small',[player.class_name,spec,player.role,player.status,player.flyer_guest ? 'Flyer guest' : ''].filter(Boolean).join(' · ')));
     const readinessState = readinessOf(player);
     playerInfo.append(raidElement('span', readinessState, 'readiness-badge '+readinessState.toLowerCase()));
     if (player.assignment) playerInfo.append(raidElement('p', player.assignment));
-    row.append(playerInfo);
+    const identity = raidElement('div',null,'raid-roster-identity');
+    identity.append(characterIcons(player.class_name,spec),playerInfo);
+    const actions = raidElement('div',null,'raid-actions');
+    const gear = raidElement('a','View gear','button gold');
+    const gearParams = new URLSearchParams({character:player.character,name:player.armorySlug || player.character,raid:event.id,tab:'gear'});
+    gear.href = '/character?'+gearParams;
+    gear.setAttribute('aria-label','View gear for '+player.character);
+    actions.append(gear);
+    row.append(identity,actions);
     if (organizer) {
-      const actions = raidElement('div',null,'raid-actions');
       const review = raidElement('select');
       review.setAttribute('aria-label','Review RSVP for '+player.character);
       review.add(new Option('Review RSVP',''));
@@ -2608,7 +2624,7 @@ function renderRoster({ event, organizer, roster }) {
       assignment.addEventListener('change',()=>changeRaid(event.id,{action:'assignment',member:player.member,assignment:assignment.value}));
       const history = raidElement('button','Reserve history');
       history.addEventListener('click',()=>showReserveHistory(event.id,'member:'+player.member,player.character));
-      actions.append(review,assignment,history); row.append(actions);
+      actions.append(review,assignment,history);
     }
     row.append(reviewCharacter(event, player, organizer));
     rows.append(row);
@@ -2904,9 +2920,9 @@ function route() {
     const player = {character:params.get('character') || params.get('name') || 'Character',armorySlug:params.get('name'),region:params.get('region')||'us'};
     const raid = params.get('raid');
     if (raid) {
-      raidRequest('/'+encodeURIComponent(raid)).then(data=>{
+      raidRequest('/'+encodeURIComponent(raid)+'?armory=1').then(data=>{
         const member = data.roster?.find(row=>row.character.toLowerCase() === player.character.toLowerCase());
-        openCharacterSheet(member ?? player,data.event,data.organizer);
+        openCharacterSheet(member ? {...player,...member,armorySlug:member.armorySlug || player.armorySlug} : player,data.event,data.organizer);
       }).catch(()=>openCharacterSheet(player));
     } else openCharacterSheet(player);
     return;
