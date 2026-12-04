@@ -1,7 +1,7 @@
 import { tablerIcon } from '../public/assets/icons.js';
 import { createSchedulePicker } from './schedule-picker.js';
 
-export function renderGuildEvents(root, { eventTypes, raidInstances, request, createRaid, openRaid, loadTeams, agendaOnly = false, limit = Infinity, onViewAll }) {
+export function renderGuildEvents(root, { eventTypes, raidInstances, request, createRaid, openRaid, loadTeams, agendaOnly = false, showAll = false, limit = Infinity, onViewAll }) {
   const make = (tag, text, className) => {
     const element = document.createElement(tag);
     if (text !== undefined) element.textContent = text;
@@ -21,7 +21,7 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
   const monthAt = (date, offset = 0) => new Date(date.getFullYear(),date.getMonth()+offset,1);
   let today = dayAt(new Date());
   let month = monthAt(today);
-  let selected = null;
+  let selected = showAll ? null : +today;
   let agendaEvents = [];
   let monthEvents = [];
   let loading = true;
@@ -65,7 +65,7 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
   }
   const monthActions = make('div',undefined,'guild-calendar-controls');
   monthActions.append(button('←',()=>shift(-1),'Previous month'),button('Today',()=>{
-    month = monthAt(new Date()); selected = null; load(false);
+    month = monthAt(new Date()); selected = +dayAt(new Date()); load(false);
   },'Show current month'),button('→',()=>shift(1),'Next month'));
   nav.append(monthTitle,monthActions);
   const weekdays = make('div',undefined,'raid-calendar-week');
@@ -88,9 +88,15 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
   form.id = 'planGuildEvent';
   form.hidden = true;
   const formHeading = make('header',undefined,'guild-events-plan-head');
-  const closeForm = button('',()=>{form.hidden=true;document.getElementById('newRaid')?.focus();},'Close event form');
+  let editing = null;
+  let editTrigger;
+  const closeForm = button('',()=>{
+    form.hidden = true;
+    (editTrigger ?? document.getElementById('newRaid'))?.focus();
+  },'Close event form');
   closeForm.append(tablerIcon('x'));
-  formHeading.append(make('h3','Plan an Event'),closeForm);
+  const formTitle = make('h3','Plan an Event');
+  formHeading.append(formTitle,closeForm);
   form.append(formHeading);
   function field(caption, control) {
     const label = make('label',caption);
@@ -135,6 +141,7 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
       team.disabled = form.elements.eventType.value !== 'Raid';
     }
   }
+  const radios = new Map();
   for (const type of Object.keys(eventTypes)) {
     const label = make('label');
     const radio = make('input');
@@ -142,6 +149,7 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
     radio.name = 'eventType';
     radio.value = type;
     radio.defaultChecked = type === 'Dungeon';
+    radios.set(type, radio);
     radio.addEventListener('change',updateType);
     const chip = make('span');
     chip.append(dot(type),type);
@@ -151,13 +159,14 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
   types.append(choices);
   function updateType() {
     const isRaid = form.elements.eventType.value === 'Raid';
-    raidField.hidden = !isRaid;
-    teamField.hidden = !isRaid;
-    team.disabled = !isRaid || teamsLoading;
-    if (isRaid) fetchTeams();
-    raid.required = isRaid;
-    title.required = !isRaid;
-    title.placeholder = isRaid ? 'Defaults to the raid name' : 'Deadmines run';
+    const chooseRaid = isRaid && !editing;
+    raidField.hidden = !chooseRaid;
+    teamField.hidden = !chooseRaid;
+    team.disabled = !chooseRaid || teamsLoading;
+    if (chooseRaid) fetchTeams();
+    raid.required = chooseRaid;
+    title.required = !chooseRaid;
+    title.placeholder = chooseRaid ? 'Defaults to the raid name' : 'Deadmines run';
   }
   const start = createSchedulePicker({label:'Start'});
   const localTime = make('p','Your local time · '+zone,'guild-events-zone');
@@ -168,9 +177,10 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
   weeks.min = '2';
   weeks.max = '12';
   weeks.defaultValue = '2';
+  const repeatField = field('Repeat',repeat);
   const weeksField = field('Number of weekly occurrences',weeks);
   function updateRepeat() {
-    weeksField.hidden = repeat.value !== 'weekly';
+    weeksField.hidden = Boolean(editing) || repeat.value !== 'weekly';
     weeks.required = !weeksField.hidden;
     weeks.disabled = weeksField.hidden;
   }
@@ -185,23 +195,54 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
   const formStatus = make('p',undefined,'guild-events-status');
   formStatus.setAttribute('role','status');
   form.append(field('Title',title),types,teamField,raidField,start.element,localTime,
-    field('Repeat',repeat),weeksField,details,submit,formStatus);
+    repeatField,weeksField,details,submit,formStatus);
   updateRepeat();
   side.append(agenda,form);
   layout.append(calendar,side);
-  root.replaceChildren(agendaOnly ? agenda : layout);
+  if (agendaOnly) root.replaceChildren(agenda,form);
+  else root.replaceChildren(layout);
+
+  function openForm(entry = null, trigger = null) {
+    if (submit.disabled) return;
+    editing = entry;
+    editTrigger = trigger;
+    form.reset();
+    start.reset();
+    end.reset();
+    formTitle.textContent = entry ? 'Edit Event' : 'Plan an Event';
+    submit.textContent = entry ? 'Save Changes' : 'Create Event';
+    formStatus.textContent = '';
+    repeatField.hidden = Boolean(entry);
+    repeat.disabled = Boolean(entry);
+    for (const [type, radio] of radios) {
+      radio.disabled = entry?.type === 'Raid' ? type !== 'Raid' : Boolean(entry) && type === 'Raid';
+      if (entry) radio.checked = type === entry.type;
+    }
+    if (entry) {
+      title.value = entry.title;
+      description.value = entry.description || '';
+      start.setValue(new Date(entry.starts_at));
+      if (entry.ends_at) end.setValue(new Date(entry.ends_at));
+    }
+    updateType();
+    updateRepeat();
+    details.open = Boolean(entry?.ends_at || entry?.description);
+    form.hidden = false;
+    form.scrollIntoView({block:'nearest'});
+    title.focus({preventScroll:true});
+  }
 
   form.addEventListener('submit',async event => {
     event.preventDefault();
-    if (form.elements.eventType.value !== 'Raid' && !title.value.trim()) {
+    if ((editing || form.elements.eventType.value !== 'Raid') && !title.value.trim()) {
       formStatus.textContent = 'Enter an event title.';
       title.focus();
       return;
     }
     const first = start.value();
     const last = end.value();
-    if (!first || +first <= Date.now()) {
-      formStatus.textContent = start.hasDate() ? 'Choose a valid future start time.' : 'Choose a start date.';
+    if (!first || (!editing && +first <= Date.now())) {
+      formStatus.textContent = start.hasDate() ? (editing ? 'Choose a valid start time.' : 'Choose a valid future start time.') : 'Choose a start date.';
       start.focus();
       return;
     }
@@ -221,19 +262,28 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
     submit.disabled = true;
     formStatus.textContent = '';
     try {
-      const result = type === 'Raid'
+      const result = editing
+        ? await request('',{...input,action:'edit',id:editing.id})
+        : type === 'Raid'
         ? await createRaid({...input, teamId:team.value || null, instance:raid.value, size:raidInstances[raid.value].size, notes:input.description, fromEvents:true})
         : await request('',input);
-      form.reset();
-      start.reset();
-      end.reset();
-      updateType();
-      updateRepeat();
-      details.open = false;
       month = monthAt(first);
-      selected = first >= addDays(dayAt(new Date()),91) ? +dayAt(first) : null;
-      formStatus.textContent = result.count === 1 ? 'Event created.' : result.count+' events created.';
-      await load(true);
+      selected = +dayAt(first);
+      if (editing) {
+        form.hidden = true;
+        await load(true);
+        if (!status.textContent) status.textContent = 'Event updated.';
+        heading.focus();
+      } else {
+        form.reset();
+        start.reset();
+        end.reset();
+        updateType();
+        updateRepeat();
+        details.open = false;
+        formStatus.textContent = result.count === 1 ? 'Event created.' : result.count+' events created.';
+        await load(true);
+      }
     } catch (error) {
       formStatus.textContent = error.message;
     } finally {
@@ -245,6 +295,12 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
     const next = new Date(date);
     next.setDate(next.getDate()+offset);
     return next.toISOString();
+  }
+
+  function flyerLink(event, className, text = event.title) {
+    const item = make(event.flyer_id ? 'a' : 'span',text,className);
+    if (event.flyer_id) item.href = '/event/'+encodeURIComponent(event.flyer_id);
+    return item;
   }
 
   function groupsFor(events) {
@@ -267,7 +323,7 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
     for (let index=0;index<7;index++) {
       const date=addDays(monday,index);
       const dayButton=button('',()=>{selected=+date;drawAgenda();drawCalendar();},dayLabel.format(date));
-      dayButton.setAttribute('aria-pressed',String(+date===+activeDay));
+      dayButton.setAttribute('aria-pressed',String(+date===selected));
       dayButton.append(make('strong',String(date.getDate()).padStart(2,'0')),make('small',new Intl.DateTimeFormat(undefined,{weekday:'short'}).format(date)));
       weekStrip.append(dayButton);
     }
@@ -287,15 +343,18 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
         const name = make('div',undefined,'guild-event-copy');
         const type = make('small',event.type);
         type.style.color = eventTypes[event.type];
-        name.append(make('strong',event.title));
+        const title = make('strong');
+        title.append(flyerLink(event,'guild-event-title-link'));
+        name.append(title);
         const metadata=make('div',undefined,'guild-event-meta');
         metadata.append(type,make('small','Created by '+(event.created_by || 'Unknown'),'guild-event-creator'));
         if (event.team_name) metadata.append(make('small',event.team_name,'guild-event-team'));
         name.append(metadata);
         if (event.description) name.append(make('p',event.description,'guild-event-description'));
-        const count = make('small',event.signups ? event.signups+' signed up' : 'No sign-ups yet','guild-event-count');
+        const countText = event.signups ? event.signups+' signed up' : 'No sign-ups yet';
+        const count = make('small',event.flyer_pending ? countText+' · '+event.flyer_pending+' pending' : countText,'guild-event-count');
         const action = event.type === 'Raid'
-          ? button(event.state === 'Open' ? 'Sign up' : 'View raid',()=>openRaid(event.id))
+          ? button(event.state === 'Open' ? 'Sign up' : 'View raid',()=>openRaid(event.id,event.state === 'Open'))
           : Date.parse(event.starts_at) > Date.now() ? button(event.joined ? 'Leave' : 'Sign up',async () => {
               action.disabled = true;
               status.textContent = '';
@@ -317,14 +376,33 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
         const footer=make('div',undefined,'guild-event-footer');
         footer.append(count);
         row.append(main,footer);
+        if (event.flyer_signups?.length) {
+          const people = make('details',undefined,'guild-event-signups');
+          people.append(make('summary','Flyer sign-ups'));
+          const names = make('ul');
+          for (const player of event.flyer_signups) {
+            names.append(make('li',[player.character,player.className,player.spec,player.role].filter(Boolean).join(' · ')));
+          }
+          people.append(names);
+          row.append(people);
+        }
         const actions = make('div',undefined,'guild-event-actions');
+        if (event.flyer_id) {
+          const flyer = flyerLink(event,'text-link guild-event-flyer-link','Share event');
+          flyer.setAttribute('aria-label','Share event: '+event.title);
+          actions.append(flyer);
+        }
         if (action) actions.append(action);
         if (!agendaOnly && event.is_recurring && event.team_id) {
           const schedule = make('a','Team schedule');
           schedule.href = '/?'+new URLSearchParams({tool:'raid',view:'raiding',team:event.team_id,section:'schedule'});
           actions.append(schedule);
         }
-        if (!agendaOnly && event.organizer) {
+        if (event.organizer && !event.is_recurring) {
+          const edit = button('Edit event',()=>openForm(event,edit),'Edit '+event.title);
+          actions.append(edit);
+        }
+        if (!agendaOnly && event.organizer && event.type !== 'Raid') {
           const remove = button('Delete event',async () => {
             if (!await showSolsticeDialog({
               title:'Delete event?', message:'“'+event.title+'” and its sign-ups will be deleted for this occurrence.',
@@ -372,24 +450,26 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
       const date = addDays(first,index);
       const events = groups.get(+date) ?? [];
       const day = button(String(date.getDate()),() => {
-        selected = selected === +date ? null : +date;
+        selected = +date;
         drawAgenda();
         drawCalendar();
-        days.children[index].focus();
+        days.children[index].children[0].focus();
       },dayLabel.format(date)+(events.length ? ', '+events.map(event => event.title).join(', ') : ''));
       day.replaceChildren(make('span',String(date.getDate()),'guild-calendar-date'));
       day.classList.toggle('outside-month',date.getMonth() !== month.getMonth());
       day.setAttribute('aria-pressed',String(+date === selected));
       if (+date === +today) day.setAttribute('aria-current','date');
+      const cell = make('div',undefined,'guild-calendar-cell');
       const previews = make('span',undefined,'guild-calendar-previews');
       for (const event of events.slice(0,2)) {
-        const preview = make('span',event.title,'guild-calendar-preview');
+        const preview = flyerLink(event,'guild-calendar-preview');
+        preview.title = event.title;
         preview.style.setProperty('--event-color',eventTypes[event.type]);
         previews.append(preview);
       }
       if (events.length > 2) previews.append(make('span','+'+(events.length-2)+' more','guild-calendar-more'));
-      day.append(previews);
-      days.append(day);
+      cell.append(day,previews);
+      days.append(cell);
     }
   }
 
@@ -398,7 +478,9 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
     today = dayAt(new Date());
     if (refreshAgenda) agendaLoaded = false;
     const fetchRange = async (from, to) => {
-      const query = new URLSearchParams({from:from.toISOString(),to:to.toISOString()});
+      const query = new URLSearchParams({from:from.toISOString()});
+      if (to) query.set('to',to.toISOString());
+      else query.set('upcoming','all');
       return (await request('?'+query)).events;
     };
     const first = firstVisibleDay();
@@ -407,7 +489,7 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
     status.textContent = 'Loading events…';
     const [nextMonth,nextAgenda] = await Promise.allSettled([
       fetchRange(first,endOfCalendar),
-      agendaLoaded ? agendaEvents : fetchRange(today,addDays(today,91)),
+      agendaLoaded ? agendaEvents : fetchRange(today),
     ]);
     if (current !== revision) return;
     if (nextMonth.status === 'fulfilled') monthEvents = nextMonth.value;
@@ -425,4 +507,5 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
     drawAgenda();
   }
   load(true);
+  return () => openForm();
 }

@@ -1,6 +1,8 @@
 import { showSolsticeDialog } from '../public/assets/solstice-dialog.js';
-import { armorySpecs, linkedRosterProfiles, publicRosterProfile } from './armory.js';
+import { armorySpecs, findForeverCharacter, linkedRosterProfiles, publicRosterProfile } from './armory.js';
 import { articleMarkup, startArticleEditor } from './article-editor.js';
+import { flyerCharacterRoles, flyerRsvpIsOpen, publicEventDetails, saveFlyerRsvp } from './guild-events.js';
+import { raidInstance } from './raid-loot.js';
 import { raidReserves } from './reserves.js';
 import { sameOriginWrite } from './auth.js';
 
@@ -22,7 +24,7 @@ export function canEditArticles(env, session) {
 }
 
 function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid' } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-gold"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-team-events"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
@@ -112,6 +114,86 @@ export async function publicHome(env, url, session) {
       <div class="news-grid chronicle-grid">${cards || (category ? '<p class="empty">No posts in this category yet.</p>' : '<p class="empty">Guild news and raid recaps will appear here as they’re published.</p>')}</div>
   </section>
   </main>`, { session, editor: canEditArticles(env, session), next }));
+}
+
+export async function publicEventPage(request, env, url, flyerId, session) {
+  const events = '/?tool=raid&view=calendar';
+  const respond = (title, body, status) => {
+    const response = html(shell(title, body, { next: events, session, raidView: true, hall: events }), status);
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return response;
+  };
+  const event = await publicEventDetails(env.DB, flyerId);
+  if (!event) return respond('Event unavailable',
+    '<main class="article-page"><h1>Event unavailable</h1><p>This event may have been deleted or cancelled.</p><a class="text-link" href="/">Back to Solstice</a></main>', 404);
+
+  const path = '/event/' + flyerId;
+  const query = url.searchParams.get('character');
+  let search = {};
+  if (request.method === 'POST') {
+    if (!sameOriginWrite(request, url)) return new Response('Invalid origin.', { status: 403 });
+    if (!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')) {
+      return new Response('Invalid RSVP form.', { status: 415 });
+    }
+    search = await saveFlyerRsvp(env, event, session, await request.formData());
+    if (!search.error) return new Response(null, { status: 303, headers: {
+      Location: path + (search.pending ? '?rsvp=requested' : '?rsvp=saved') + '#event-rsvp', 'Cache-Control': 'no-store',
+    } });
+  } else if (request.method === 'GET' && query && flyerRsvpIsOpen(event)) {
+    search = await findForeverCharacter(env, query);
+  }
+  const receipt = url.searchParams.get('rsvp');
+  const status = receipt === 'requested' ? 'RSVP sent for organizer approval.' : receipt === 'saved' ? 'Your RSVP is saved.' : '';
+  const eastern = { timeZone: 'America/New_York' };
+  const day = new Intl.DateTimeFormat('en-US', { ...eastern, dateStyle: 'full' });
+  const clock = new Intl.DateTimeFormat('en-US', { ...eastern, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  const start = new Date(event.starts_at);
+  const end = event.ends_at ? new Date(event.ends_at) : null;
+  const startDay = day.format(start);
+  const endDay = end ? day.format(end) : null;
+  const details = [
+    event.created_by && 'Hosted by ' + event.created_by,
+    event.team_name,
+    raidInstance(event.instance)?.name,
+    event.size && event.size + ' players',
+  ].filter(Boolean);
+
+  return respond(event.title, `<main class="guild-home public-event">
+    <section class="home-banner public-raid-banner" aria-labelledby="event-title"><div class="home-banner-content">
+      <p class="eyebrow">Solstice Guild · ${escape(event.type)}</p>
+      <h1 id="event-title">${escape(event.title)}</h1>
+      <p><time datetime="${escape(event.starts_at)}">${escape(startDay)} at ${escape(clock.format(start))}</time>${end ? ` – <time datetime="${escape(event.ends_at)}">${endDay !== startDay ? escape(endDay) + ' at ' : ''}${escape(clock.format(end))}</time>` : ''}</p>
+      ${details.length ? `<p>${details.map(escape).join(' · ')}</p>` : ''}
+    </div></section>
+    ${event.description?.trim() ? `<section class="chronicle public-event-details" aria-labelledby="event-details">
+      <h2 id="event-details">Event details</h2><p>${escape(event.description)}</p>
+    </section>` : ''}
+    <section class="chronicle public-event-details public-event-rsvp" id="event-rsvp" aria-labelledby="event-rsvp-title">
+      <h2 id="event-rsvp-title">Sign up</h2>
+      ${status ? `<p role="status">${status}</p>` : ''}
+      ${search.error ? `<p role="alert">${escape(search.error)}</p>` : ''}
+      ${flyerRsvpIsOpen(event) ? flyerRsvpForm(path, query || search.character?.name, search.character, event.type === 'Raid' && !session)
+        : '<p>Sign-ups are closed.</p>'}
+    </section>
+  </main>`, request.method === 'POST' ? search.status : undefined);
+}
+
+function flyerRsvpForm(path, query, character, approvalRequired) {
+  return `<form action="${path}#event-rsvp" method="get" class="public-event-form">
+    <label>Character name<input name="character" type="search" placeholder="First Last" value="${escape(query)}" maxlength="61" required></label>
+    <button class="button outline" type="submit">Find character</button>
+  </form>
+  ${character ? `<form action="${path}#event-rsvp" method="post" class="public-event-form">
+    <input type="hidden" name="character" value="${escape(character.slug)}">
+    <p><strong>${escape(character.name)}</strong> · ${escape(character.className)}</p>
+    <label>Specialization<select name="spec" required><option value="">Choose a specialization</option>
+      ${armorySpecs[character.className].map(([spec]) => `<option>${escape(spec)}</option>`).join('')}
+    </select></label>
+    <label>Role<select name="role" required><option value="">Choose a role</option>
+      ${flyerCharacterRoles(character.className).map(role => `<option>${escape(role)}</option>`).join('')}
+    </select></label>
+    <button class="button gold" type="submit">${approvalRequired ? 'Request RSVP' : 'Save RSVP'}</button>
+  </form>` : ''}`;
 }
 
 export async function publicRaidPage(env, id, roles, session, requested) {

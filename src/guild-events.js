@@ -1,5 +1,7 @@
 import {ensureTeamRaidSchedule} from './team-schedules.js';
 import { sameOriginWrite } from './auth.js';
+import { armorySpecs, findForeverCharacter } from './armory.js';
+import { saveRaidSignup } from './raid-signups.js';
 
 export const eventTypes = {
   Raid: 'var(--theme-primary)' ,
@@ -8,11 +10,80 @@ export const eventTypes = {
   Other: 'var(--theme-warning)' ,
 };
 
-export function eventSchedule(input) {
+const eventCreator = `COALESCE(event.creator_name, (
+  SELECT display_name FROM discord_sessions WHERE discord_id = event.owner ORDER BY expires_at DESC LIMIT 1
+)) AS created_by`;
+
+export function publicEventDetails(db, flyerId) {
+  return db.prepare(`SELECT id, title, type, starts_at, ends_at, description, ${eventCreator},
+      NULL AS team_name, NULL AS instance, NULL AS size, 'Open' AS state, NULL AS settings
+    FROM guild_events AS event WHERE flyer_id = ?1
+    UNION ALL
+    SELECT id, title, 'Raid', starts_at, json_extract(settings, '$.endsAt'), notes, ${eventCreator},
+      json_extract(settings, '$.team.name'), instance, size, state, settings
+    FROM raids AS event WHERE flyer_id = ?1 AND state IN ('Open', 'Locked')
+    LIMIT 1`).bind(flyerId).first();
+}
+
+export function flyerRsvpIsOpen(event) {
+  return event.state === 'Open' && Date.parse(event.starts_at) > Date.now();
+}
+
+export function flyerCharacterRoles(className) {
+  const roles = new Set(armorySpecs[className].map(([,role]) => role));
+  if (className === 'Druid') roles.add('Tank');
+  return [...roles];
+}
+
+export async function saveFlyerRsvp(env, event, session, form) {
+  if (!flyerRsvpIsOpen(event)) return { error: 'Sign-ups are closed for this event.', status: 409 };
+  const { character, error, status } = await findForeverCharacter(env, form.get('character'));
+  if (!character) return { error, status };
+  const spec = form.get('spec');
+  const role = form.get('role');
+  const { slug, name, className } = character;
+  if (!armorySpecs[className].some(([label]) => label === spec) || !flyerCharacterRoles(className).includes(role)) {
+    return { character, error: 'Choose a specialization and role for this character.', status: 400 };
+  }
+
+  const db = env.DB;
+  const now = new Date().toISOString();
+  const member = session?.discord_id;
+  const guest = 'flyer:' + slug;
+  let result;
+  if (event.type === 'Raid') {
+    if (member) {
+      result = await saveRaidSignup(db, event, JSON.parse(event.settings || '{}'), member, {
+        character: name, className, role, status: 'Going', flyerSpec: spec,
+      });
+    } else {
+      result = await db.prepare(`INSERT INTO raid_signups (raid_id, member, character, class_name, role, status, flyer_spec)
+        SELECT id, ?, ?, ?, ?, 'Pending', ? FROM raids
+        WHERE id = ? AND state = 'Open' AND starts_at > ?
+        AND NOT EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = raids.id AND character = ? COLLATE NOCASE)
+        AND (SELECT COUNT(*) FROM raid_signups WHERE raid_id = raids.id AND member LIKE 'flyer:%') < 100
+        ON CONFLICT DO NOTHING`).bind(guest, name, className, role, spec, event.id, now, name).run();
+    }
+  } else {
+    result = await db.prepare(`INSERT INTO guild_event_signups (event_id, member, character, class_name, role, spec)
+      SELECT id, ?, ?, ?, ?, ? FROM guild_events
+      WHERE id = ? AND starts_at > ?
+      AND NOT EXISTS (SELECT 1 FROM guild_event_signups WHERE event_id = guild_events.id AND member <> ? AND character = ? COLLATE NOCASE)
+      AND (? IS NOT NULL OR (SELECT COUNT(*) FROM guild_event_signups WHERE event_id = guild_events.id AND member LIKE 'flyer:%') < 100)
+      ON CONFLICT (event_id, member) DO UPDATE SET character = excluded.character,
+        class_name = excluded.class_name, role = excluded.role, spec = excluded.spec
+      WHERE ? IS NOT NULL`).bind(member ?? guest, name, className, role, spec, event.id, now, member ?? guest, name, member ?? null, member ?? null).run();
+  }
+  return result.meta.changes ? { pending: !member && event.type === 'Raid' } : {
+    character, error: 'The RSVP could not be saved. This character may already be signed up, or sign-ups may be closed.', status: 409,
+  };
+}
+
+export function eventSchedule(input, { editing = false } = {}) {
   const start = Date.parse(input.startsAt);
   const end = input.endsAt ? Date.parse(input.endsAt) : null;
-  const dates = input.dates ?? [input.startsAt];
-  if (!Number.isFinite(start) || start <= Date.now() ||
+  const dates = editing ? [input.startsAt] : input.dates ?? [input.startsAt];
+  if (!Number.isFinite(start) || (!editing && start <= Date.now()) ||
       (end !== null && (!Number.isFinite(end) || end <= start)) ||
       !Array.isArray(dates) || dates.length < 1 || dates.length > 12 || dates[0] !== input.startsAt) return null;
 
@@ -32,29 +103,38 @@ export async function guildEventsApi(request, env, url, { discord_id: user, disp
   if (!db) return reply({ error: 'Event storage is unavailable.' }, 503);
   if (request.method === 'GET') {
     const from = Date.parse(url.searchParams.get('from'));
+    const allUpcoming = url.searchParams.get('upcoming') === 'all';
     const to = Date.parse(url.searchParams.get('to'));
-    if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > 120 * 86400000) {
+    if (!Number.isFinite(from) || (!allUpcoming && (!Number.isFinite(to) || to <= from || to - from > 120 * 86400000))) {
       return reply({ error: 'Choose a valid calendar range.' }, 400);
     }
     await ensureTeamRaidSchedule(db);
     const start = new Date(from).toISOString();
-    const end = new Date(to).toISOString();
-    const creator = `COALESCE(event.creator_name, (
-      SELECT display_name FROM discord_sessions WHERE discord_id = event.owner ORDER BY expires_at DESC LIMIT 1
-    )) AS created_by`;
-    const raids = db.prepare(`SELECT id, title, starts_at, state, notes AS description,
-      json_extract(settings, '$.endsAt') AS ends_at, 'Raid' AS type, ${creator},
+    const end = allUpcoming ? null : new Date(to).toISOString();
+    const raids = db.prepare(`SELECT id, flyer_id, title, starts_at, state, notes AS description,
+      json_extract(settings, '$.endsAt') AS ends_at, 'Raid' AS type, ${eventCreator}, (event.owner = ?) AS organizer,
       json_extract(settings, '$.team.id') AS team_id, json_extract(settings, '$.team.name') AS team_name,
       json_extract(settings, '$.teamSchedule.id') IS NOT NULL AS is_recurring,
+      CASE WHEN event.owner = ? THEN (
+        SELECT COUNT(*) FROM raid_signups WHERE raid_id = event.id AND status = 'Pending' AND member LIKE 'flyer:%'
+      ) END AS flyer_pending,
       (SELECT COUNT(*) FROM raid_signups WHERE raid_id = event.id AND status = 'Going') AS signups
-      FROM raids AS event WHERE starts_at >= ? AND starts_at < ? AND state <> 'Cancelled'
-      AND (state = 'Open' OR owner = ? OR EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = event.id AND member = ?))`).bind(start,end,user,user);
-    const events = db.prepare(`SELECT id, title, type, starts_at, ends_at, description, ${creator}, (event.owner = ?) AS organizer,
+      FROM raids AS event WHERE starts_at >= ? AND (? IS NULL OR starts_at < ?) AND state <> 'Cancelled'
+      AND (state = 'Open' OR owner = ? OR EXISTS (SELECT 1 FROM raid_signups WHERE raid_id = event.id AND member = ?))`).bind(user,user,start,end,end,user,user);
+    const events = db.prepare(`SELECT id, flyer_id, title, type, starts_at, ends_at, description, ${eventCreator}, (event.owner = ?) AS organizer,
+      CASE WHEN event.owner = ? THEN (SELECT json_group_array(json_object(
+        'character', character, 'className', class_name, 'role', role, 'spec', spec
+      )) FROM guild_event_signups WHERE event_id = event.id AND character IS NOT NULL) END AS flyer_signups,
       (SELECT COUNT(*) FROM guild_event_signups WHERE event_id = event.id) AS signups,
       EXISTS (SELECT 1 FROM guild_event_signups WHERE event_id = event.id AND member = ?) AS joined
-      FROM guild_events AS event WHERE starts_at >= ? AND starts_at < ?`).bind(user,user,start,end);
+      FROM guild_events AS event WHERE starts_at >= ? AND (? IS NULL OR starts_at < ?)`).bind(user,user,user,start,end,end);
     const results = await Promise.all([raids.all(), events.all()]);
-    return reply({ events: results.flatMap(result => result.results) });
+    return reply({ events: [
+      ...results[0].results,
+      ...results[1].results.map(({ flyer_signups, ...event }) => ({
+        ...event, ...(flyer_signups ? { flyer_signups: JSON.parse(flyer_signups) } : {}),
+      })),
+    ] });
   }
   if (request.method !== 'POST') return reply({ error: 'Method not allowed.' }, 405);
   if (!sameOriginWrite(request, url) || !request.headers.get('Content-Type')?.startsWith('application/json')) {
@@ -90,8 +170,26 @@ export async function guildEventsApi(request, env, url, { discord_id: user, disp
 
   const title = typeof input.title === 'string' ? input.title.trim().slice(0, 80) : '';
   const description = typeof input.description === 'string' ? input.description.trim().slice(0, 1000) : '';
-  const schedule = eventSchedule(input);
-  if (!['Dungeon', 'Leveling', 'Other'].includes(input.type) || !title || !schedule) {
+  const editing = input.action === 'edit';
+  const schedule = eventSchedule(input, { editing });
+  const guildType = ['Dungeon', 'Leveling', 'Other'].includes(input.type);
+  if (editing) {
+    if (typeof input.id !== 'string' || !/^[0-9a-f-]{36}$/.test(input.id) ||
+        (!guildType && input.type !== 'Raid') || !title || !schedule) {
+      return reply({ error: 'Enter a title, select an event type, and check the start and end times.' }, 400);
+    }
+    const { startsAt, endsAt } = schedule[0];
+    const edit = input.type === 'Raid'
+      ? db.prepare(`UPDATE raids SET title = ?, starts_at = ?, notes = ?, settings = json_set(settings, '$.endsAt', ?)
+          WHERE id = ? AND owner = ? AND state IN ('Open', 'Locked') AND json_extract(settings, '$.teamSchedule.id') IS NULL`)
+          .bind(title, startsAt, description, endsAt, input.id, user)
+      : db.prepare('UPDATE guild_events SET title = ?, type = ?, starts_at = ?, ends_at = ?, description = ? WHERE id = ? AND owner = ?')
+          .bind(title, input.type, startsAt, endsAt, description, input.id, user);
+    const result = await edit.run();
+    if (!result.meta.changes) return reply({ error: 'Event not found or you are not its creator.' }, 404);
+    return reply({ id: input.id });
+  }
+  if (!guildType || !title || !schedule) {
     return reply({ error: 'Enter a title, select an event type, and check the start, end, and repeat schedule.' }, 400);
   }
   const ids = schedule.map(() => crypto.randomUUID());

@@ -17,6 +17,7 @@ import { renderCraftingDirectory } from './crafting-directory-client.js';
 import { guildChatApi } from './guild-chat.js';
 import { renderGuildChat } from './guild-chat-client.js';
 import { raidLogs } from './raid-logs.js';
+import { saveRaidSignup } from './raid-signups.js';
 import { renderRaidLogs } from './raid-logs-client.js';
 import { foreverTalentLayout } from './forever-talent-layout.js';
 import { parseTable, scanVendorFlips } from './vendor-flips.js';
@@ -30,7 +31,7 @@ import { changePrep, prepTasks, prepCategories, schedulePrep } from './prep.js';
 import { renderTonight } from './tonight.js';
 import { attachCharacterTooltip, characterIcons, openCharacterSheet, professionIcon, renderArmory, renderArmoryConfirmation, renderArmoryProfile, renderCharacterTalents, renderCharacterAchievements, renderCharacterLifetime, renderCharacterReputations, characterSectionIcon } from './armory-client.js';
 import { articleImagePage } from './article-images.js';
-import { articlePage, canEditArticles, cmsPage, publicHome, publicRaidPage, solsticeFavicon, solsticeLockup, solsticeMark } from './home.js';
+import { articlePage, canEditArticles, cmsPage, publicEventPage, publicHome, publicRaidPage, solsticeFavicon, solsticeLockup, solsticeMark } from './home.js';
 import { authReady, discordAuth, renewSession, sameOriginWrite, sessionFor } from './auth.js';
 
 const auctionCategories = [
@@ -178,13 +179,13 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
   const settings = JSON.parse(raid.settings || '{}');
   if (!post) {
     if (url.searchParams.has('reserveHistory')) return reserveHistory(db,raid,user,url.searchParams.get('reserveHistory'),reply);
-    const signups = await db.prepare('SELECT member, character, class_name, role, status, group_no, assignment, readiness, readiness_note, reviewed_at FROM raid_signups WHERE raid_id = ? ORDER BY character COLLATE NOCASE').bind(id).all();
+    const signups = await db.prepare('SELECT member, character, class_name, role, status, flyer_spec, group_no, assignment, readiness, readiness_note, reviewed_at FROM raid_signups WHERE raid_id = ? ORDER BY character COLLATE NOCASE').bind(id).all();
     const mine = signups.results.find(row => row.member === user);
     const participant = organizer || Boolean(mine);
     const profiles = participant && url.searchParams.has('armory') ? await linkedRosterProfiles(db,id) : new Map();
     const prep = participant && url.searchParams.has('prep') ? await prepTasks(db,id) : [];
     const roster = signups.results.map(({ member, readiness, ...row }) => ({
-      ...row, readiness: JSON.parse(readiness || '{}'), ...(organizer ? { member } : {}), ...(profiles.has(member) ? { armorySlug: profiles.get(member).slug ?? undefined, spec: profiles.get(member).spec } : {}),
+      ...row, readiness: JSON.parse(readiness || '{}'), ...(organizer ? { member, flyer_guest: member.startsWith('flyer:') } : {}), ...(profiles.has(member) ? { armorySlug: profiles.get(member).slug ?? undefined, spec: profiles.get(member).spec } : {}),
     }));
     const reserveRows = await raidReserves(db,id,true);
     const myReserveItems = reserveRows.find(row=>row.key === 'member:'+user)?.items ?? [];
@@ -248,23 +249,7 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
   if (!character || !raidClasses.includes(input.className) || !raidRoles.includes(input.role) || !raidStatuses.includes(input.status)) {
     return reply({ error: 'Enter a character, class, role, and RSVP.' }, 400);
   }
-  const roleLimit = settings.roles?.[input.role] ?? raid.size;
-  const result = await db.prepare(`INSERT INTO raid_signups (raid_id, member, character, class_name, role, status)
-    SELECT id, ?, ?, ?, ?, CASE
-      WHEN ? <> 'Going' THEN ?
-      WHEN ? THEN 'Pending'
-      WHEN ? AND ((SELECT COUNT(*) FROM raid_signups WHERE raid_id = raids.id AND status = 'Going' AND member <> ?) >= size
-        OR (SELECT COUNT(*) FROM raid_signups WHERE raid_id = raids.id AND status = 'Going' AND role = ? AND member <> ?) >= ?) THEN 'Waitlist'
-      ELSE 'Going' END
-    FROM raids WHERE id = ? AND state = 'Open'
-    ON CONFLICT (raid_id, member) DO UPDATE SET character = excluded.character, class_name = excluded.class_name, role = excluded.role,
-    status = excluded.status,
-    readiness = CASE WHEN excluded.character = raid_signups.character AND excluded.class_name = raid_signups.class_name THEN raid_signups.readiness ELSE '{}' END,
-    readiness_note = CASE WHEN excluded.character = raid_signups.character AND excluded.class_name = raid_signups.class_name THEN raid_signups.readiness_note ELSE '' END,
-    reviewed_at = CASE WHEN excluded.character = raid_signups.character AND excluded.class_name = raid_signups.class_name THEN raid_signups.reviewed_at ELSE NULL END,
-    group_no = CASE WHEN excluded.status = 'Going' AND excluded.role = raid_signups.role THEN raid_signups.group_no ELSE NULL END`)
-    .bind(user, character, input.className, input.role, input.status, input.status, Number(Boolean(settings.review)), Number(Boolean(settings.waitlist)),
-      user, input.role, user, roleLimit, id).run();
+  const result = await saveRaidSignup(db, raid, settings, user, { character, className: input.className, role: input.role, status: input.status });
   if (!result.meta.changes) return reply({ error: 'Sign-ups are closed for this raid.' }, 409);
   return reply({ ok: true });
 }
@@ -419,7 +404,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 <script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
-<link rel="stylesheet" href="/assets/home.css?v=solstice-gold"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-team-events"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
@@ -1726,27 +1711,35 @@ function renderGuildRoster(list, characters) {
   draw();
   return filterByProfession;
 }
-async function openRaidView(view, id, navigate = true) {
-  // Old Raiding routes lead to the clean starting page during the rebuild.
-  if (['signups','readiness','roster','tonight','loot','logs','discover','manage','new','detail'].includes(view)) {
+let openGuildEventForm;
+async function openEventRaid(id, signingUp) {
+  await openRaidView('detail',id);
+  if (signingUp && activeRaid === id && !byId('raidDetail').hidden && !signupForm.hidden) {
+    byId('signupCharacter').focus();
+  }
+}
+async function openRaidView(view, id, navigate = true, showAllEvents = false) {
+  // Retired workspace views lead to Raiding. Events still open individual raid details.
+  if (['signups','readiness','roster','tonight','loot','logs','discover','manage','new'].includes(view) || (view === 'detail' && !id)) {
     view = 'raiding';id = null;
   }
   if (navigate && location.pathname === '/character') {
     const params = new URLSearchParams({tool:'raid',view});
     if (id) params.set('raid',id);
+    if (view === 'calendar' && showAllEvents) params.set('scope','all');
     location.href = '/?'+params;
     return;
   }
   const showGuildRoster = view === 'guildCharacters';
   if (showGuildRoster) view = 'guildDashboard';
-  if (navigate) writeRoute('raid', view, id);
+  if (navigate) writeRoute('raid', view, id, showAllEvents);
   setView('raid');
   raidReset(view, id);
   const revision = ++raidRevision;
   try {
     if (view === 'raiding') {
       await renderRaidTeams(byId('raidList'),{
-        request:(path,data)=>guildRequest('/api/raid-teams'+path,data),specs:armorySpecs,isCurrent:()=>revision===raidRevision,navigationRoot:byId('raidTeamNavigation'),raidInstances,renderRaidBanner:raidSectionBanner,
+        request:(path,data)=>guildRequest('/api/raid-teams'+path,data),specs:armorySpecs,isCurrent:()=>revision===raidRevision,navigationRoot:byId('raidTeamNavigation'),raidInstances,renderRaidBanner:raidSectionBanner,openEvent:openEventRaid,
         openCharacter:(character,target,onClose)=>openCharacterSheet({...character,character:character.name,armorySlug:character.slug,class_name:character.className},null,false,{target,onClose}),
         renderPlanner:(target,teamId,roster)=>renderRaidComposition(target,{specs:armorySpecs,roster,raidNames:compositionRaidNames,storageKey:teamId?'solstice-composition-v1:'+teamId:'solstice-composition-v1',request:data=>guildRequest('/api/raid-compositions',data)}),
       });return;
@@ -1874,8 +1867,8 @@ async function openRaidView(view, id, navigate = true) {
       renderGuildEvents(eventsWidget,{
         eventTypes: ${JSON.stringify(eventTypes)}, raidInstances,
         request:(path,data)=>guildRequest('/api/guild-events'+path,data),
-        loadTeams:()=>guildRequest('/api/raid-teams'),createRaid:data=>raidRequest('',data), openRaid:id=>openRaidView('detail',id),
-        agendaOnly:true, limit:5, onViewAll:()=>openRaidView('calendar'),
+        loadTeams:()=>guildRequest('/api/raid-teams'),createRaid:data=>raidRequest('',data), openRaid:openEventRaid,
+        agendaOnly:true, onViewAll:()=>openRaidView('calendar',null,true,true),
       });
       if(data.pending)guildRequest('/api/raid-characters?dashboard=1&professions=1').then(details=>{if(revision===raidRevision)drawCoverage(details);}).catch(()=>{if(revision===raidRevision)coverage.querySelector('p').textContent='Profession data is temporarily unavailable.';});
       if (showGuildRoster) jumpToRoster();
@@ -1913,11 +1906,11 @@ async function openRaidView(view, id, navigate = true) {
     }
     if (view === 'calendar') {
       const list = byId('raidList');
-      renderGuildEvents(list,{
+      openGuildEventForm = renderGuildEvents(list,{
         eventTypes: ${JSON.stringify(eventTypes)}, raidInstances,
         request: (path,data) => guildRequest('/api/guild-events'+path,data),
         loadTeams:()=>guildRequest('/api/raid-teams'),createRaid: data => raidRequest('',data),
-        openRaid: id => openRaidView('detail',id),
+        openRaid: openEventRaid, showAll:showAllEvents,
       });
       return;
     }
@@ -2468,7 +2461,7 @@ function renderRoster({ event, organizer, roster }) {
   for (const player of visibleRoster) {
     const row = raidElement('div',null,'raid-row');
     const playerInfo = raidElement('div');
-    playerInfo.append(raidElement('strong',player.character),raidElement('small',player.class_name+' · '+player.role+' · '+player.status));
+    playerInfo.append(raidElement('strong',player.character),raidElement('small',[player.class_name,player.flyer_spec,player.role,player.status,player.flyer_guest ? 'Flyer guest' : ''].filter(Boolean).join(' · ')));
     const readinessState = readinessOf(player);
     playerInfo.append(raidElement('span', readinessState, 'readiness-badge '+readinessState.toLowerCase()));
     if (player.assignment) playerInfo.append(raidElement('p', player.assignment));
@@ -2563,10 +2556,7 @@ byId('characterDialog').addEventListener('click',event=>{
 byId('newRaid').addEventListener('click',()=>{
   if (raidView === 'characters') { showCharacterDialog(); return; }
   if (raidView === 'calendar') {
-    const form = byId('planGuildEvent');
-    form.hidden = false;
-    form.scrollIntoView({block:'nearest'});
-    form.querySelector('input').focus({preventScroll:true});
+    openGuildEventForm?.();
     return;
   }
   raidForm.reset();
@@ -2665,13 +2655,14 @@ async function copyRaidInvite(button,field) {
 }
 byId('copyReadinessInvite').addEventListener('click',()=>copyRaidInvite(byId('copyReadinessInvite'),byId('readinessInviteLink')));
 byId('copyRaid').addEventListener('click',()=>copyRaidInvite(byId('copyRaid'),byId('raidLink')));
-function writeRoute(tool, view, raid) {
+function writeRoute(tool, view, raid, showAllEvents = false) {
   const url = new URL('/',location.origin);
   if (raid) {
     url.search = new URLSearchParams({tool:'raid',view:'detail',raid});
   } else {
     url.searchParams.set('tool',tool);
     if (tool === 'raid' && view && view !== 'signups') url.searchParams.set('view',view);
+    if (view === 'calendar' && showAllEvents) url.searchParams.set('scope','all');
   }
   if (url.href !== location.href) history.pushState(null,'',url);
 }
@@ -2808,7 +2799,7 @@ function route() {
   if (tool === 'raid') {
     const id = params.get('raid');
     const view = params.get('view');
-    openRaidView(id ? 'detail' : [...workspaceViews,'raiding','groupPlanner','signups','calendar','discover','characters','guildDashboard','guildChat','craftingDirectory','guildCharacters','manage','new'].includes(view) ? view : 'guildDashboard',id,false);
+    openRaidView(id ? 'detail' : [...workspaceViews,'raiding','groupPlanner','signups','calendar','discover','characters','guildDashboard','guildChat','craftingDirectory','guildCharacters','manage','new'].includes(view) ? view : 'guildDashboard',id,false,params.get('scope') === 'all');
   } else {
     ++raidRevision;
     activeRaid = null;
@@ -2931,6 +2922,16 @@ export default {
     let session;
     try { session = await sessionFor(request, env); }
     catch { return new Response('Guild session storage is unavailable.', { status: 503 }); }
+    const eventPath = pathname.match(/^\/event\/([0-9a-f]{32})$/);
+    if (eventPath) {
+      if (!['GET', 'HEAD', 'POST'].includes(request.method)) {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD, POST' } });
+      }
+      try {
+        const response = await publicEventPage(request, env, url, eventPath[1], session);
+        return request.method === 'HEAD' ? new Response(null, response) : response;
+      } catch { return new Response('Event storage is unavailable.', { status: 503 }); }
+    }
     const raidPath = pathname.match(/^\/raid\/([0-9a-f-]{36})$/);
     if (raidPath && request.method === 'POST') {
       if (!sameOriginWrite(request,url)) return new Response('Invalid origin.',{status:403});

@@ -218,6 +218,8 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   });
   const listEvents = async session => (await (await send(eventsPath+'?'+window,session)).json()).events;
   assert.equal((await send(eventsPath+'?'+window)).status,401);
+  const upcomingUrl = eventsPath+'?'+new URLSearchParams({from:window.get('from'),upcoming:'all'});
+  assert.ok((await (await send(upcomingUrl,memberOptions)).json()).events.some(event=>event.id===id));
   db.prepare('UPDATE raids SET creator_name = NULL WHERE id = ?').run(id);
   const existingRaid = (await listEvents(memberOptions)).find(event => event.id === id);
   assert.equal(existingRaid.type,'Raid');
@@ -237,18 +239,83 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal(eventsRaid.ends_at,endsAt);
   assert.equal(eventsRaid.team_id,teamId);
   assert.equal(eventsRaid.team_name,'Team A');
+  assert.equal(eventsRaid.organizer,0);
+  assert.equal((await listEvents(options)).find(event => event.id === inlineId).organizer,1);
+  const memberRaidPath = '/?tool=raid&view=detail&raid='+inlineId;
+  const memberRaidPage = await (await send(memberRaidPath,memberOptions)).text();
+  assert.match(memberRaidPage,/<form id="raidSignup"/);
+  const openEvent = new Function('location','writeRoute','setView','raidReset','loadWorkingRaids','raidRequest','byId','renderRaid','signupForm',`
+    let activeRaid, raidRevision = 0, savedCharacters, activeRaidData;
+    const resetView = raidReset;
+    raidReset = (view, id) => { activeRaid = id; resetView(view, id); };
+    const workspaceViews = [];
+    ${memberRaidPage.slice(memberRaidPage.indexOf('async function openEventRaid('),memberRaidPage.indexOf("    if (view === 'guildDashboard') {",memberRaidPage.indexOf('async function openEventRaid(')))}
+      } catch (error) { throw error; }
+    }
+    return openEventRaid;
+  `);
+  const destinations = [];
+  const focus = {focus:()=>destinations.push('RSVP')};
+  const raidData = {event:{id:inlineId}};
+  await openEvent({pathname:'/'},(tool,view,raid)=>destinations.push([tool,view,raid]),()=>{},
+    (view,raid)=>{assert.deepEqual([view,raid],['detail',inlineId]);},async()=>{},
+    async path=>path === 'characters' ? {signupCharacters:[]} : (assert.equal(path,'/'+inlineId), raidData),
+    () => focus,data=>assert.equal(data,raidData),{})(inlineId,true);
+  assert.deepEqual(destinations,[['raid','detail',inlineId],'RSVP']);
+
+  const raidFlyerPath = '/event/'+eventsRaid.flyer_id;
+  assert.match(eventsRaid.flyer_id,/^[0-9a-f]{32}$/);
+  const publicRaidEvent = await send(raidFlyerPath);
+  assert.equal(publicRaidEvent.status,200);
+  const raidFlyer = await publicRaidEvent.text();
+  assert.match(raidFlyer,/Guild raid night/);
+  assert.match(raidFlyer,/Hosted by Raider · Team A · Barrow Deeps · 10 players/);
+  assert.doesNotMatch(raidFlyer,/Confirmed Roster|Raid Composition|Soft Reserves|Gear/);
+  const searchFlyer = async (path, name) => (await send(path+'?'+new URLSearchParams({character:name}))).text();
+  const flyerSignup = (path, { character = 'astra-mortis', spec = 'Arcane', role = 'Ranged DPS', originHeader = origin, cookie = '' } = {}) =>
+    send(path,{method:'POST',headers:{Origin:originHeader,Cookie:cookie},body:new URLSearchParams({character,spec,role})});
+  assert.match(await searchFlyer(raidFlyerPath,'Astra Mortis'),/Astra Mortis<\/strong> · Mage/);
+  assert.match(await searchFlyer(raidFlyerPath,'Missing Player'),/Character not found/);
+  assert.equal((await flyerSignup(raidFlyerPath,{originHeader:'https://example.com'})).status,403);
+  assert.equal((await flyerSignup(raidFlyerPath,{role:'Tank'})).status,400);
+  const guestRaid = await flyerSignup(raidFlyerPath);
+  assert.equal(guestRaid.status,303);
+  assert.match(guestRaid.headers.get('location'),/rsvp=requested/);
+  assert.equal((await flyerSignup(raidFlyerPath)).status,409);
+  const guestRaidList = await (await send('/api/raids/'+inlineId,options)).json();
+  assert.deepEqual(guestRaidList.roster.map(row=>[row.character,row.class_name,row.flyer_spec,row.role,row.status,row.flyer_guest]),
+    [['Astra Mortis','Mage','Arcane','Ranged DPS','Pending',true]]);
+  assert.equal((await listEvents(options)).find(event=>event.id===inlineId).flyer_pending,1);
+  assert.doesNotMatch(await (await send(raidFlyerPath)).text(),/Astra Mortis/);
+  assert.equal((await post('/api/raids/'+inlineId,{action:'review',member:guestRaidList.roster[0].member,status:'Going'})).status,200);
+  assert.equal((await listEvents(options)).find(event=>event.id===inlineId).signups,1);
+  assert.equal((await post('/api/raids/'+inlineId,{action:'state',state:'Locked'})).status,200);
+  assert.match(await (await send(raidFlyerPath)).text(),/Sign-ups are closed/);
+  assert.equal((await flyerSignup(raidFlyerPath)).status,409);
+  assert.equal((await post('/api/raids/'+inlineId,{action:'state',state:'Open'})).status,200);
+  const raidEdit = {action:'edit',id:inlineId,type:'Raid',title:'Updated raid night',
+    startsAt:raidDraft.startsAt,endsAt:null,description:'Meet at the portal'};
+  assert.equal((await post(eventsPath,raidEdit,member)).status,404);
+  assert.equal((await post(eventsPath,raidEdit)).status,200);
+  assert.match(await (await send(raidFlyerPath)).text(),/Updated raid night/);
   const savedEventSettings = JSON.parse(db.prepare('SELECT settings FROM raids WHERE id=?').get(inlineId).settings);
   assert.deepEqual(savedEventSettings.team,{id:teamId,name:'Team A'});
+  assert.equal(savedEventSettings.endsAt,null);
   const weeklyDates = [raidDraft.startsAt,new Date(Date.parse(raidDraft.startsAt)+7*86400000).toISOString()];
   const weeklyTeamRaid = await post('/api/raids',{...raidDraft,teamId,fromEvents:true,title:'Weekly team raid',dates:weeklyDates},member);
   assert.equal(weeklyTeamRaid.status,201,'guild members can select a shared team without modifying its roster');
   const weeklyRows = db.prepare('SELECT settings FROM raids WHERE title=?').all('Weekly team raid');
   assert.equal(weeklyRows.length,2);
   assert.ok(weeklyRows.every(row=>JSON.parse(row.settings).team.id===teamId),'each repeated occurrence retains the team');
+  const teamEventsPath = '/api/raid-teams?team='+teamId+'&section=events';
+  const {events:teamEvents} = await (await send(teamEventsPath,memberOptions)).json();
+  assert.equal(teamEvents.length,3);
+  assert.ok(teamEvents.some(event=>event.id===inlineId&&event.flyer_id===eventsRaid.flyer_id));
+  assert.ok(!teamEvents.some(event=>event.id===id),'unassigned raids stay off the team schedule');
   assert.equal((await post('/api/raids',{...raidDraft,fromEvents:true,endsAt:raidDraft.startsAt})).status,400);
 
   const nextWeek = new Date(Date.parse(raidDraft.startsAt)+7*86400000).toISOString();
-  const dungeon = {type:'Dungeon',title:'Deadmines run',description:'Meet at the entrance',startsAt:raidDraft.startsAt,
+  const dungeon = {type:'Dungeon',title:'Deadmines run',description:'Meet at the entrance <bring snacks>',startsAt:raidDraft.startsAt,
     endsAt,dates:[raidDraft.startsAt,nextWeek]};
   assert.equal((await post(eventsPath,{...dungeon,type:'Unknown'})).status,400);
   assert.equal((await post(eventsPath,{...dungeon,dates:[dungeon.startsAt,endsAt]})).status,400);
@@ -256,6 +323,22 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal(createdDungeon.status,201);
   const {id:dungeonId,count} = await createdDungeon.json();
   assert.equal(count,2);
+  const dungeonListing = (await listEvents(memberOptions)).find(event => event.id === dungeonId);
+  assert.match(dungeonListing.flyer_id,/^[0-9a-f]{32}$/);
+  const flyerPath = '/event/'+dungeonListing.flyer_id;
+  const publicDungeon = await send(flyerPath);
+  assert.equal(publicDungeon.status,200);
+  assert.match(publicDungeon.headers.get('x-robots-tag'),/noindex/);
+  const dungeonFlyer = await publicDungeon.text();
+  assert.match(dungeonFlyer,/<h1 id="event-title">Deadmines run<\/h1>/);
+  assert.match(dungeonFlyer,/Solstice Guild · Dungeon/);
+  assert.match(dungeonFlyer,/Hosted by Raider/);
+  assert.match(dungeonFlyer,/Meet at the entrance &lt;bring snacks&gt;/);
+  assert.ok(dungeonFlyer.includes('datetime="'+dungeon.startsAt+'"'));
+  assert.ok(dungeonFlyer.includes('datetime="'+endsAt+'"'));
+  const flyerHead = await send(flyerPath,{method:'HEAD'});
+  assert.equal(flyerHead.status,200);
+  assert.equal(await flyerHead.text(),'');
   for (const type of ['Leveling','Other']) {
     assert.equal((await post(eventsPath,{type,title:type,startsAt:dungeon.startsAt})).status,201);
   }
@@ -272,12 +355,35 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((await listEvents(options)).find(event => event.id === dungeonId).organizer,1);
   assert.equal((await post(eventsPath,{action:'delete',id:dungeonId},member)).status,404);
   assert.equal((await signup(true)).status,200);
+  const dungeonEdit = {action:'edit',id:dungeonId,type:'Other',title:'Guild meetup',
+    description:'New meeting point',startsAt:dungeon.startsAt,endsAt};
+  assert.equal((await post(eventsPath,dungeonEdit,member)).status,404);
+  assert.equal((await post(eventsPath,{...dungeonEdit,endsAt:dungeon.startsAt})).status,400);
+  assert.equal((await post(eventsPath,dungeonEdit)).status,200);
+  const updatedDungeon = (await listEvents(memberOptions)).find(event => event.id === dungeonId);
+  assert.equal(updatedDungeon.title,'Guild meetup');
+  assert.equal(updatedDungeon.type,'Other');
+  assert.equal(updatedDungeon.signups,1);
+  assert.equal(updatedDungeon.flyer_id,dungeonListing.flyer_id);
+  assert.match(await (await send(flyerPath)).text(),/New meeting point/);
+  const guestDungeon = await flyerSignup(flyerPath);
+  assert.equal(guestDungeon.status,303);
+  assert.match(guestDungeon.headers.get('location'),/rsvp=saved/);
+  assert.equal((await flyerSignup(flyerPath)).status,409);
+  const organizerDungeon = (await listEvents(options)).find(event=>event.id===dungeonId);
+  assert.equal(organizerDungeon.signups,2);
+  assert.deepEqual(organizerDungeon.flyer_signups,[{character:'Astra Mortis',className:'Mage',spec:'Arcane',role:'Ranged DPS'}]);
+  assert.equal((await listEvents(memberOptions)).find(event=>event.id===dungeonId).flyer_signups,undefined);
+  assert.doesNotMatch(await (await send(flyerPath)).text(),/Astra Mortis/);
   assert.equal((await post(eventsPath,{action:'delete',id:dungeonId})).status,200);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM guild_event_signups WHERE event_id = ?').get(dungeonId).count,0);
   assert.ok(!(await listEvents(options)).some(event => event.id === dungeonId));
+  assert.equal((await send(flyerPath)).status,404);
   assert.ok((await listEvents(options)).some(event => event.type === 'Dungeon' && event.starts_at === nextWeek));
 
   assert.equal((await post('/api/raids/'+inlineId,{action:'state',state:'Cancelled'})).status,200);
+  assert.equal((await send(raidFlyerPath)).status,404);
+  assert.ok(!(await (await send(teamEventsPath,options)).json()).events.some(event=>event.id===inlineId));
   assert.equal((await send('/api/raid-characters?guild=1')).status,401);
   assert.equal((await post('/api/raid-characters',{name:'Guild Tester',className:'Priest',spec:'Holy',role:'Healer'},member)).status,200);
   const directory = await (await send('/api/raid-characters?guild=1',options)).json();

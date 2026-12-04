@@ -8,7 +8,7 @@ export function raidTeamSummary(members, mainsOnly=true){
   return {total:characters.length,roles,armor:Object.entries(armor).map(([name,classes])=>({name,classes,count:characters.filter(member=>classes.includes(member.className)).length})),itemLevels:{known:levels.length,average:levels.length?levels.reduce((a,b)=>a+b,0)/levels.length:null,min:levels.length?Math.min(...levels):null,max:levels.length?Math.max(...levels):null}};
 }
 
-export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,renderPlanner,renderRaidBanner,navigationRoot,openCharacter,raidInstances={}}){
+export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,renderPlanner,renderRaidBanner,navigationRoot,openCharacter,openEvent,raidInstances={}}){
   const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
   const btn=(text,action,cls)=>{const node=el('button',text,cls);node.type='button';node.addEventListener('click',action);return node;};
   const icon=name=>tablerIcon(name);
@@ -121,7 +121,7 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
     const panel=el('section',null,'team-panel');layout.append(panel);content.append(layout);
     if(section==='planner'){renderPlanner?.(panel,teamId,data.members);return;}
     if(section==='roster'){drawRoster(panel);return;}
-    if(section==='schedule'){drawSchedules(panel);return;}
+    if(section==='schedule'){drawSchedules(panel);drawTeamEvents(panel);return;}
     const heading=el('header',null,'team-section-heading');const sectionTitle=el('h3');sectionTitle.append(icon({professions:'hammer',settings:'settings',setup:'clipboard-list'}[section]||'users'),el('span',{professions:'Professions',settings:'Settings',setup:'Set up your raid team'}[section]||'Roster'));heading.append(sectionTitle);panel.append(heading);
     if(section==='setup'){drawSetup(panel);}
     else if(section==='professions')drawProfessions(panel);
@@ -253,6 +253,44 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
       list.append(card);
     }
     panel.append(list);
+  }
+  async function drawTeamEvents(panel){
+    const block=el('section',null,'team-schedule-events');
+    block.append(el('h3','Team events'));
+    const list=el('div',null,'team-schedules-list');
+    list.append(el('p','Loading team events…'));
+    block.append(list);panel.append(block);
+    try{
+      const {events}=await request('?'+new URLSearchParams({team:teamId,section:'events'}));
+      if(!isCurrent()||!list.isConnected)return;
+      const format=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
+      const now=Date.now();
+      function drawEvent(event){
+        const card=el('article',null,'raid-card team-schedule-card');
+        const title=el('a',event.title,'guild-event-title-link');
+        title.href='/event/'+encodeURIComponent(event.flyer_id);
+        const start=new Date(event.starts_at);
+        const time=el('time',format.format(start)+(event.ends_at?' – '+format.format(new Date(event.ends_at)):''));
+        time.dateTime=event.starts_at;
+        const copy=el('div');
+        const heading=el('h4');heading.append(title);
+        copy.append(heading,time,el('small',event.signups+' signed up'));
+        card.append(copy);
+        const signingUp=event.state==='Open'&&+start>now;
+        if(openEvent)card.append(btn(signingUp?'Sign up':'View raid',()=>openEvent(event.id,signingUp)));
+        return card;
+      }
+      const upcoming=events.filter(event=>Date.parse(event.starts_at)>now);
+      const past=events.filter(event=>Date.parse(event.starts_at)<=now).reverse();
+      list.replaceChildren(...(upcoming.length?upcoming.map(drawEvent):[el('p','No upcoming events for this team.')]));
+      if(past.length){
+        const history=el('details',null,'team-schedules-list');
+        history.append(el('summary','Past events ('+past.length+')'),...past.map(drawEvent));
+        block.append(history);
+      }
+    }catch(error){
+      if(isCurrent()&&list.isConnected)list.replaceChildren(el('p',error.message));
+    }
   }
   function drawSetup(panel){
     const team=data.team,setup=data.setup||{joined:false,schedules:[],permissionConfirmed:false};
