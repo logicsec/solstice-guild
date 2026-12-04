@@ -366,7 +366,13 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   let currentGroups = await (await send(groupsFragment)).text();
   assert.match(currentGroups,/Group 1 <span>1\/5<\/span><\/h3>\s*<ul>[\s\S]*?Astra Mortis/);
   assert.doesNotMatch(currentGroups,/Private leader note|flyer:astra/);
-  assert.equal((await post('/api/raids/'+inlineId,{...groupUpdate,group:2})).status,200);
+  const saveGroups = {action:'save-groups',changes:[{member:groupUpdate.member,previous:1,group:2}]};
+  assert.equal((await post('/api/raids/'+inlineId,saveGroups,member)).status,403);
+  assert.equal((await post('/api/raids/'+inlineId,{...saveGroups,
+    changes:[...saveGroups.changes,{member:'missing',previous:null,group:2}]})).status,409);
+  assert.match(await (await send(groupsFragment)).text(),/Group 1 <span>1\/5<\/span>/);
+  assert.equal((await post('/api/raids/'+inlineId,saveGroups)).status,200);
+  assert.equal((await post('/api/raids/'+inlineId,saveGroups)).status,409);
   currentGroups = await (await send(groupsFragment)).text();
   assert.match(currentGroups,/Group 1 <span>0\/5<\/span>/);
   assert.match(currentGroups,/Group 2 <span>1\/5<\/span><\/h3>\s*<ul>[\s\S]*?Astra Mortis/);

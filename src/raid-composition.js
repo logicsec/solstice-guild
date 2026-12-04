@@ -1,5 +1,5 @@
 /** A composition draft contains placeholders, independent of saved raids and sign-ups. */
-export function createCompositionPlan(specs, initial = {}) {
+export function createCompositionPlan(specs, initial = {}, eventRoster = false) {
   let size = [10,20,40].includes(initial?.size) ? initial.size : 20;
   let nextId = 1;
   let players = [];
@@ -21,11 +21,12 @@ export function createCompositionPlan(specs, initial = {}) {
     }
     player.character = {key,name};
   }
-  if (Array.isArray(initial?.players)) for (const value of initial.players.slice(0,size)) {
-    if (!value || !validSpec(value.className,value.spec)) continue;
+  if (Array.isArray(initial?.players)) for (const value of initial.players.slice(0,eventRoster ? undefined : size)) {
+    if (!value || !(validSpec(value.className,value.spec) || (eventRoster && !value.spec && Object.hasOwn(specs,value.className)))) continue;
     const group = Number.isInteger(value.group) && value.group > 0 && value.group <= size/5 && players.filter(p=>p.group === value.group).length < 5 ? value.group : null;
-    const player=choices({id:String(nextId++),className:value.className,spec:value.spec,role:roles.includes(value.role) ? value.role : specs[value.className].find(([name])=>name === value.spec)[1],group},value);
-    if(value.character)try{assignCharacter(player,value.character);}catch{}
+    const player=choices({id:String(nextId++),className:value.className,spec:value.spec,role:roles.includes(value.role) ? value.role : specs[value.className].find(([name])=>name === value.spec)?.[1],group},value);
+    if(eventRoster)player.character={...value.character};
+    else if(value.character)try{assignCharacter(player,value.character);}catch{}
     players.push(player);
   }
   return {
@@ -77,7 +78,9 @@ export function createCompositionPlan(specs, initial = {}) {
           repeatedBuffs(a)-repeatedBuffs(b) ||
           count(a,'role',player.role)-count(b,'role',player.role) ||
           count(a,'className',player.className)-count(b,'className',player.className) || a.group-b.group);
-        const bucket=available[0];player.group=bucket.group;bucket.members.push(player);
+        const bucket=available[0];
+        player.group=bucket?.group??null;
+        if(bucket)bucket.members.push(player);
       }
     },
     clear() { players=[]; },
@@ -159,12 +162,15 @@ export function compositionCapabilities(plan) {
   return {utility:entries.slice(0,8).map(map),single:entries.slice(8,11).map(map),cooldowns:entries.slice(11).map(map),debuffs:debuffs.map(map).filter(e=>e.count>0)};
 }
 
-export function renderRaidComposition(root, {specs, storageKey = 'solstice-composition-v1', request = null, raidNames = {}, roster = null}) {
+export function renderRaidComposition(root, {specs, storageKey = 'solstice-composition-v1', request = null, raidNames = {}, roster = null, eventPlanner = null}) {
   const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text != null)node.textContent=text;if(cls)node.className=cls;return node;};
   const button=(text,action,cls)=>{const node=make('button',text,cls);node.type='button';node.addEventListener('click',action);return node;};
   const heading=(text,icon)=>{const h=make('h3');h.append(tablerIcon(icon,'card-header-icon'),document.createTextNode(text));return h;};
-  let initial;try{initial=JSON.parse(localStorage.getItem(storageKey));}catch{}
-  let model=createCompositionPlan(specs,initial);
+  let initial=eventPlanner?.plan;
+  if(!eventPlanner)try{initial=JSON.parse(localStorage.getItem(storageKey));}catch{}
+  let model=createCompositionPlan(specs,initial,Boolean(eventPlanner));
+  const savedGroups=new Map(eventPlanner ? model.snapshot().players.map(player=>[player.character.key,player.group]) : []);
+  let savingGroups=false;
   let locked=initial?.lockedId?{id:initial.lockedId,title:'Loading saved composition…'}:null;
   let savedCompositions=[];
   let selected=null,dragged=null,draggedSpec=null;
@@ -197,7 +203,7 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
   picker.setAttribute('aria-label','Add a specialization');
   const specButtons=[];
   const rosterHint=roster && make('p','Dimmed specs have no roster match. You can still add them as placeholders.','comp-roster-hint');
-  for(const className of ['Warrior','Paladin','Hunter','Rogue','Priest','Shaman','Mage','Warlock','Druid']){
+  for(const className of eventPlanner ? [] : ['Warrior','Paladin','Hunter','Rogue','Priest','Shaman','Mage','Warlock','Druid']){
     const family=make('div',null,'comp-spec-family');
     family.dataset.wowClass=className;
     family.setAttribute('role','group');
@@ -242,8 +248,9 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
   const raidNeeds=make('section',null,'raid-card comp-raid-needs');
   const composition=make('section',null,'raid-card comp-composition');
   const settings=make('section',null,'raid-card comp-settings');
-  const main=make('div',null,'comp-main');main.append(picker);if(rosterHint)main.append(rosterHint);main.append(groupsPanel,unassigned);
-  const side=make('aside',null,'comp-sidebar');side.setAttribute('aria-label','Composition controls');side.append(raidNeeds,composition,settings);
+  const main=make('div',null,'comp-main');if(!eventPlanner)main.append(picker);if(rosterHint)main.append(rosterHint);main.append(groupsPanel,unassigned);
+  const side=make('aside',null,'comp-sidebar');side.setAttribute('aria-label','Composition controls');if(eventPlanner)side.append(settings,eventPlanner.rsvp,raidNeeds,composition);
+  else side.append(raidNeeds,composition,settings);
   const layout=make('div',null,'comp-layout');layout.append(main,side);
   const issues=make('section',null,'raid-card comp-issues');
   const savedBar=make('details',null,'comp-saved-bar');
@@ -261,16 +268,18 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
     nameInput.value=plan.size+'-player composition';lockStatus.textContent='';dialog.showModal();nameInput.focus();
   },'comp-lock');
   const draftButton=button('Edit as draft',()=>{locked=null;savedSelect.value='';persist();draw();status.textContent='Editing a draft copy. The locked composition is unchanged.';});
-  const clear=button('Clear all',async()=>{
+  const clear=button(eventPlanner?'Clear groups':'Clear all',async()=>{
     if(locked)return;
     if(model.snapshot().players.length && !await showSolsticeDialog({
-      title:'Clear composition?',message:'All planned seats will be removed from this draft.',
-      confirmLabel:'Clear composition',danger:true,
+      title:eventPlanner?'Clear groups?':'Clear composition?',
+      message:eventPlanner?'All players will move to Unassigned. Save groups to apply this change.':'All planned seats will be removed from this draft.',
+      confirmLabel:eventPlanner?'Clear groups':'Clear composition',danger:true,
     }))return;
     if(locked||clear.isConnected===false)return;
-    model.clear();
+    if(eventPlanner)for(const player of model.snapshot().players)model.move(player.id,null);
+    else model.clear();
     selected=null;
-    commit('Composition cleared.');
+    commit(eventPlanner?'Players moved to Unassigned.':'Composition cleared.');
   });
   function savedOptions(){savedSelect.replaceChildren(new Option('Choose a locked composition',''));for(const entry of savedCompositions)savedSelect.add(new Option(entry.title+' · '+entry.plan.players.length+'/'+entry.plan.size,entry.id));savedSelect.value=locked?.id??'';}
   function openSaved(entry){model=createCompositionPlan(specs,entry.plan);locked=entry;selected=null;persist();draw();status.textContent='Locked composition: '+entry.title+'. Choose Edit as draft to make changes.';}
@@ -284,12 +293,28 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
   });
   const optimize=button('Auto-Optimize',()=>{
     if(locked)return;
-    if(!model.snapshot().players.length){status.textContent='Add some class and spec placeholders first.';return;}
-    model.optimize();selected=null;commit('All placeholders distributed evenly across groups. You can still move anyone manually.');
+    if(!model.snapshot().players.length){status.textContent=eventPlanner?'No approved sign-ups are available.':'Add some class and spec placeholders first.';return;}
+    model.optimize();selected=null;commit(eventPlanner?'Players distributed across the available groups.':'All placeholders distributed evenly across groups. You can still move anyone manually.');
   },'comp-optimize');
   optimize.replaceChildren(tablerIcon('sparkles'),document.createTextNode('Auto-Optimize'));optimize.title='Redistribute all placeholders evenly, spreading roles, classes and group buff providers.';
-  actions.append(optimize,lockButton,draftButton,clear);
-  controls.append(planTitle,sizes,saveStatus,actions);
+  const groupChanges=()=>model.snapshot().players.filter(player=>savedGroups.get(player.character.key)!==player.group)
+    .map(player=>({member:player.character.key,group:player.group,previous:savedGroups.get(player.character.key)}));
+  const saveGroups=button('Save groups',async()=>{
+    const changes=groupChanges();
+    if(savingGroups||!changes.length)return;
+    savingGroups=true;draw();status.textContent='Saving groups…';
+    try{
+      await eventPlanner.save(changes);
+      for(const change of changes)savedGroups.set(change.member,change.group);
+      status.textContent='Groups saved to this event.';
+    }catch(error){status.textContent=error.message;}
+    finally{savingGroups=false;draw();}
+  },'raid-primary');
+  if(eventPlanner)actions.append(optimize,clear,saveGroups);
+  else actions.append(optimize,lockButton,draftButton,clear);
+  controls.append(planTitle);
+  if(!eventPlanner)controls.append(sizes);
+  controls.append(saveStatus,actions);
   const characterDialog=make('dialog',null,'comp-lock-dialog comp-character-dialog');
   characterDialog.setAttribute('aria-label','Choose a roster character');
   root.replaceChildren(controls,savedBar,status,layout,issues,dialog,characterDialog);
@@ -345,6 +370,7 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
   }
 
   function persist(){
+    if(eventPlanner)return;
     try{
       localStorage.setItem(storageKey,JSON.stringify({...model.snapshot(),lockedId:locked?.id??null}));
       savedLocally=true;
@@ -391,13 +417,13 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
     row.addEventListener('dragend',()=>{dragged=null;row.classList.remove('is-dragging');clearDropTargets();});
     const select=button('',()=>{selected=selected===player.id?null:player.id;draw();root.querySelector('[data-player-select="'+player.id+'"]')?.focus();status.textContent=selected?'Choose an empty slot or use Move to for '+player.spec+' '+player.className+'.':'Selection cleared.';},'comp-player-select');
     select.dataset.playerSelect=player.id;select.setAttribute('aria-pressed',String(selected===player.id));select.setAttribute('aria-label','Select '+(player.character?.name||player.spec+' '+player.className)+' to edit');
-    const label=(player.spec==='Feral Combat'?(player.role==='Tank'?'Feral (Bear)':'Feral (Cat)'):player.spec)+' '+player.className;
+    const label=[player.spec==='Feral Combat'?(player.role==='Tank'?'Feral (Bear)':'Feral (Cat)'):player.spec,player.className].filter(Boolean).join(' ');
     select.title=[player.character?.name,label,player.role].filter(Boolean).join(' · ');
     const identity=make('span');identity.append(make('strong',player.character?.name||label));
     if(player.character)identity.append(make('small',label));
     const artwork=make('span',null,'comp-player-artwork');
     const roleIcon=tablerIcon(roleIcons[player.role],'comp-player-role');roleIcon.dataset.role=player.role;
-    artwork.append(guildIcon('spec',player.spec,'',player.className),roleIcon);
+    artwork.append(player.spec?guildIcon('spec',player.spec,'',player.className):guildIcon('class',player.className),roleIcon);
     select.append(artwork,identity);
     const remove=button('',event=>{
       event.stopPropagation();if(locked)return;
@@ -407,17 +433,22 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
     },'comp-remove');
     const removeLabel=player.group===null?'Remove '+player.spec+' '+player.className:'Move '+player.spec+' '+player.className+' to Unassigned';
     remove.append(tablerIcon('x'));remove.setAttribute('aria-label',removeLabel);remove.title=removeLabel;remove.disabled=!!locked;
-    row.append(select,remove);return row;
+    row.append(select);
+    if(!eventPlanner||player.group!==null)row.append(remove);
+    return row;
   }
   function draw(){
     const plan=model.snapshot();const coverage=compositionBuffs(plan);const assigned=plan.players.filter(player=>player.group!==null);const chosen=plan.players.find(player=>player.id===selected);
     lockButton.disabled=!!locked||!request;draftButton.hidden=!locked;optimize.disabled=!!locked;clear.disabled=!!locked;
-    planTitle.replaceChildren(document.createTextNode('Your '+plan.size+'-player plan'));
+    planTitle.replaceChildren(document.createTextNode(eventPlanner?'Group Planner':'Your '+plan.size+'-player plan'));
     if(raidNames[plan.size]){
       raidName.textContent=' · '+raidNames[plan.size];
       planTitle.append(raidName);
     }
-    saveStatus.textContent=assigned.length+' of '+plan.size+' placed · '+(locked?'Locked: '+locked.title:savedLocally?'Saved in this browser':'Browser save unavailable');
+    const saveState=eventPlanner?(savingGroups?'Saving groups…':groupChanges().length?'Unsaved changes':'Saved to this event')
+      :locked?'Locked: '+locked.title:savedLocally?'Saved in this browser':'Browser save unavailable';
+    saveStatus.textContent=assigned.length+' of '+plan.size+' placed · '+saveState;
+    if(eventPlanner)saveGroups.disabled=savingGroups||!groupChanges().length;
     for(const [value,item] of sizeButtons){
       item.disabled=!!locked;
       item.setAttribute('aria-pressed',String(value===plan.size));
@@ -439,7 +470,7 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
       card.append(counts);
       for(const player of members)card.append(playerCard(player));
       for(let slot=members.length;slot<5;slot++){
-        const empty=button(selected?'Place selected':'Empty',()=>{if(selected)move(selected,group);else status.textContent='Add a class and spec, then drag or select a placeholder to place it.';},'comp-empty');empty.disabled=!!locked;empty.setAttribute('aria-label','Group '+group+', empty slot '+(slot+1)+(selected?', place selected placeholder':''));card.append(empty);
+        const empty=button(selected?'Place selected':'Empty',()=>{if(selected)move(selected,group);else status.textContent=eventPlanner?'Drag or select an approved player to place them.':'Add a class and spec, then drag or select a placeholder to place it.';},'comp-empty');empty.disabled=!!locked;empty.setAttribute('aria-label','Group '+group+', empty slot '+(slot+1)+(selected?', place selected '+(eventPlanner?'player':'placeholder'):''));card.append(empty);
       }
       const groupBuffs=coverage.filter(buff=>buff.scope==='Group'&&buff.groups.includes(group));
       const hasManaUsers=members.some(player=>!['Warrior','Rogue'].includes(player.className));
@@ -457,7 +488,7 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
     const pool=plan.players.filter(player=>player.group===null);unassigned.replaceChildren(heading('Unassigned ('+pool.length+')','users'));
     const poolRows=make('div',null,'comp-pool');destination(poolRows,null);
     for(const player of pool)poolRows.append(playerCard(player));
-    if(!pool.length)poolRows.append(make('p','Choose a specialization above to add a placeholder.','comp-empty-message'));
+    if(!pool.length)poolRows.append(make('p',eventPlanner?'No approved players are unassigned.':'Choose a specialization above to add a placeholder.','comp-empty-message'));
     unassigned.append(poolRows,button('Move selected to Unassigned',()=>{if(selected)move(selected,null);},'comp-return'));unassigned.lastElementChild.hidden=!selected||chosen?.group===null;unassigned.lastElementChild.disabled=!!locked;
     for(const add of specButtons){add.disabled=!!locked||plan.players.length>=plan.size;add.draggable=!add.disabled;}
     composition.replaceChildren(heading('Composition','chart-line'));
@@ -468,22 +499,22 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
     settings.hidden=!chosen;
     if(chosen){
       settings.replaceChildren(heading('Selected seat','adjustments-horizontal'),make('p',chosen.character?.name||chosen.spec+' '+chosen.className));
-      if(!locked&&(chosen.character||matchingRoster(chosen).length)){
+      if(!eventPlanner&&!locked&&(chosen.character||matchingRoster(chosen).length)){
         settings.append(button('Choose character',()=>chooseCharacter(chosen)));
       }
       const field=(label,values,value,action)=>{const wrapper=make('label',label);const select=make('select');for(const [key,title] of values)select.add(new Option(title,key));select.value=String(value);select.disabled=!!locked;select.addEventListener('change',()=>{if(!locked)action(select.value);});wrapper.append(select);settings.append(wrapper);};
       field('Move to',[[0,'Unassigned'],...Array.from({length:plan.size/5},(_,i)=>[i+1,'Group '+(i+1)])],chosen.group??0,value=>move(chosen.id,Number(value)||null));
-      field('Role',['Tank','Healer','Melee DPS','Ranged DPS'].map(role=>[role,role]),chosen.role,value=>{model.update(chosen.id,{role:value});commit('Role updated.');});
-      if(chosen.className==='Paladin'){
+      if(!eventPlanner)field('Role',['Tank','Healer','Melee DPS','Ranged DPS'].map(role=>[role,role]),chosen.role,value=>{model.update(chosen.id,{role:value});commit('Role updated.');});
+      if(!eventPlanner&&chosen.className==='Paladin'){
         field('Blessing',['Kings','Might','Wisdom','Salvation','Light'].map(value=>[value,value]),chosen.blessing,value=>{model.update(chosen.id,{blessing:value});commit('Blessing updated.');});
         field('Aura',['Devotion','Retribution','Resistance'].map(value=>[value,value]),chosen.aura,value=>{model.update(chosen.id,{aura:value});commit('Aura updated.');});
       }
-      if(chosen.className==='Shaman')field('Air totem',['Windfury','Grace of Air'].map(value=>[value,value]),chosen.air,value=>{model.update(chosen.id,{air:value});commit('Air totem updated.');});
+      if(!eventPlanner&&chosen.className==='Shaman')field('Air totem',['Windfury','Grace of Air'].map(value=>[value,value]),chosen.air,value=>{model.update(chosen.id,{air:value});commit('Air totem updated.');});
     }
     issues.replaceChildren(heading('Issues & Recommendations','shield'));
     let issueCount=0;
     const issue=(title,detail,tone='warning')=>{const row=make('div',null,'comp-issue');row.dataset.tone=tone;row.append(tablerIcon('shield'),make('div'));row.lastElementChild.append(make('strong',title),make('small',detail));issues.append(row);issueCount++;};
-    if(!assigned.length)issue('No placeholders assigned yet','Drag from Unassigned into a group to calculate raid and party coverage.','info');
+    if(!assigned.length)issue(eventPlanner?'No players assigned yet':'No placeholders assigned yet','Drag from Unassigned into a group to calculate raid and party coverage.','info');
     for(const [className,buff] of [['Priest','Power Word: Fortitude'],['Paladin','Blessing of Kings'],['Druid','Mark of the Wild']])if(!coverage.find(entry=>entry.name===buff)?.covered)issue('Missing '+buff,className==='Paladin'&&assigned.some(player=>player.className==='Paladin')?'Select Kings on a Paladin, or add another Paladin.':'Assign a '+className+' to the raid.');
     if(assigned.length && !assigned.some(player=>player.role==='Tank'))issue('No tanks assigned','Add a tank or change a selected placeholder’s role.');
     if(assigned.length && !assigned.some(player=>player.role==='Healer'))issue('No healers assigned','Add a healer to the assigned raid composition.');
