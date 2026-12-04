@@ -557,20 +557,49 @@ body:has(> .guild-home) { background: var(--surface); }
 .public-raid-banner h1 { font-size: clamp(38px, 6vw, 68px); overflow-wrap: anywhere; }
 .public-raid-banner p + p { margin-top: 4px; }
 .public-raid-banner .home-banner-content > p:last-child { max-width: 72ch; margin-top: 8px; color: var(--muted); }
+body:has(> .public-event) { --event-width: min(92vw, 1160px); }
+.site-header:has(+ .public-event.guild-home) {
+  position: relative;
+  padding-inline: calc((100% - var(--event-width)) / 2);
+  background: var(--container);
+  border-bottom-color: var(--line);
+}
 .public-event {
-  --home-width: min(92vw, 1160px);
+  --home-width: var(--event-width);
   min-height: 85vh;
-  padding-block: clamp(20px, 4vw, 48px) 64px;
+  padding-block: clamp(18px, 3vw, 40px) 64px;
   background: linear-gradient(180deg, #17181e30, var(--night) 400px),
     linear-gradient(90deg, var(--night) 0%, #17181e99 62%, #17181e40 100%),
     var(--night) url('/assets/solstice-twilight.webp') center top / max(100%, 850px) auto no-repeat;
 }
 .public-event-banner, .public-event-layout { width: var(--home-width); margin-inline: auto; }
-.public-event-banner { padding-block: 18px 22px; border-bottom: 1px solid var(--line); }
-.public-event-banner h1 { font: 650 clamp(32px, 5vw, 52px)/1.1 var(--site-font); letter-spacing: -.035em; margin: 8px 0 12px; overflow-wrap: anywhere; }
-.public-event-banner p { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
-.public-event-banner .eyebrow { color: var(--gold); font-size: 11px; }
-.public-event-banner .public-event-time { color: var(--ink); font-weight: 600; }
+.public-event-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  align-items: center;
+  gap: 16px 24px;
+  padding-block: 12px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.public-event-banner h1 { font: 650 clamp(32px, 5vw, 52px)/1.1 var(--site-font); letter-spacing: -.035em; margin: 6px 0 8px; overflow-wrap: anywhere; }
+.public-event-banner p { color: var(--muted); margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.public-event-banner .eyebrow { color: var(--gold); font-size: 12px; }
+.public-event-schedule {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--glass-panel);
+  color: var(--muted);
+  font-size: 14px;
+}
+.public-event-schedule svg { flex: none; color: var(--gold); }
+.public-event-day { display: block; color: var(--ink); font-weight: 650; margin-bottom: 3px; }
+@media (max-width: 680px) {
+  .public-event-banner { grid-template-columns: minmax(0, 1fr); }
+}
 .public-event-layout { display: grid; gap: 16px; padding-top: 20px; }
 .public-event-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
 .public-event-tabs a {

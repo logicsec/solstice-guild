@@ -273,17 +273,22 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const raidFlyer = await publicRaidEvent.text();
   const groupsPath = raidFlyerPath+'?tab=groups';
   const groupsFragment = groupsPath+'&fragment=groups';
-  assert.match(raidFlyer,/aria-current="page">Sign-ups<\/a>/);
+  assert.match(raidFlyer,/aria-current="page">Overview<\/a>/);
+  assert.match(raidFlyer,/Sign-ups by status/);
+  for (const status of ['Approved', 'Waitlist', 'Pending Approval']) {
+    assert.ok(raidFlyer.includes(`<h3>${status} <span>0</span></h3>`));
+  }
   assert.ok(raidFlyer.includes('/auth/discord?next='+encodeURIComponent(raidFlyerPath)));
   assert.equal((await signIn(raidFlyerPath)).headers.get('location'),raidFlyerPath);
   const emptyGroups = await (await send(groupsPath)).text();
   assert.match(emptyGroups,/aria-current="page">Groups<\/a>/);
   assert.match(emptyGroups,/Group 1 <span>0\/5<\/span>/);
   assert.match(emptyGroups,/Group 2 <span>0\/5<\/span>/);
-  assert.doesNotMatch(emptyGroups,/event-character-search|Manage raid|Assignments/);
+  assert.match(emptyGroups,/Group assignments/);
+  assert.doesNotMatch(emptyGroups,/event-character-search|Manage raid|Sign-ups by status|Raid composition/);
   assert.match(await (await send(groupsPath,options)).text(),/>Manage raid<\/a>/);
   assert.match(raidFlyer,/Guild raid night/);
-  assert.match(raidFlyer,/Hosted by Raider · Team A · Barrow Deeps · 10 players/);
+  assert.match(raidFlyer,/Team A · Barrow Deeps · 10 players · Hosted by Raider/);
   assert.match(raidFlyer,/aria-label="Raid composition"/);
   assert.match(raidFlyer,/<progress aria-label="Tank filled" value="0" max="2">/);
   assert.match(raidFlyer,/<progress aria-label="Healer filled" value="0" max="2">/);
@@ -326,10 +331,15 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.deepEqual(guestRaidList.roster.map(row=>[row.character,row.class_name,row.flyer_spec,row.role,row.status,row.flyer_guest]),
     [['Astra Mortis','Mage','Arcane','Ranged DPS','Pending',true]]);
   assert.equal((await listEvents(options)).find(event=>event.id===inlineId).flyer_pending,1);
-  assert.doesNotMatch(await (await send(raidFlyerPath)).text(),/Astra Mortis/);
+  const pendingOverview = await (await send(raidFlyerPath)).text();
+  assert.match(pendingOverview,/Pending Approval <span>1<\/span><\/h3>\s*<ul>[\s\S]*?Astra Mortis/);
+  assert.match(pendingOverview,/<progress aria-label="Roster filled" value="0" max="10">/);
   assert.equal((await post('/api/raids/'+inlineId,{action:'review',member:guestRaidList.roster[0].member,status:'Going'})).status,200);
   assert.equal((await listEvents(options)).find(event=>event.id===inlineId).signups,1);
-  assert.doesNotMatch(await (await send(raidFlyerPath)).text(),/Astra Mortis/);
+  const approvedOverview = await (await send(raidFlyerPath)).text();
+  assert.match(approvedOverview,/Approved <span>1<\/span><\/h3>\s*<ul>[\s\S]*?Astra Mortis/);
+  assert.match(approvedOverview,/<progress aria-label="Roster filled" value="1" max="10">/);
+  assert.match(approvedOverview,/<progress aria-label="Ranged filled" value="1" max="3">/);
   assert.doesNotMatch(await (await send(groupsFragment)).text(),/Astra Mortis/);
   const groupUpdate = {action:'assign',member:guestRaidList.roster[0].member,group:1};
   assert.equal((await post('/api/raids/'+inlineId,groupUpdate,member)).status,403);
@@ -348,7 +358,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((await (await send('/api/raids/'+inlineId,memberOptions)).json()).mine.status,'Pending');
   assert.equal((await listEvents(options)).find(event=>event.id===inlineId).flyer_pending,1);
   assert.doesNotMatch(await (await send(groupsPath)).text(),/Guild Tester/);
-  assert.doesNotMatch(await (await send(raidFlyerPath)).text(),/Guild Tester/);
+  assert.match(await (await send(raidFlyerPath)).text(),/Pending Approval <span>1<\/span><\/h3>\s*<ul>[\s\S]*?Guild Tester/);
   assert.equal((await post('/api/raid-characters',{name:'Guild Tester',className:'Priest',spec:'Holy',role:'Healer'},member)).status,200);
   const waitlist = (cookie = '', savedCharacter = 'Guild Tester') => send(raidFlyerPath,{
     method:'POST',headers:{Origin:origin,Cookie:cookie},body:new URLSearchParams({action:'waitlist',savedCharacter}),
@@ -357,21 +367,26 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((await waitlist(member,'Someone Else')).status,400);
   assert.equal((await waitlist(member)).status,409,'a duplicate cannot replace a pending approval');
   assert.equal((await post('/api/raids/'+inlineId,{action:'review',member:'31',status:'Declined'})).status,200);
+  assert.doesNotMatch(await (await send(raidFlyerPath)).text(),/Guild Tester/);
   assert.match(await (await send(raidFlyerPath,memberOptions)).text(),/Join waitlist/);
   const joinedWaitlist = await waitlist(member);
   assert.match(joinedWaitlist.headers.get('location'),/rsvp=waitlisted/);
   assert.equal((await (await send('/api/raids/'+inlineId,memberOptions)).json()).mine.status,'Waitlist');
   assert.match(await (await send(raidFlyerPath,memberOptions)).text(),/You’re on the raid waitlist/);
   assert.doesNotMatch(await (await send(groupsPath)).text(),/Guild Tester/);
+  const waitlistOverview = await (await send(raidFlyerPath)).text();
+  assert.match(waitlistOverview,/Waitlist <span>1<\/span><\/h3>\s*<ul>[\s\S]*?Guild Tester/);
+  assert.match(waitlistOverview,/<progress aria-label="Healer filled" value="0" max="2">/);
   assert.equal((await post('/api/raids/'+inlineId,{action:'review',member:'31',status:'Going'})).status,200);
-  assert.doesNotMatch(await (await send(raidFlyerPath)).text(),/Guild Tester/);
+  assert.match(await (await send(raidFlyerPath)).text(),/Approved <span>2<\/span><\/h3>\s*<ul>[\s\S]*?Guild Tester/);
+  assert.doesNotMatch(await (await send(groupsPath)).text(),/Guild Tester/);
   assert.equal((await post('/api/raids/'+inlineId,{action:'state',state:'Locked'})).status,200);
   const lockedFlyer = await (await send(raidFlyerPath)).text();
   assert.match(lockedFlyer,/Sign-ups are closed/);
   assert.equal((await suggestFlyer('as')).status,404);
-  assert.match(lockedFlyer,/Confirmed sign-ups \(1\)/);
+  assert.match(lockedFlyer,/Approved <span>2<\/span>/);
   assert.match(lockedFlyer,/<progress aria-label="Ranged filled" value="1" max="3">/);
-  assert.match(lockedFlyer,/<h3>Ranged DPS <span>1<\/span><\/h3>\s*<ul><li data-wow-class="Mage">/);
+  assert.match(lockedFlyer,/<progress aria-label="Healer filled" value="1" max="2">/);
   assert.match(lockedFlyer,/<strong>Astra Mortis<\/strong><small>Arcane · Mage<\/small>/);
   assert.ok(!lockedFlyer.includes(guestRaidList.roster[0].member));
   assert.equal((await flyerSignup(raidFlyerPath)).status,409);
@@ -414,7 +429,8 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.match(publicDungeon.headers.get('x-robots-tag'),/noindex/);
   const dungeonFlyer = await publicDungeon.text();
   assert.match(dungeonFlyer,/<h1 id="event-title">Deadmines run<\/h1>/);
-  assert.match(dungeonFlyer,/Solstice Guild · Dungeon/);
+  assert.match(dungeonFlyer,/<p class="eyebrow">Dungeon<\/p>/);
+  assert.match(dungeonFlyer,/class="public-event-schedule"/);
   assert.match(dungeonFlyer,/Hosted by Raider/);
   assert.match(dungeonFlyer,/Meet at the entrance &lt;bring snacks&gt;/);
   assert.ok(dungeonFlyer.includes('datetime="'+dungeon.startsAt+'"'));
