@@ -26,7 +26,7 @@ export function canEditArticles(env, session) {
 }
 
 function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid' } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-compact-event-roster"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-event-attendance-buckets"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
@@ -203,9 +203,11 @@ export async function publicEventPage(request, env, url, flyerId, session, raidR
     event.created_by && 'Hosted by ' + event.created_by,
   ].filter(Boolean);
 
-  const [players, guild] = await Promise.all([
+  const [players, guild, attendees] = await Promise.all([
     isRaid ? publicFlyerPlayers(env.DB, event.id, viewGroups) : [],
     isRaid && !viewGroups && session ? guildRoster(env) : null,
+    attendanceOnly ? env.DB.prepare(`SELECT character, class_name, status FROM guild_event_signups
+      WHERE event_id = ? ORDER BY character COLLATE NOCASE`).bind(event.id).all() : null,
   ]);
   const manageRaid = '/?' + new URLSearchParams({tool:'raid',view:'detail',raid:event.id});
 
@@ -241,6 +243,7 @@ export async function publicEventPage(request, env, url, flyerId, session, raidR
         <h2 id="event-details">Event details</h2><p>${escape(event.description)}</p>
       </section>` : ''}
       ${isRaid ? publicFlyerSummary(event, players, raidRoles) : ''}
+      ${attendees ? publicFlyerAttendance(attendees.results) : ''}
       ${publicFlyerSignupPanel({
         path, isRaid, signupsOpen, session, viewerSignup, waitlistCharacters, status, search, query, attendanceOnly, attendance,
         openForm: url.searchParams.get('signup') === '1',
@@ -296,6 +299,26 @@ function publicFlyerRosterTotals(event, players, roles) {
     </dl>
     ${unclassified.length ? '<p class="public-event-metric-label">Role not set</p>' + publicFlyerRolePlayers(unclassified) : ''}`};
   return `<div class="public-event-summary">${publicFlyerMetric(roster)}</div>`;
+}
+
+function publicFlyerAttendance(attendees) {
+  return `<section class="public-event-summary" aria-label="Attendance">
+    <div class="public-event-metrics">
+      ${eventAttendanceStatuses.map(status => {
+        const people = attendees.filter(attendee => attendee.status === status);
+        const characters = people.filter(person => person.character);
+        const unnamed = people.length - characters.length;
+        return `<section class="public-event-metric" aria-label="${status}">
+          <h2 class="public-event-metric-label" data-status="${status}">${status}</h2>
+          <strong class="public-event-metric-count">${people.length}</strong>
+          ${characters.length ? `<ul class="public-event-metric-players">
+            ${characters.map(character => publicFlyerPlayer(character)).join('')}
+          </ul>` : ''}
+          ${unnamed ? `<p class="public-event-guild-note">${unnamed} ${unnamed === 1 ? 'RSVP' : 'RSVPs'} without a character</p>` : ''}
+        </section>`;
+      }).join('')}
+    </div>
+  </section>`;
 }
 
 function publicFlyerGuildRoster({characters, warning}, roles) {
