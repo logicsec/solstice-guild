@@ -565,7 +565,13 @@ body:has(> .guild-home) { background: var(--surface); }
 .public-event-roster h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 16px; }
 .public-event-roster h3 span { color: var(--gold); }
 .public-event-roster ul { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
-.public-event-roster li { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 8px; overflow-wrap: anywhere; }
+.public-event-roster li {
+  display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--class-color, var(--line)) 23%, var(--line));
+  background: color-mix(in srgb, var(--class-color, var(--field)) 10%, var(--field));
+  overflow-wrap: anywhere;
+}
+.public-event-roster li strong { display: block; font-size: 14px; }
 .public-event-roster :is(small,p) { color: var(--muted); font-size: 13px; margin: 0; }
 .public-event-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; }
 .public-event-form p { flex-basis: 100%; margin: 0; }
