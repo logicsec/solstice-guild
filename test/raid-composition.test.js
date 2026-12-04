@@ -56,15 +56,15 @@ class Element {
 const all=root=>[root,...root.children.flatMap(all)];
 const find=(root,fn)=>all(root).find(fn);
 
-test('the event planner uses approved characters and saves changed groups without touching drafts',async()=>{
+test('the event planner saves groups and updates the Overview recommendations',async()=>{
   const document={createElement:tag=>new Element(tag),createTextNode:text=>new Element('text',text)};
   const localStorage={getItem:()=>assert.fail('Event planner read a draft'),setItem:()=>assert.fail('Event planner saved a draft')};
   const render=new Function('document','Option','localStorage','showSolsticeDialog','createCompositionPlan','compositionBuffs','compositionCapabilities','guildIcon','tablerIcon','return ('+renderRaidComposition.toString()+')')(document,Element,localStorage,async()=>({}),createCompositionPlan,compositionBuffs,compositionCapabilities,()=>new Element('span'),()=>new Element('svg'));
-  const root=new Element('main');
+  const root=new Element('main'),issuesRoot=new Element('div');
   const saves=[];
   const players=Array.from({length:11},(_,i)=>({className:'Mage',spec:i===1?'Arcane':'',role:'Ranged DPS',
     character:{key:String(i),name:'Raider '+i},group:i===0?1:null}));
-  const ui=render(root,{specs:armorySpecs,eventPlanner:{plan:{size:10,players},save:async changes=>saves.push(changes)}});
+  const ui=render(root,{specs:armorySpecs,eventPlanner:{plan:{size:10,players},issuesRoot,save:async changes=>saves.push(changes)}});
   assert.equal(ui.model.snapshot().players.length,11);
   assert.equal(find(root,e=>e.tagName==='form'&&e.textContent==='Your RSVP'),undefined);
   const arcane=find(root,e=>e.attributes['aria-label']?.startsWith('Select Arcane Mage'));
@@ -77,6 +77,14 @@ test('the event planner uses approved characters and saves changed groups withou
   await save.listeners.click();
   assert.deepEqual(saves,[[{member:'1',previous:null,group:2}]]);
   assert.equal(save.disabled,true);
+  assert.ok(find(issuesRoot,e=>e.className==='raid-card comp-issues'));
+  assert.equal(find(root,e=>e.className==='raid-card comp-issues'),undefined);
+  ui.model.move('1',null);
+  ui.model.move('2',null);
+  ui.draw();
+  assert.equal(find(issuesRoot,e=>e.textContent==='No players assigned yet'),undefined);
+  await save.listeners.click();
+  assert.ok(find(issuesRoot,e=>e.textContent==='No players assigned yet'));
   ui.model.optimize();
   assert.equal(ui.model.snapshot().players.filter(p=>p.group===null).length,1);
 });

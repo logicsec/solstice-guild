@@ -463,7 +463,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 <script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
-<link rel="stylesheet" href="/assets/home.css?v=solstice-event-planner-tabs"><link rel="stylesheet" href="/assets/theme.css?v=solstice-event-planner-tabs" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-event-planner-tabs&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-raid-overview-sidebar"><link rel="stylesheet" href="/assets/theme.css?v=solstice-event-planner-tabs" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-event-planner-tabs&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
@@ -617,10 +617,11 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 <label>Readiness<select id="rosterReadiness"><option value="">All readiness</option><option>Ready</option><option>Blocked</option><option>Unreviewed</option></select></label>
 <label>Filter sign-ups<select id="rosterFilter"><option value="">All statuses</option><option>Going</option><option>Pending</option><option>Waitlist</option><option>Tentative</option><option>Bench</option><option>Declined</option></select></label></div><div id="raidRoster"></div></div>
 </div>
-<aside aria-label="Your RSVP">
+<aside class="raid-event-overview-sidebar" aria-label="Raid overview sidebar">
 <form id="raidSignup" class="raid-card raid-form">
 <h3>Your RSVP</h3><label>Saved character<select id="signupCharacter"><option value="">Enter manually</option></select></label>
 <label>Character<input name="character" required maxlength="61"></label><label>Class<select name="className"></select></label><label>Role<select name="role"></select></label><label>Status<select name="status"><option>Going</option><option>Tentative</option><option>Bench</option><option>Declined</option></select></label><button class="raid-primary">Save RSVP</button></form>
+<div id="raidOverviewIssues"></div>
 </aside></div>
 </div>
 <section id="raidDetailPlanner" aria-labelledby="raidPlannerTab" hidden>
@@ -2515,6 +2516,8 @@ function renderRaid(data) {
   }
   renderRoster({ event, organizer, roster });
   const planner = byId('raidEventPlanner');
+  const overviewIssues = byId('raidOverviewIssues');
+  overviewIssues.replaceChildren();
   byId('raidDetailTabs').hidden = !organizer;
   const overviewUrl = new URL('/?'+new URLSearchParams({tool:'raid',view:'detail',raid:event.id}),location.origin);
   byId('raidOverviewTab').href = overviewUrl.href;
@@ -2529,11 +2532,9 @@ function renderRaid(data) {
       return {character:{key:player.member,name:player.character},className:player.class_name,
         spec,role:player.role,group:player.group_no};
     });
-    const banner = raidSectionBanner('Group Planner',event.title+' · '+event.size+' players');
-    const composition = raidElement('div',null,'raid-event-composition');
-    planner.replaceChildren(banner,composition);
-    renderRaidComposition(composition,{specs:armorySpecs,raidNames:{[event.size]:event.title},eventPlanner:{
+    renderRaidComposition(planner,{specs:armorySpecs,raidNames:{[event.size]:event.title},eventPlanner:{
       plan:{size:event.size,players},
+      issuesRoot:overviewIssues,
       save:changes=>raidRequest('/'+event.id,{action:'save-groups',changes}),
     }});
   } else {
@@ -2556,7 +2557,6 @@ function renderRaid(data) {
 function selectRaidDetailTab(groups) {
   byId('raidDetailOverview').hidden = groups;
   byId('raidDetailPlanner').hidden = !groups;
-  document.querySelector('#sharedRaidContent > .raid-heading').hidden = groups;
   for (const [id, active] of [['raidOverviewTab',!groups],['raidPlannerTab',groups]]) {
     const link = byId(id);
     if (active) link.setAttribute('aria-current','page');
