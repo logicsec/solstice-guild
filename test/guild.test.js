@@ -281,8 +281,9 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
     send(path,{method:'POST',headers:{Origin:originHeader,Cookie:cookie},body:new URLSearchParams({character,spec,role})});
   const suggestFlyer = async query => send(raidFlyerPath+'?'+new URLSearchParams({suggest:query}));
   assert.match(raidFlyer, /id="event-character-matches"/);
-  assert.match(raidFlyer, /class="public-event-layout has-roster"/);
-  assert.match(raidFlyer, /data-raid-instance="barrow-deeps"/);
+  assert.match(raidFlyer, /class="public-event-layout"/);
+  assert.match(raidFlyer, /class="public-event-banner"/);
+  assert.match(raidFlyer, /class="public-event-role" data-role="Tank"/);
   assert.match(raidFlyer, /guildIcon\('class', character.className\)/);
   const suggestion = await suggestFlyer('as mor');
   assert.equal(suggestion.status,200);

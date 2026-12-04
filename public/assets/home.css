@@ -557,21 +557,36 @@ body:has(> .guild-home) { background: var(--surface); }
 .public-raid-banner h1 { font-size: clamp(38px, 6vw, 68px); overflow-wrap: anywhere; }
 .public-raid-banner p + p { margin-top: 4px; }
 .public-raid-banner .home-banner-content > p:last-child { max-width: 72ch; margin-top: 8px; color: var(--muted); }
-.public-event { --home-width: min(92vw, 1240px); }
-.public-event .home-banner-content { padding-block: clamp(42px, 7vw, 90px) clamp(38px, 5vw, 68px); }
-.public-event .home-banner h1 { font-size: clamp(38px, 6vw, 74px); }
-.public-event-layout { width: var(--home-width); margin-inline: auto; display: grid; gap: 24px; padding-block: 8px 60px; }
-.public-event-layout:not(.has-roster) { max-width: 700px; }
-.public-event-sidebar { display: grid; align-content: start; gap: 16px; min-width: 0; }
-.public-event-panel { min-width: 0; }
-.public-event-panel h2 { margin: 0 0 14px; font: 650 clamp(21px, 3vw, 28px)/1.2 var(--site-font); }
+.public-event {
+  --home-width: min(92vw, 1160px);
+  min-height: 85vh;
+  padding-block: clamp(20px, 4vw, 48px) 64px;
+  background: linear-gradient(180deg, #17181e30, var(--night) 400px),
+    linear-gradient(90deg, var(--night) 0%, #17181e99 62%, #17181e40 100%),
+    var(--night) url('/assets/solstice-twilight.webp') center top / auto 460px no-repeat;
+}
+.public-event-banner, .public-event-layout { width: var(--home-width); margin-inline: auto; }
+.public-event-banner { padding-block: 18px 22px; border-bottom: 1px solid var(--line); }
+.public-event-banner h1 { font: 650 clamp(32px, 5vw, 52px)/1.1 var(--site-font); letter-spacing: -.035em; margin: 8px 0 12px; overflow-wrap: anywhere; }
+.public-event-banner p { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
+.public-event-banner .eyebrow { color: var(--gold); font-size: 11px; }
+.public-event-banner .public-event-time { color: var(--ink); font-weight: 600; }
+.public-event-layout { display: grid; gap: 16px; padding-top: 20px; }
+.public-event-panel { min-width: 0; padding: clamp(14px, 3vw, 22px); border-radius: 8px; }
+.public-event-panel h2 { margin: 0 0 12px; font: 650 clamp(18px, 2.5vw, 22px)/1.2 var(--site-font); }
 .public-event-details p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .public-event-rsvp { scroll-margin-top: 24px; }
 .public-event-rsvp > p[role] { padding: 8px 10px; border-radius: 6px; background: color-mix(in srgb, var(--gold) 9%, var(--field)); }
-.public-event-roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 12px; }
-.public-event-roster .news-card { padding: 14px 16px; }
-.public-event-roster h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 16px; }
-.public-event-roster h3 span { color: var(--gold); }
+.public-event-roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 10px; }
+.public-event-role { padding: 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); }
+.public-event-roster h3 {
+  display: flex; justify-content: space-between; gap: 8px; align-items: center;
+  margin: 0 0 9px; padding-bottom: 7px; border-bottom: 1px solid var(--line); font-size: 14px;
+}
+.public-event-roster h3 span {
+  color: var(--team-role-color, var(--gold)); background: var(--container); border-radius: 4px;
+  min-width: 22px; padding: 1px 4px; text-align: center;
+}
 .public-event-roster ul { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
 .public-event-roster li, .public-event-character-row {
   display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 7px;
@@ -582,7 +597,7 @@ body:has(> .guild-home) { background: var(--surface); }
 .public-event-roster li strong, .public-event-character-row strong { display: block; font-size: 14px; }
 .public-event-roster :is(small,p), .public-event-character-row small { color: var(--muted); font-size: 13px; margin: 0; }
 .public-event-character-row small { display: block; }
-.public-event-form { display: grid; gap: 12px; margin-top: 14px; }
+.public-event-form { display: grid; gap: 12px; margin-top: 12px; max-width: 36rem; }
 .public-event-search { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .public-event-choices { padding-top: 14px; border-top: 1px solid var(--line); }
 .public-event-choices > button { justify-self: start; }
@@ -604,9 +619,9 @@ body:has(> .guild-home) { background: var(--surface); }
   width: 100%; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 6px 10px;
   font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px;
 }
-@media (min-width: 800px) {
-  .public-event-layout.has-roster { grid-template-columns: minmax(17rem, 1fr) minmax(0, 2fr); align-items: start; }
-  .public-event-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) {
+  .public-event-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .public-event-choices .public-event-character-row { grid-column: 1 / -1; }
 }
 .public-raid .public-raid-sections { display: grid; gap: clamp(22px,3vw,36px); }
 .public-raid-section { min-width: 0; display: grid; gap: 12px; }
