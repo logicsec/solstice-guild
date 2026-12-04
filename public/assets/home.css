@@ -611,10 +611,31 @@ body:has(> .public-event) { --event-width: min(92vw, 1160px); }
 .public-event-summary { border: 1px solid var(--line); border-radius: 8px; background: var(--container); overflow: hidden; }
 .public-event-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line); }
 .public-event-metric { min-width: 0; padding: 12px 14px 10px; background: var(--container); }
-.public-event-metric-label { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
-.public-event-metric strong { color: var(--team-role-color, var(--ink)); font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.public-event-metric-label { margin: 0; color: var(--muted); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .05em; }
+.public-event-metric-count { color: var(--team-role-color, var(--ink)); font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .public-event-metric-target { margin-inline-start: 4px; color: var(--muted); font-size: 13px; }
 .public-event-metric progress { display: block; width: 100%; margin-top: 3px; height: 5px; accent-color: var(--team-role-color, var(--gold)); }
+.public-event-status-totals {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.public-event-status-totals div { display: flex; justify-content: space-between; gap: 6px; }
+.public-event-status-totals dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+.public-event-status-totals + p { margin-top: 12px; }
+.public-event-player-status {
+  display: table;
+  margin-top: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--container);
+  color: var(--muted);
+  font-size: 12px;
+}
+.public-event-summary [data-status="Going"] { color: var(--theme-success-text-emphasis); }
+.public-event-summary [data-status="Pending"] { color: var(--gold); }
 .public-event-shortfall { margin: 0; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--gold); font-size: 13px; }
 .public-event-panel.public-event-rsvp-disclosure { padding-block: 0; }
 .public-event-signup-row { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 11px 0; list-style: none; cursor: pointer; }
@@ -624,9 +645,12 @@ body:has(> .public-event) { --event-width: min(92vw, 1160px); }
 .public-event-rsvp-body { border-top: 1px solid var(--line); padding: 14px 0 18px; }
 .public-event-rsvp-body > p:not([role]) { margin: 0; font-size: 13px; color: var(--muted); }
 .public-event-rsvp-body [role="alert"] { color: var(--theme-danger-text-emphasis); }
-@media (max-width: 620px) {
+@media (max-width: 790px) {
   .public-event-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .public-event-metric:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 430px) {
+  .public-event-metrics { grid-template-columns: minmax(0, 1fr); }
 }
 .public-event-panel { min-width: 0; padding: clamp(14px, 3vw, 22px); border-radius: 8px; }
 .public-event-panel h2 { margin: 0 0 12px; font: 650 clamp(18px, 2.5vw, 22px)/1.2 var(--site-font); }
@@ -647,15 +671,17 @@ body:has(> .public-event) { --event-width: min(92vw, 1160px); }
   color: var(--team-role-color, var(--gold)); background: var(--container); border-radius: 4px;
   min-width: 22px; padding: 1px 4px; text-align: center;
 }
-.public-event-roster ul { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
-.public-event-roster li, .public-event-character-row {
+.public-event-roster ul, .public-event-metric-players { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.public-event-metric-players { margin-top: 10px; }
+:is(.public-event-roster, .public-event-metric-players) li, .public-event-character-row {
   display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 7px;
   border: 1px solid color-mix(in srgb, var(--class-color, var(--line)) 23%, var(--line));
   background: color-mix(in srgb, var(--class-color, var(--field)) 10%, var(--field));
   overflow-wrap: anywhere;
 }
-.public-event-roster li strong, .public-event-character-row strong { display: block; font-size: 14px; }
-.public-event-roster :is(small,p), .public-event-character-row small { color: var(--muted); font-size: 13px; margin: 0; }
+:is(.public-event-roster, .public-event-metric-players) li strong, .public-event-character-row strong { display: block; font-size: 14px; }
+.public-event-roster :is(small,p), :is(.public-event-metric-players,.public-event-character-row) small { color: var(--muted); font-size: 13px; margin: 0; }
+.public-event-metric-players .public-raider-icons { flex-wrap: wrap; width: 20px; }
 .public-event-character-row small { display: block; }
 .public-event-form { display: grid; gap: 12px; margin-top: 12px; max-width: 36rem; }
 .public-event-search { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }

@@ -15,6 +15,7 @@ const categoryLabel = category => category.replace(/\b[a-z]/gi, initial => initi
 const categoryLink = category => '/?category=' + encodeURIComponent(category) + '#chronicle';
 const dateLabel = date => new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'America/New_York' }).format(new Date(date));
 const loginLink = next => '/auth/discord?next=' + encodeURIComponent(next);
+const flyerStatuses = {Going:'Approved', Waitlist:'Waitlist', Pending:'Pending Approval', Bench:'Bench', Tentative:'Tentative'};
 const solsticeShieldUrl = '/assets/solstice-shield.svg';
 export const solsticeMark = '<img class="solstice-shield" src="' + solsticeShieldUrl + '" alt="" width="192" height="244">';
 export const solsticeFavicon = '<link rel="icon" type="image/svg+xml" href="' + solsticeShieldUrl + '">';
@@ -25,7 +26,7 @@ export function canEditArticles(env, session) {
 }
 
 function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid' } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-event-overview"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-event-role-cards"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
@@ -235,7 +236,6 @@ export async function publicEventPage(request, env, url, flyerId, session, raidR
         path, isRaid, signupsOpen, session, viewerSignup, waitlistCharacters, status, search, query,
         openForm: url.searchParams.get('signup') === '1',
       })}
-      ${isRaid ? publicFlyerRoster(players) : ''}
       `}
     </div>
   </main>`, request.method === 'POST' ? search.status : undefined);
@@ -251,17 +251,29 @@ function publicFlyerSummary(event, players, roles) {
     target: configured?.[role] ?? defaults[event.size][index],
     count: approved.filter(player => player.role === role).length,
     role,
+    content: publicFlyerRolePlayers(players.filter(player => player.role === role)),
   }));
   const short = needs.filter(({target, count}) => count < target)
     .map(({label, target, count}) => (target - count) + ' ' + label.toLowerCase());
-  const progress = [...needs, {label:'Roster', target:event.size, count:approved.length}];
+  const unclassified = players.filter(player => !roles.includes(player.role));
+  const roster = {label:'Roster', target:event.size, count:approved.length, content: `
+    <dl class="public-event-status-totals">
+      ${Object.entries(flyerStatuses).map(([status, label]) => {
+        const count = players.filter(player => player.status === status).length;
+        if (!count && (status === 'Bench' || status === 'Tentative')) return '';
+        return `<div data-status="${status}"><dt>${label}</dt><dd>${count}</dd></div>`;
+      }).join('')}
+    </dl>
+    ${unclassified.length ? '<p class="public-event-metric-label">Role not set</p>' + publicFlyerRolePlayers(unclassified) : ''}`};
+  const progress = [...needs, roster];
   return `<section class="public-event-summary" aria-label="Raid composition">
     <div class="public-event-metrics">
-      ${progress.map(({label, target, count, role}) => `<div class="public-event-metric"${role ? ` data-role="${escape(role)}"` : ''}>
-        <span class="public-event-metric-label">${label}</span>
-        <div><strong>${count}</strong><span class="public-event-metric-target">/${target}</span></div>
+      ${progress.map(({label, target, count, role, content}) => `<section class="public-event-metric"${role ? ` data-role="${escape(role)}"` : ''} aria-label="${label}">
+        <h3 class="public-event-metric-label">${label}</h3>
+        <div><strong class="public-event-metric-count">${count}</strong><span class="public-event-metric-target">/${target}</span></div>
         <progress aria-label="${label} filled" value="${Math.min(count, target)}" max="${Math.max(target, 1)}"></progress>
-      </div>`).join('')}
+        ${content}
+      </section>`).join('')}
     </div>
     ${short.length ? `<p class="public-event-shortfall">Short ${short.join(', ')}.</p>` : ''}
   </section>`;
@@ -301,32 +313,20 @@ async function publicFlyerPlayers(db, raidId, assignedOnly) {
   });
 }
 
-function publicFlyerPlayer(player, showRole = false) {
+function publicFlyerPlayer(player, {showRole = false, showStatus = false} = {}) {
   const {character, class_name: className, spec, role} = player;
   const label = [spec, className, showRole ? role : null].filter(Boolean).join(' · ');
   return `<li data-wow-class="${escape(className)}">
     ${Object.hasOwn(armorySpecs, className) ? `<span class="public-raider-icons">${publicRaiderIcon(className)}${spec ? publicRaiderIcon(className, spec) : ''}</span>` : ''}
-    <div><strong>${escape(character)}</strong><small>${escape(label)}</small></div>
+    <div><strong>${escape(character)}</strong><small>${escape(label)}</small>${showStatus
+      ? `<span class="public-event-player-status" data-status="${player.status}">${flyerStatuses[player.status]}</span>` : ''}</div>
   </li>`;
 }
 
-function publicFlyerRoster(players) {
-  const statuses = [['Going', 'Approved'], ['Waitlist', 'Waitlist'], ['Pending', 'Pending Approval'],
-    ['Bench', 'Bench'], ['Tentative', 'Tentative']];
-  return `<section class="news-card public-event-panel" aria-labelledby="event-roster-title">
-    <h2 id="event-roster-title">Sign-ups by status</h2>
-    <div class="public-event-roster">
-      ${statuses.map(([status, label], index) => {
-        const matching = players.filter(player => player.status === status);
-        if (!matching.length && index >= 3) return '';
-        return `<section class="public-event-role" data-status="${status}">
-          <h3>${label} <span>${matching.length}</span></h3>
-          ${matching.length ? `<ul>${matching.map(player => publicFlyerPlayer(player)).join('')}</ul>`
-            : '<p>No sign-ups yet.</p>'}
-        </section>`;
-      }).join('')}
-    </div>
-  </section>`;
+function publicFlyerRolePlayers(players) {
+  if (!players.length) return '';
+  const sorted = Object.keys(flyerStatuses).flatMap(status => players.filter(player => player.status === status));
+  return `<ul class="public-event-metric-players">${sorted.map(player => publicFlyerPlayer(player, {showStatus: true})).join('')}</ul>`;
 }
 
 function publicFlyerGroups(players, size) {
@@ -335,7 +335,7 @@ function publicFlyerGroups(players, size) {
     const members = players.filter(player => player.group_no === group);
     return `<section class="public-event-role" data-group="${group}">
       <h3>Group ${group} <span>${members.length}/5</span></h3>
-      ${members.length ? `<ul>${members.map(player => publicFlyerPlayer(player, true)).join('')}</ul>`
+      ${members.length ? `<ul>${members.map(player => publicFlyerPlayer(player, {showRole: true})).join('')}</ul>`
         : '<p>Open group</p>'}
     </section>`;
   }).join('')}</div>`;
