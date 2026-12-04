@@ -410,38 +410,38 @@ body :is(button,input[type="submit"],input[type="button"],input[type="reset"],.b
 .comp-raid-name,.comp-save-status { color:var(--theme-secondary-color); }
 .comp-save-status { font-size:12px; }
 .comp-actions { margin-inline-start:auto; }
-.guild-app #raidList .comp-controls button {
+.guild-app :is(#raidList,#raidEventPlanner) .comp-controls button {
  min-height:28px; margin:0; padding:4px 8px; border-radius:4px; font-size:12px; line-height:1.2;
 }
-.guild-app #raidList .comp-sizes button { min-width:32px; background:transparent; color:var(--theme-menu-selected-color); }
-.guild-app #raidList .comp-sizes button:is(:hover,[aria-pressed="true"]) { background:var(--theme-primary-action-bg); color:var(--theme-primary-text-emphasis); }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-sizes button { min-width:32px; background:transparent; color:var(--theme-menu-selected-color); }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-sizes button:is(:hover,[aria-pressed="true"]) { background:var(--theme-primary-action-bg); color:var(--theme-primary-text-emphasis); }
 .comp-controls button:focus-visible,.comp-saved-bar summary:focus-visible { outline:2px solid var(--theme-link-color); outline-offset:2px; }
 .comp-status { margin:4px 0 10px; font-size:12px; }
 .comp-status:empty { display:none; }
-@media(pointer:coarse) { .guild-app #raidList .comp-controls button { min-height:40px; } }
+@media(pointer:coarse) { .guild-app :is(#raidList,#raidEventPlanner) .comp-controls button { min-height:40px; } }
 .comp-layout { display:grid; grid-template-columns:minmax(0,3fr) minmax(280px,1fr); gap:20px; align-items:start; }
 .comp-main,.comp-sidebar { min-width:0; display:grid; gap:16px; }
-.guild-app #raidList :is(.comp-layout,.comp-issues) .raid-card,.guild-app #raidList .comp-issues { margin:0; padding:16px; }
+.guild-app :is(#raidList,#raidEventPlanner) :is(.comp-layout,.comp-issues) .raid-card,.guild-app :is(#raidList,#raidEventPlanner) .comp-issues { margin:0; padding:16px; }
 .comp-layout h3,.comp-issues h3 { display:flex; align-items:center; gap:8px; font-size:15px; margin:0 0 16px; }
 .comp-layout h3 > svg,.comp-analysis h3 > svg,.comp-issues h3 > svg { color:var(--theme-warning-text-emphasis); flex-shrink:0; }
 .comp-groups { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
 .comp-group { min-width:0; padding:10px; border:1px solid var(--theme-border-color); border-radius:8px; background:var(--theme-body-bg); }
 .comp-group h4 { display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:13px; margin:0 0 12px; }
 .comp-group h4 small { color:var(--theme-secondary-color); font-weight:400; }
-.guild-app #raidList .comp-empty { display:block; width:100%; height:48px; min-height:48px; margin:0 0 6px; padding:6px; background:transparent; border:1px dashed var(--theme-border-color); color:var(--theme-secondary-color); font-size:12px; font-weight:400; }
-.guild-app #raidList .comp-empty:hover { border-color:var(--theme-link-color); color:var(--theme-link-color); background:var(--theme-primary-bg-subtle); }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-empty { display:block; width:100%; height:48px; min-height:48px; margin:0 0 6px; padding:6px; background:transparent; border:1px dashed var(--theme-border-color); color:var(--theme-secondary-color); font-size:12px; font-weight:400; }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-empty:hover { border-color:var(--theme-link-color); color:var(--theme-link-color); background:var(--theme-primary-bg-subtle); }
 .comp-group-hint { display:block; min-height:30px; margin-top:10px; color:var(--theme-warning-text-emphasis); font-size:11px; line-height:1.5; }
 .comp-player { display:flex; align-items:center; gap:2px; min-width:0; min-height:48px; margin-bottom:6px; border:1px solid color-mix(in srgb,var(--class-color,var(--theme-border-color)) 25%,transparent); border-radius:3px; background:color-mix(in srgb,var(--class-color,var(--theme-secondary-bg)) 10%,var(--theme-secondary-bg)); cursor:grab; }
-.guild-app #raidList .comp-player-select { display:flex; flex:1; align-items:center; justify-content:flex-start; gap:6px; min-width:0; min-height:46px; padding:6px; margin:0; color:var(--class-color,var(--theme-body-color)); background:transparent; border:0; text-align:left; }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-player-select { display:flex; flex:1; align-items:center; justify-content:flex-start; gap:6px; min-width:0; min-height:46px; padding:6px; margin:0; color:var(--class-color,var(--theme-body-color)); background:transparent; border:0; text-align:left; }
 .comp-player-select > span:not(.forever-icon) { flex:1; min-width:0; }
 .comp-player-select strong,.comp-player-select small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .comp-player-select strong { font-size:12px; }
 .comp-player-select small { color:var(--theme-secondary-color); font-size:11px; font-weight:400; }
 .comp-player-select > .tabler-icon { width:14px; height:14px; flex-shrink:0; }
 .comp-player .forever-icon { width:22px; height:22px; }
-.guild-app #raidList .comp-remove { display:flex; align-items:center; justify-content:center; width:22px; height:30px; min-height:30px; margin:0 3px 0 0; padding:2px; border:0; background:transparent; color:var(--theme-secondary-color); }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-remove { display:flex; align-items:center; justify-content:center; width:22px; height:30px; min-height:30px; margin:0 3px 0 0; padding:2px; border:0; background:transparent; color:var(--theme-secondary-color); }
 .comp-remove svg { width:13px; height:13px; }
-.guild-app #raidList .comp-remove:hover { color:var(--theme-danger-text-emphasis); background:var(--theme-danger-bg-subtle); }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-remove:hover { color:var(--theme-danger-text-emphasis); background:var(--theme-danger-bg-subtle); }
 .comp-player:has([aria-pressed="true"]) { outline:2px solid var(--theme-primary-text-emphasis); outline-offset:1px; }
 .is-dragging { opacity:.4; }
 .comp-group.is-drop-target,.comp-pool.is-drop-target { outline:2px dashed var(--theme-primary-text-emphasis); outline-offset:3px; background:var(--theme-primary-bg-subtle); }
@@ -454,7 +454,7 @@ body :is(button,input[type="submit"],input[type="button"],input[type="reset"],.b
  display:flex; gap:4px; padding:4px; background:var(--theme-body-bg); border-radius:4px;
  border:1px solid color-mix(in srgb,var(--class-color,var(--theme-border-color)) 50%,var(--theme-border-color));
 }
-.guild-app #raidList .comp-picker .comp-add-spec {
+.guild-app :is(#raidList,#raidEventPlanner) .comp-picker .comp-add-spec {
  position:relative; display:grid; place-items:center; box-sizing:border-box; width:30px; height:30px;
  min-height:30px; margin:0; padding:0; border:1px solid transparent; border-radius:4px;
  background:transparent; box-shadow:none; color:var(--theme-menu-selected-color);
@@ -464,7 +464,7 @@ body :is(button,input[type="submit"],input[type="button"],input[type="reset"],.b
 .comp-add-spec[data-roster-match="missing"] :is(.forever-icon,.comp-spec-role) { filter:grayscale(1); opacity:.55; }
 .comp-roster-hint { margin:-9px 0 0; font-size:12px; color:var(--theme-secondary-color); }
 
-.guild-app #raidList .comp-picker .comp-add-spec:hover:not(:disabled) { border-color:var(--class-color,var(--theme-link-color)); }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-picker .comp-add-spec:hover:not(:disabled) { border-color:var(--class-color,var(--theme-link-color)); }
 .comp-picker .comp-add-spec:focus-visible { outline:2px solid var(--theme-link-color); outline-offset:2px; }
 .comp-picker .comp-add-spec:disabled { opacity:.45; }
 .comp-spec-role {
@@ -472,7 +472,7 @@ body :is(button,input[type="submit"],input[type="button"],input[type="reset"],.b
  border-radius:3px; background:var(--theme-body-bg);
 }
 @media(pointer:coarse) {
- .guild-app #raidList .comp-picker .comp-add-spec { width:44px; height:44px; }
+ .guild-app :is(#raidList,#raidEventPlanner) .comp-picker .comp-add-spec { width:44px; height:44px; }
 }
 .comp-count { display:flex; align-items:center; gap:9px; margin:10px 0; font-size:13px; }
 .comp-count strong { margin-inline-start:auto; padding:3px 7px; border:1px solid var(--theme-border-color); border-radius:3px; font-weight:500; }
@@ -481,7 +481,7 @@ body :is(button,input[type="submit"],input[type="button"],input[type="reset"],.b
 .comp-composition > small { color:var(--theme-secondary-color); }
 .comp-settings label { display:block; margin:12px 0 0; font-size:12px; color:var(--theme-secondary-color); }
 .comp-settings select { display:block; width:100%; margin-top:5px; }
-.guild-app #raidList .comp-issues { margin-top:20px; }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-issues { margin-top:20px; }
 .comp-issue { display:flex; align-items:flex-start; gap:9px; padding:11px; margin-top:8px; border:1px solid var(--theme-warning-border-subtle); border-radius:3px; background:var(--theme-warning-bg-subtle); color:var(--theme-warning-text-emphasis); }
 .comp-issue[data-tone="info"] { border-color:var(--theme-primary-border-subtle); background:var(--theme-primary-bg-subtle); color:var(--theme-primary-text-emphasis); }
 .comp-issue strong { display:block; font-weight:500; font-size:13px; }
@@ -531,10 +531,10 @@ body :is(button,input[type="submit"],input[type="button"],input[type="reset"],.b
 .comp-player-role[data-role="Ranged DPS"],.comp-role-mini[data-role="Ranged DPS"],.comp-count[data-role="Ranged DPS"] { --comp-role-color:var(--theme-warning-text-emphasis); }
 .comp-count > svg { color:var(--comp-role-color,var(--theme-primary-text-emphasis)); }
 .comp-player { min-height:36px; border-color:var(--class-color,var(--theme-border-color)); background:var(--theme-body-bg); }
-.guild-app #raidList .comp-player-select { min-height:34px; padding:5px; gap:7px; }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-player-select { min-height:34px; padding:5px; gap:7px; }
 .comp-player-select strong { font-size:11px; font-weight:500; }
-.guild-app #raidList .comp-empty { height:36px; min-height:36px; }
-.guild-app #raidList .comp-player-select > .comp-player-artwork { position:relative; display:block; width:24px; height:24px; min-width:24px; flex:0 0 24px; }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-empty { height:36px; min-height:36px; }
+.guild-app :is(#raidList,#raidEventPlanner) .comp-player-select > .comp-player-artwork { position:relative; display:block; width:24px; height:24px; min-width:24px; flex:0 0 24px; }
 .comp-player-artwork > .forever-icon { display:block; width:22px; height:22px; }
 .comp-player-artwork > .comp-player-role { position:absolute; bottom:-1px; right:-2px; width:12px; height:12px; padding:1px; box-sizing:content-box; border-radius:50%; background:var(--theme-body-bg); color:var(--comp-role-color); }
 .comp-group-hint { min-height:40px; padding-top:9px; border-top:1px solid var(--theme-border-color); color:var(--theme-secondary-color); }

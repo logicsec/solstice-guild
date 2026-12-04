@@ -247,6 +247,9 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const memberRaidPath = '/?tool=raid&view=detail&raid='+inlineId;
   const memberRaidPage = await (await send(memberRaidPath,memberOptions)).text();
   assert.match(memberRaidPage,/<form id="raidSignup"/);
+  assert.match(memberRaidPage,/<nav id="raidDetailTabs"[^>]*>\s*<a id="raidOverviewTab">Overview<\/a><a id="raidPlannerTab">Group Planner<\/a>/);
+  assert.match(memberRaidPage,/<aside aria-label="Your RSVP">\s*<form id="raidSignup"/);
+  assert.match(memberRaidPage,/<section id="raidDetailPlanner"[^>]*hidden>\s*<div id="raidEventPlanner"><\/div>/);
   const openEvent = new Function('location','writeRoute','setView','raidReset','loadWorkingRaids','raidRequest','byId','renderRaid','signupForm',`
     let activeRaid, raidRevision = 0, savedCharacters, activeRaidData;
     const resetView = raidReset;
@@ -262,7 +265,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const raidData = {event:{id:inlineId}};
   await openEvent({pathname:'/'},(tool,view,raid)=>destinations.push([tool,view,raid]),()=>{},
     (view,raid)=>{assert.deepEqual([view,raid],['detail',inlineId]);},async()=>{},
-    async path=>path === 'characters' ? {signupCharacters:[]} : (assert.equal(path,'/'+inlineId), raidData),
+    async path=>path === 'characters' ? {signupCharacters:[]} : (assert.equal(path,'/'+inlineId+'?armory=1'), raidData),
     () => focus,data=>assert.equal(data,raidData),{})(inlineId,true);
   assert.deepEqual(destinations,[['raid','detail',inlineId],'RSVP']);
 
