@@ -686,7 +686,7 @@ body:has(> .public-event) { --event-width: min(92vw, 1160px); }
   min-width: 22px; padding: 1px 4px; text-align: center;
 }
 .public-event-roster ul, .public-event-metric-players { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
-.public-event-metric-players { margin-top: 10px; }
+.public-event-metric-players { gap: 4px; margin-top: 7px; }
 :is(.public-event-roster, .public-event-metric-players) li, .public-event-character-row {
   display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 7px;
   border: 1px solid color-mix(in srgb, var(--class-color, var(--line)) 23%, var(--line));
@@ -695,12 +695,11 @@ body:has(> .public-event) { --event-width: min(92vw, 1160px); }
 }
 :is(.public-event-roster, .public-event-metric-players) li strong, .public-event-character-row strong { display: block; font-size: 14px; }
 .public-event-roster :is(small,p), :is(.public-event-metric-players,.public-event-character-row) small { color: var(--muted); font-size: 13px; margin: 0; }
-.public-event-metric .public-event-metric-players { gap: 4px; margin-top: 7px; }
-.public-event-metric .public-event-metric-players li { gap: 6px; padding: 4px 6px; border-radius: 5px; line-height: 1.2; }
-.public-event-metric .public-event-metric-players strong { font-size: 13px; }
-.public-event-metric .public-event-metric-players small { display: block; font-size: 12px; }
+.public-event-metric-players li { gap: 6px; padding: 4px 6px; border-radius: 5px; line-height: 1.2; }
+.public-event-metric-players li strong { font-size: 13px; }
+.public-event-metric-players small { display: block; font-size: 12px; }
 .public-event-metric .public-raider-icons { flex-direction: column; gap: 2px; }
-.public-event-metric .public-raider-icons .forever-icon { width: 16px; height: 16px; }
+.public-event-metric-players .guild-symbol.forever-icon { width: 16px; height: 16px; }
 .public-event-character-row small { display: block; }
 .public-event-form { display: grid; gap: 12px; margin-top: 12px; max-width: 36rem; }
 .public-event-search { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
