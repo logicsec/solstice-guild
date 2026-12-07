@@ -86,7 +86,10 @@ export function renderArmoryProfile(character) {
     const label = raidElement('strong',item.name);
     label.style.color = rarityColor(item.id,item.quality);
     copy.append(label,raidElement('small',[item.slot,item.level != null ? 'iLvl '+item.level : ''].filter(Boolean).join(' · ')));
-    if (item.enchants.length) copy.append(raidElement('small',item.enchants.join(' · '),'character-slot-enchant'));
+    for (const enchant of item.enchants) {
+      const description = enchant.replace(/^enchant(ed)?:\s*/i,'');
+      copy.append(raidElement('small','Enchant: '+description,'character-slot-enchant'));
+    }
     button.append(tile,copy);
     setItemIcon(tile, item.id);
     if (item.level != null) button.append(raidElement('small',item.level,'character-item-level'));

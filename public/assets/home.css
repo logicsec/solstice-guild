@@ -2417,15 +2417,47 @@ body.guild-dashboard-active #raidPanel > .raid-content {
   .guild-calendar-cell { min-height: 72px; padding: 28px 3px 4px; }
 }
 
-.character-page-root .character-equipment-card .equipment-with-model { grid-template-columns: minmax(0,1fr) minmax(0,.9fr) minmax(0,1fr); }
+
+/* Shared armory stage with mirrored equipment rails and a centered paper doll. */
 .character-equipment-card { container-type: inline-size; }
-.character-equipment-card .character-sheet { max-width: 960px; margin-inline: auto; }
-.character-equipment-card .equipment-weapon { padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
+.character-page-root .character-equipment-card .character-sheet {
+  position: relative; isolation: isolate; max-width: 1120px; margin-inline: auto;
+  padding: clamp(12px,2cqi,28px); gap: 16px;
+  background: linear-gradient(180deg,#171820bc,#171820e8),url('/assets/solstice-twilight.webp') center / cover;
+}
+.character-page-root .character-equipment-card .equipment-with-model {
+  grid-template-columns: minmax(0,1fr) minmax(0,1.05fr) minmax(0,1fr);
+}
+.equipment-with-model > .character-gear { grid-area: 1 / 1; z-index: 1; }
+.equipment-with-model > .character-gear-right { grid-column: 3; }
+.character-page-root .equipment-with-model > .character-showcase {
+  grid-area: 1 / 1 / 2 / -1; justify-self: center; width: 65%; height: auto; min-height: 0;
+  border: 0; background: transparent; pointer-events: none;
+}
+.character-equipment-card .character-gear { gap: 9px; }
+.guild-app .character-equipment-card .character-gear :is(.character-slot-button,.character-slot-empty) {
+  min-height: 51px; background: linear-gradient(90deg,#171820ed,#17182080,transparent);
+}
+.guild-app .character-equipment-card .character-gear-right :is(.character-slot-button,.character-slot-empty) {
+  flex-direction: row-reverse; text-align: right;
+  background: linear-gradient(270deg,#171820ed,#17182080,transparent);
+}
+.character-equipment-card .character-slot-icon { flex-basis: 40px; height: 40px; border-radius: 7px; }
+.character-equipment-card .character-slot-copy .character-slot-enchant { display: block; color: #8fe2ad; }
+.character-page-root .character-equipment-card .character-slot-copy { display: block; }
+.character-equipment-card .equipment-weapon { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
 .equipment-weapon > strong { display: block; color: var(--muted); font-size: 11px; }
-.character-page-root .equipment-weapon .character-slot-copy { display: block; }
-@container (max-width: 620px) {
-  .character-page-root .character-equipment-card .character-sheet { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .character-equipment-card .equipment-with-model .character-showcase { grid-column: 1/-1; grid-row: 1; height: 200px; min-height: 0; }
+.character-compact-stats > section > dl > div { padding: 5px 8px; }
+.character-compact-stats > section > dl > div:nth-child(odd) { background: var(--field); }
+@media(min-width:801px) {
+  .character-equipment-layout { grid-template-columns: minmax(0,3fr) minmax(220px,1fr); align-items: start; }
+}
+@container (max-width: 570px) {
+  .character-page-root .character-equipment-card .character-sheet { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .character-page-root .equipment-with-model > .character-showcase { grid-area: 1 / 1 / 2 / -1; width: 100%; height: 200px; }
+  .equipment-with-model > .character-gear { grid-area: 2 / 1; }
+  .equipment-with-model > .character-gear-right { grid-column: 2; }
+  .character-equipment-card .character-slot-icon { flex-basis: 30px; height: 30px; }
   .character-page-root .character-equipment-card .character-weapons { gap: 4px; }
   .equipment-weapon .character-slot-button, .equipment-weapon .character-slot-empty { flex-direction: column; }
 }
