@@ -482,40 +482,55 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   }
   dialog.append(header);
   if (player.armorySlug) {
+    const pageContent = raidElement('div',null,'character-page-content');
     const shortcuts = raidElement('nav',null,'character-section-shortcuts');
     shortcuts.setAttribute('aria-label','Character sections');
-    for (const {section,panel} of panels.slice(0,5)) {
+    const aliases = {stats:'gear',equipment:'gear',journey:'activity',lifetime:'activity'};
+    function requestedView() {
+      const hash = location.hash.replace('#character-','');
+      const key = hash || new URLSearchParams(location.search).get('tab') || 'gear';
+      return aliases[key] || key;
+    }
+    function showView(key) {
+      const selected = panels.find(({section})=>section.id === 'character-'+key) || panels[0];
+      panels.forEach(({section},index)=>{
+        section.hidden = section !== selected.section;
+        const link = shortcuts.children[index];
+        if (section.hidden) link.removeAttribute('aria-current');
+        else link.setAttribute('aria-current','page');
+      });
+      pageContent.replaceChildren(selected.section);
+      loadSection(selected.panel);
+    }
+    for (const {section,panel} of panels) {
       const label = panel.getAttribute('aria-label');
+      const key = section.id.slice('character-'.length);
+      const url = new URL(location.href);
+      url.hash = '';
+      url.searchParams.set('tab',key);
       const link = raidElement('a');
-      link.href = '#'+section.id;
+      link.href = target ? '/character?'+new URLSearchParams({character:player.character,name:player.armorySlug,region:player.region||'us',tab:key,...(event ? {raid:event.id} : {})}) : url.href;
       link.append(characterSectionIcon(label),document.createTextNode(label === 'Gear' ? 'Equipment' : label));
-      const current = location.hash ? location.hash === link.hash : (new URLSearchParams(location.search).get('tab') || 'gear') === label.toLowerCase();
-      if (current) link.setAttribute('aria-current','location');
       link.addEventListener('click',e=>{
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        loadSection(panel);
-        section.scrollIntoView({block:'start'});
-        for (const sibling of shortcuts.children) sibling.removeAttribute('aria-current');
-        link.setAttribute('aria-current','location');
-        if (!target) history.replaceState(history.state,'',link.hash);
+        if (!target && location.href !== link.href) history.pushState(history.state,'',link.href);
+        showView(key);
       });
       shortcuts.append(link);
     }
+    showView(requestedView());
+    if (!target) {
+      const restoreView = ()=>{
+        if (dialog.isConnected) showView(requestedView());
+        else window.removeEventListener('popstate',restoreView);
+      };
+      window.addEventListener('popstate',restoreView);
+    }
     header.append(shortcuts);
     const pageLayout = raidElement('div',null,'character-page-layout');
-    const pageContent = raidElement('div',null,'character-page-content');
-    pageContent.append(...panels.map(({section})=>section));
-    const paired = raidElement('div',null,'character-profession-reputation-pair');
-    const professionSection = panels.find(item=>item.panel === professions).section;
-    const reputationSection = panels.find(item=>item.panel === reputationPanel).section;
-    pageContent.insertBefore(paired,professionSection);
-    paired.append(professionSection,reputationSection);
     pageLayout.append(pageContent);
     dialog.append(pageLayout);
-    const requestedTab = new URLSearchParams(location.search).get('tab');
-    const requestedPanel = panels.find(({panel})=>panel.getAttribute('aria-label').toLowerCase().replace(/ /g,'-') === (['journey','lifetime'].includes(requestedTab) ? 'activity' : requestedTab === 'stats' ? 'gear' : requestedTab))?.panel;
-    loadSection(requestedPanel ?? content);
   } else {
     overview.replaceChildren();
     dialog.append(review ?? raidElement('p','This character was added manually and has no linked Armory profile.','raid-card'));
@@ -556,24 +571,6 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
     document.getElementById('auctionTab').setAttribute('aria-pressed','false');
   } else main.append(dialog);
   }
-  if (player.armorySlug) {
-    if ('IntersectionObserver' in window) {
-      const observer = new IntersectionObserver(entries=>{
-        if (!dialog.isConnected) { observer.disconnect(); return; }
-        for (const entry of entries) if (entry.isIntersecting) {
-          const item = panels.find(item=>item.section === entry.target);
-          if (item) loadSection(item.panel);
-        }
-      },{rootMargin:'300px 0px'});
-      for (const item of panels) observer.observe(item.section);
-      window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
-    } else {
-      loadSection(achievementsPanel);
-      loadSection(lifetimePanel);
-      loadSection(reputationPanel);
-    }
-  }
-
   if (!player.armorySlug) return;
   profileRequest('?name='+encodeURIComponent(player.armorySlug)).then(({character})=>{
     if (!dialog.open || !dialog.isConnected) return;
@@ -588,10 +585,6 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
 
     professions.replaceChildren(profile.professions);
     talents.replaceChildren(renderCharacterTalents(character));
-    const params = new URLSearchParams(location.search);
-    const requested = params.get('tab');
-    const target = panels.find(({section,panel})=>location.hash === '#'+section.id || requested && panel.getAttribute('aria-label').toLowerCase() === (requested === 'stats' ? 'gear' : ['journey','lifetime'].includes(requested) ? 'activity' : requested));
-    if (target) requestAnimationFrame(()=>target.section.scrollIntoView({block:'start'}));
     const className = character.className || player.class_name;
     showClass(className);
     identity.querySelector('.inspector-meta').textContent = [[player.spec,className].filter(Boolean).join(' '),character.race,character.guild].filter(Boolean).join(' · ');
