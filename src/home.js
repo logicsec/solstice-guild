@@ -1,3 +1,4 @@
+import { privacyArticle, privacyScript, cookieBanner, settingsButton } from './privacy.js';
 import { showSolsticeDialog } from '../public/assets/solstice-dialog.js';
 import { armorySpecs, findForeverCharacter, linkedRosterProfiles, publicRosterProfile } from './armory.js';
 import { articleMarkup, startArticleEditor } from './article-editor.js';
@@ -22,14 +23,14 @@ export const solsticeMark = '<img class="solstice-shield" src="' + solsticeShiel
 export const solsticeFavicon = '<link rel="icon" type="image/svg+xml" href="' + solsticeShieldUrl + '">';
 export const solsticeLockup = '<img class="solstice-wordmark-image" src="/assets/solstice-wordmark.svg" alt="Solstice Alliance Guild" width="1000" height="212">';
 
-export const termsLink = '<a href="/terms">Terms of Service</a>';
+export const legalLinks = `<a href="/terms">Terms of Service</a> <a href="/privacy">Privacy Policy</a> ${settingsButton}`;
 
 export function canEditArticles(env, session) {
   return Boolean(session && (env.CMS_ADMIN_DISCORD_IDS ?? '').split(',').map(id => id.trim()).includes(session.discord_id));
 }
 
 function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid' } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-public-raid-group-cards"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-public-raid-group-cards"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
@@ -38,7 +39,7 @@ function shell(title, body, { session, editor, next = '/?tool=raid', raidView = 
   <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : '<a class="journal-link" href="/#chronicle">Chronicle</a>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
   ${session ? '<a class="button discord" href="' + escape(hall) + '">Guild Hall</a>' : '<a class="button discord" href="' + escape(loginLink(next)) + '">Sign in with Discord</a>'}</nav></header>
   ${body}
-  ${raidView ? '' : `<footer><a class="brand" href="/">${solsticeLockup}</a><span>World of Warcraft: Forever · US Normal Alliance</span>${termsLink}</footer>`}
+  ${raidView ? '' : `<footer><a class="brand" href="/">${solsticeLockup}</a><span>World of Warcraft: Forever · US Normal Alliance</span>${legalLinks}</footer>`}
   <script>
     (() => {
       const navigation = document.getElementById('site-navigation');
@@ -65,12 +66,19 @@ function shell(title, body, { session, editor, next = '/?tool=raid', raidView = 
       matchMedia('(max-width: 760px)').addEventListener('change', close);
     })();
   </script>
+  ${cookieBanner}
   </body></html>`;
 }
 function html(body, status = 200) {
   return new Response(body, { status, headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'same-origin',
   } });
+}
+
+export function publicPrivacy(method) {
+  if (method === 'GET') return html(shell('Privacy Policy', privacyArticle));
+  if (method === 'HEAD') return html(null);
+  return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
 }
 
 export function publicTerms(method) {

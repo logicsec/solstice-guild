@@ -26,7 +26,7 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
   const roles=['Tank','Healer','Melee DPS','Ranged DPS'];
   const roleIcons={'Tank':'shield-check','Healer':'heart','Melee DPS':'swords','Ranged DPS':'target','Not set':'user-circle'};
   let teamId=new URLSearchParams(location.search).get('team');
-  if(!teamId&&!['all','new'].includes(new URLSearchParams(location.search).get('teams')))try{teamId=localStorage.getItem('solstice-working-raid-team')||null;}catch{}
+  if(!teamId&&!['all','new'].includes(new URLSearchParams(location.search).get('teams')))try{teamId=solsticeLocalPreferences.getItem('solstice-working-raid-team')||null;}catch{}
   let section=new URLSearchParams(location.search).get('section')||'roster';
   let creating=new URLSearchParams(location.search).get('teams')==='new';
   if(!['roster','planner','schedule','professions','settings','setup'].includes(section))section='roster';
@@ -56,7 +56,7 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
   characterDialog.addEventListener('close',()=>characterBody.replaceChildren());
   const scheduleDialog=el('dialog',null,'team-schedule-dialog');scheduleDialog.setAttribute('aria-label','Set weekly raid times');
   root.replaceChildren(status,content,characterDialog,scheduleDialog);
-  function path(){const url=new URL(location.href);url.searchParams.set('tool','raid');url.searchParams.set('view','raiding');if(teamId){url.searchParams.set('team',teamId);url.searchParams.set('section',section);url.searchParams.delete('teams');try{localStorage.setItem('solstice-working-raid-team',teamId);}catch{}}else{url.searchParams.delete('team');url.searchParams.delete('section');url.searchParams.set('teams',creating?'new':'all');}if(url.href!==location.href)history.pushState(null,'',url);}
+  function path(){const url=new URL(location.href);url.searchParams.set('tool','raid');url.searchParams.set('view','raiding');if(teamId){url.searchParams.set('team',teamId);url.searchParams.set('section',section);url.searchParams.delete('teams');try{solsticeLocalPreferences.setItem('solstice-working-raid-team',teamId);}catch{}}else{url.searchParams.delete('team');url.searchParams.delete('section');url.searchParams.set('teams',creating?'new':'all');}if(url.href!==location.href)history.pushState(null,'',url);}
   function openForm(){creating=true;creationStep='size';name.value='';description.value='';size.value='';accent.value='#7b70ef';region.value='us';ruleset.value='2';drawRulesets();formStatus.textContent='';creationPage.hidden=false;path();drawCreation();}
   function drawCreation(){
     creationPage.dataset.step=creationStep;
@@ -367,7 +367,7 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
     saving=true;content.inert=true;if(navigationRoot)navigationRoot.inert=true;status.textContent='Deleting team…';
     try{
       await request('?team='+teamId,{action:'delete',confirmName:team.name});
-      try{if(localStorage.getItem('solstice-working-raid-team')===teamId)localStorage.removeItem('solstice-working-raid-team');localStorage.removeItem('solstice-composition-v1:'+teamId);}catch{}
+      try{if(solsticeLocalPreferences.getItem('solstice-working-raid-team')===teamId)solsticeLocalPreferences.removeItem('solstice-working-raid-team');solsticeLocalPreferences.removeItem('solstice-composition-v1:'+teamId);}catch{}
       teamId=null;data=null;section='roster';selected.clear();path();await load();
     }catch(error){status.textContent=error.message;}finally{saving=false;if(isCurrent()){content.inert=false;if(navigationRoot)navigationRoot.inert=false;}}
   }

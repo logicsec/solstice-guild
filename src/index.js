@@ -1,3 +1,4 @@
+import { privacyScript, cookieBanner } from './privacy.js';
 import { auctionBrowse } from './auction-browse.js';
 import { showSolsticeDialog } from '../public/assets/solstice-dialog.js';
 import { matchesGuildRosterFilter } from './guild-roster-filters.js';
@@ -32,7 +33,7 @@ import { changePrep, prepTasks, prepCategories, schedulePrep } from './prep.js';
 import { renderTonight } from './tonight.js';
 import { attachCharacterTooltip, characterIcons, openCharacterSheet, professionIcon, renderArmory, renderArmoryConfirmation, renderArmoryProfile, renderCharacterTalents, renderCharacterAchievements, renderCharacterLifetime, renderCharacterReputations, characterSectionIcon } from './armory-client.js';
 import { articleImagePage } from './article-images.js';
-import { articlePage, canEditArticles, cmsPage, publicEventPage, publicHome, publicRaidPage, publicTerms, termsLink, solsticeFavicon, solsticeLockup, solsticeMark } from './home.js';
+import { articlePage, canEditArticles, cmsPage, publicEventPage, publicHome, publicRaidPage, publicTerms, publicPrivacy, legalLinks, solsticeFavicon, solsticeLockup, solsticeMark } from './home.js';
 import { authReady, discordAuth, renewSession, sameOriginWrite, sessionFor } from './auth.js';
 
 const auctionCategories = [
@@ -504,7 +505,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 #auctionResultsScroll th[aria-sort=descending] button::after { border-bottom:0; border-top-color:currentColor; }
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
-<script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
+${privacyScript}
 <link rel="stylesheet" href="/assets/home.css?v=solstice-equipment-tooltips"><link rel="stylesheet" href="/assets/theme.css?v=solstice-tooltip-cards" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-tooltip-cards&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
@@ -677,7 +678,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </div>
 </div></section>
 <footer id="marketFooter"><a href="https://ahledger.com">Prices from AHledger</a> · Player-submitted scans · Feed checked every 10 minutes while open</footer>
-<footer id="guildTermsFooter">${termsLink}</footer>
+<footer id="guildTermsFooter">${legalLinks}</footer>
 <dialog id="detail"><form method="dialog"><button aria-label="Close details">Close</button></form><h2 id="detailTitle"></h2><div id="detailBody"></div></dialog>
 <script>
 const sharedToolMain = document.querySelector('#raidPanel > .raid-content');
@@ -2126,11 +2127,11 @@ const workspaceViews = ['readiness','roster','tonight','loot','logs'];
 const workingRaid = byId('workingRaid');
 const workingRaidKey = 'solstice.workingRaid';
 let workspaceGoal;
-try { workspaceGoal = sessionStorage.getItem(workingRaidKey); } catch {}
+try { workspaceGoal = solsticeTabPreferences.getItem(workingRaidKey); } catch {}
 
 function setWorkingRaid(id) {
   workspaceGoal = id;
-  try { sessionStorage.setItem(workingRaidKey,id); } catch {}
+  try { solsticeTabPreferences.setItem(workingRaidKey,id); } catch {}
 }
 workingRaid.addEventListener('change',()=>{
   if (!workingRaid.value) return;
@@ -2905,7 +2906,7 @@ function rememberGuildCharacter(name) {
   byId('guildCharacterName').textContent = name+(character.class_name ? ' · '+character.class_name : '');
   byId('guildCharacterTrigger').setAttribute('aria-label','Active character: '+byId('guildCharacterName').textContent);
   for (const option of byId('guildCharacterOptions').children) option.setAttribute('aria-selected',String(option.dataset.name === name));
-  try { localStorage.setItem('solstice-active-character',name); } catch {}
+  try { solsticeLocalPreferences.setItem('solstice-active-character',name); } catch {}
 }
 function closeGuildCharacterMenu(focus = false) {
   byId('guildCharacterOptions').hidden = true;
@@ -2985,7 +2986,7 @@ async function loadGuildCharacterChoices() {
     for (const item of guildCharacterChoices) picker.add(new Option(item.name+(item.class_name ? ' · '+item.class_name : ''),item.name));
     buildGuildCharacterOptions();
     if (!guildCharacterChoices.length) { picker.add(new Option('Add a character',''));byId('guildCharacterName').textContent='Add a character';return; }
-    let stored;try { stored=localStorage.getItem('solstice-active-character'); } catch {}
+    let stored;try { stored=solsticeLocalPreferences.getItem('solstice-active-character'); } catch {}
     const requested = new URLSearchParams(location.search).get('character');
     const selected = guildCharacterChoices.find(item=>item.name.toLowerCase() === requested?.toLowerCase())?.name || guildCharacterChoices.find(item=>item.name === stored)?.name || guildCharacterChoices[0].name;
     picker.disabled = false;byId('guildCharacterTrigger').disabled=false;notifyGuildCharacter(selected);
@@ -3134,7 +3135,7 @@ document.addEventListener('visibilitychange', () => {
   if (!['/character','/gear-planner'].includes(location.pathname) && !document.hidden && Date.now() - lastFeedCheck >= refreshInterval) refreshFeeds();
 });
 if (!['/character','/gear-planner'].includes(location.pathname)) loadNames();
-</script></main></body></html>`;
+</script></main>${cookieBanner}</body></html>`;
 
 const market = 'forever.normal.alliance.us';
 const professions = professionTiles.map(([name]) => name);
@@ -3144,6 +3145,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname } = url;
+    if (pathname === '/privacy' || pathname === '/privacy/') return publicPrivacy(request.method);
     if (pathname === '/terms' || pathname === '/terms/') return publicTerms(request.method);
     if (!authReady(env)) return new Response('Configure Discord and D1 before opening the guild site.', { status: 503 });
     if (pathname.startsWith('/auth/')) {

@@ -167,7 +167,7 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
   const button=(text,action,cls)=>{const node=make('button',text,cls);node.type='button';node.addEventListener('click',action);return node;};
   const heading=(text,icon)=>{const h=make('h3');h.append(tablerIcon(icon,'card-header-icon'),document.createTextNode(text));return h;};
   let initial=eventPlanner?.plan;
-  if(!eventPlanner)try{initial=JSON.parse(localStorage.getItem(storageKey));}catch{}
+  if(!eventPlanner)try{initial=JSON.parse(solsticeLocalPreferences.getItem(storageKey));}catch{}
   let model=createCompositionPlan(specs,initial,Boolean(eventPlanner));
   const savedGroups=new Map(eventPlanner ? model.snapshot().players.map(player=>[player.character.key,player.group]) : []);
   let savingGroups=false;
@@ -385,7 +385,7 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
   function persist(){
     if(eventPlanner)return;
     try{
-      localStorage.setItem(storageKey,JSON.stringify({...model.snapshot(),lockedId:locked?.id??null}));
+      solsticeLocalPreferences.setItem(storageKey,JSON.stringify({...model.snapshot(),lockedId:locked?.id??null}));
       savedLocally=true;
     }catch{savedLocally=false;}
   }
