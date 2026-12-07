@@ -488,6 +488,14 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 .guild-chat-meta{flex-wrap:wrap}
 .guild-chat-meta strong{color:var(--gold)}
 .guild-chat-message p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
+
+#auctionFilters .auction-filter-menu{display:grid;gap:10px;width:min(260px,calc(100vw - 48px));box-sizing:border-box;z-index:12;border-radius:8px;box-shadow:0 6px 20px #0008}
+#auctionFilters fieldset{margin:0;padding:0;border:0;min-width:0}
+#auctionFilters legend{margin-bottom:5px;font-weight:700}
+#auctionFilters :is(.auction-rarities,.auction-level-range){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#auctionFilters input[type=checkbox]{width:auto;min-width:0;flex:none;accent-color:var(--accent)}
+#auctionFilters input[type=number]{display:block;min-width:0;width:100%;box-sizing:border-box}
+@media(max-width:640px){#searchForm{position:relative}#auctionFilters{position:static}#auctionFilters .auction-filter-menu{inset:auto 8px auto auto;top:100%}}
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 <script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
@@ -502,7 +510,12 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 <form id="searchForm" class="auction-toolbar" role="search" aria-label="Auction House search">
 <span class="market-tag">Normal Alliance US</span>
 <input id="query" type="search" aria-label="Item name or ID" placeholder="Search by item name or ID" autocomplete="off">
-<details class="filters"><summary>Filter</summary><div><label for="sort">Sort by</label><select id="sort"><option value="name">Item name</option><option value="min">Lowest buyout</option><option value="quantity">Most units</option><option value="discount">Biggest discount vs. 30d</option></select></div></details>
+<details class="filters" id="auctionFilters"><summary id="auctionFilterSummary">Filter</summary><div class="auction-filter-menu">
+<fieldset><legend>Rarity</legend><div class="auction-rarities"><label><input type="checkbox" name="auctionQuality" value="POOR"><span style="color:#aaa">Poor</span></label><label><input type="checkbox" name="auctionQuality" value="COMMON"><span style="color:#fff">Common</span></label><label><input type="checkbox" name="auctionQuality" value="UNCOMMON"><span style="color:#83df71">Uncommon</span></label><label><input type="checkbox" name="auctionQuality" value="RARE"><span style="color:#7ba7df">Rare</span></label><label><input type="checkbox" name="auctionQuality" value="EPIC"><span style="color:#c49aef">Epic</span></label><label><input type="checkbox" name="auctionQuality" value="LEGENDARY"><span style="color:#ffad58">Legendary</span></label><label><input type="checkbox" name="auctionQuality" value="ARTIFACT"><span style="color:#ebcf94">Artifact</span></label><label><input type="checkbox" name="auctionQuality" value="HEIRLOOM"><span style="color:#83d8db">Heirloom</span></label></div></fieldset>
+<fieldset><legend>Required level</legend><div class="auction-level-range"><label>Min<input type="number" min="0" step="1" id="auctionMinLevel"></label><label>Max<input type="number" min="0" step="1" id="auctionMaxLevel"></label></div></fieldset>
+<label><input type="checkbox" id="auctionExact"> Exact item name</label>
+<label for="sort">Sort by</label><select id="sort"><option value="name">Item name</option><option value="min">Lowest buyout</option><option value="quantity">Most units</option><option value="discount">Biggest discount vs. 30d</option></select>
+<button type="button" id="clearAuctionFilters">Clear filters</button></div></details>
 <button type="submit" class="search-button">Search</button>
 <button type="button" id="marketDealsToggle" aria-pressed="false" aria-controls="marketDeals">Market Deals</button>
 </form>
@@ -674,6 +687,9 @@ const detail = byId('detail');
 const names = new Map();
 const itemIcons = new Map();
 const itemQualities = new Map();
+const requiredLevels = new Map();
+const qualityInputs = [...document.querySelectorAll('input[name="auctionQuality"]')];
+const minLevel = byId('auctionMinLevel'), maxLevel = byId('auctionMaxLevel'), exactName = byId('auctionExact');
 const itemCategories = new Map();
 const itemSubcategories = new Map();
 const subclassNames = {
@@ -1337,11 +1353,19 @@ function listingLink(item) {
 
 function render() {
   const search = query.value.trim().toLowerCase();
+  const qualities = new Set(qualityInputs.filter(input=>input.checked).map(input=>input.value));
+  const minimum = minLevel.valueAsNumber, maximum = maxLevel.valueAsNumber;
+  const active = qualities.size + Number(Number.isFinite(minimum) || Number.isFinite(maximum)) + Number(exactName.checked);
+  byId('auctionFilterSummary').textContent = active ? 'Filter ('+active+')' : 'Filter';
+  maxLevel.setCustomValidity(minimum > maximum ? 'Maximum level must be at least the minimum level.' : '');
   const matches = items.filter(item =>
     (!selectedCategory || listingCategory(item.id) === selectedCategory) &&
     (!selectedSubclass || itemSubcategories.get(item.id) === selectedSubclass) &&
     (!selectedLeaf || itemLeaves.get(item.id) === selectedLeaf) &&
-    (!search || String(item.id) === search || label(item.id).toLowerCase().includes(search)));
+    (!qualities.size || qualities.has(itemQualities.get(item.id))) &&
+    (!Number.isFinite(minimum) || requiredLevels.get(item.id) >= minimum) &&
+    (!Number.isFinite(maximum) || requiredLevels.get(item.id) <= maximum) &&
+    (!search || String(item.id) === search || (exactName.checked ? label(item.id).toLowerCase() === search : label(item.id).toLowerCase().includes(search))));
   matches.sort((a, b) => {
     if (sort.value === 'min') return (a.min ?? Infinity) - (b.min ?? Infinity);
     if (sort.value === 'quantity') return (b.quantity ?? -1) - (a.quantity ?? -1);
@@ -1413,7 +1437,11 @@ function setCatalogItem(id, name, categoryId, record = {}) {
   itemLeaves.set(id,leaf);
   const icon = catalogIconUrl(record.icon);
   if (icon) itemIcons.set(id, icon);
-  if (typeof record.quality === 'string') itemQualities.set(id, record.quality);
+  const quality = record.quality?.type ?? record.quality;
+  const ranks = ['POOR','COMMON','UNCOMMON','RARE','EPIC','LEGENDARY','ARTIFACT','HEIRLOOM'];
+  if (quality != null) itemQualities.set(id, ranks[quality] ?? String(quality).toUpperCase());
+  const required = record.requiredLevel ?? record.required_level;
+  if (required != null && required !== '' && Number.isInteger(Number(required))) requiredLevels.set(id,Number(required));
   names.set(id, name);
   itemCategories.set(id, parent);
 }
@@ -1423,8 +1451,8 @@ function collectNames(value, categoryId) {
   const id = Number(value.id ?? value.itemId ?? value.item_id ?? value.entry);
   if (id > 0 && typeof value.name === 'string') setCatalogItem(id, value.name, categoryId, value);
   if (Array.isArray(value) && Number.isInteger(value[0]) && typeof value[1] === 'string') {
-    const [itemId, name, quality, subclass, , , icon, inventoryType] = value;
-    setCatalogItem(itemId, name, categoryId, { subclass, icon, inventoryType, quality });
+    const [itemId, name, quality, subclass, , requiredLevel, icon, inventoryType] = value;
+    setCatalogItem(itemId, name, categoryId, { subclass, icon, inventoryType, quality, requiredLevel });
     return;
   }
   for (const [key, child] of Object.entries(value)) {
@@ -1500,6 +1528,16 @@ byId('searchForm').addEventListener('submit', event => {
   render();
 });
 query.addEventListener('search', () => { pageIndex = 0; render(); });
+for (const input of [...qualityInputs,minLevel,maxLevel,exactName]) input.addEventListener('input',()=>{
+  pageIndex = 0;
+  render();
+});
+byId('clearAuctionFilters').addEventListener('click',()=>{
+  for (const input of [...qualityInputs,exactName]) input.checked = false;
+  minLevel.value = maxLevel.value = '';
+  pageIndex = 0;
+  render();
+});
 sort.addEventListener('change', () => { pageIndex = 0; render(); });
 byId('previous').addEventListener('click', () => { pageIndex--; byId('auctionResultsScroll').scrollTop = 0; render(); });
 byId('next').addEventListener('click', () => { pageIndex++; byId('auctionResultsScroll').scrollTop = 0; render(); });
