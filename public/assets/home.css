@@ -1898,7 +1898,7 @@ body.character-page-active > main > :not(.character-page-root) { display: none !
 .character-stat-more summary { padding: 9px 12px; color: var(--muted); font-size: 12px; cursor: pointer; }
 @media(max-width:600px) {
  .character-page-root .character-weapons { gap: 8px; }
- .character-page-root .character-weapons :is(.character-slot-copy,.character-slot-empty > span + span) { display: none; }
+
  .character-page-root .character-sheet .character-weapons :is(.character-slot-button,.character-slot-empty) { justify-content: center; }
 }
 
