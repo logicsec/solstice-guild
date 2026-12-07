@@ -102,7 +102,7 @@ function saveFlyerRaidRequest(db, raidId, {member, guest, name, className, role,
     AND (?9 IS NOT NULL OR (SELECT COUNT(*) FROM raid_signups WHERE raid_id = raids.id AND member LIKE 'flyer:%') < 100)
     ON CONFLICT (raid_id, member) DO UPDATE SET character = excluded.character, class_name = excluded.class_name,
       role = excluded.role, status = excluded.status, flyer_spec = excluded.flyer_spec, group_no = NULL,
-      assignment = '', readiness = '{}', readiness_note = '', reviewed_at = NULL
+      assignment = ''
     WHERE ?9 IS NOT NULL AND raid_signups.status = 'Declined'`)
     .bind(member ?? guest, name, className, role, status, spec ?? null, raidId, new Date().toISOString(), member ?? null).run();
 }

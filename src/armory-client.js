@@ -566,7 +566,7 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
       ['Items With Reported Enchants',gear?.filter(item=>item.enchants.length).length ?? 'Unavailable'],
     ]);
     evidence.replaceChildren(raidElement('h3','Armory Evidence'),stats,
-      raidElement('p','These figures come from Blizzard. Organizers set readiness for the selected raid.'));
+      raidElement('p','These figures come from Blizzard. Character checks carry across raids.'));
   }).catch(error=>{
     overview.replaceChildren(raidElement('p',error.message));
     for (const panel of [statisticsPanel,achievementsPanel,lifetimePanel,reputationPanel]) panel.replaceChildren(raidElement('p','Character data is unavailable. Return to Guild Hall and try again.'));
