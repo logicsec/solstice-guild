@@ -58,8 +58,8 @@ const find=(root,fn)=>all(root).find(fn);
 
 test('the event planner saves groups and updates the Overview recommendations',async()=>{
   const document={createElement:tag=>new Element(tag),createTextNode:text=>new Element('text',text)};
-  const localStorage={getItem:()=>assert.fail('Event planner read a draft'),setItem:()=>assert.fail('Event planner saved a draft')};
-  const render=new Function('document','Option','localStorage','showSolsticeDialog','createCompositionPlan','compositionBuffs','compositionCapabilities','guildIcon','tablerIcon','return ('+renderRaidComposition.toString()+')')(document,Element,localStorage,async()=>({}),createCompositionPlan,compositionBuffs,compositionCapabilities,()=>new Element('span'),()=>new Element('svg'));
+  const solsticeLocalPreferences={getItem:()=>assert.fail('Event planner read a draft'),setItem:()=>assert.fail('Event planner saved a draft')};
+  const render=new Function('document','Option','solsticeLocalPreferences','showSolsticeDialog','createCompositionPlan','compositionBuffs','compositionCapabilities','guildIcon','tablerIcon','return ('+renderRaidComposition.toString()+')')(document,Element,solsticeLocalPreferences,async()=>({}),createCompositionPlan,compositionBuffs,compositionCapabilities,()=>new Element('span'),()=>new Element('svg'));
   const root=new Element('main'),issuesRoot=new Element('div');
   const saves=[];
   const players=Array.from({length:11},(_,i)=>({className:'Mage',spec:i===1?'Arcane':'',role:'Ranged DPS',
@@ -92,8 +92,8 @@ test('the event planner saves groups and updates the Overview recommendations',a
 test('picker, click placement, drag/drop, full groups and reload all update the rendered draft',async()=>{
   const document={createElement:tag=>new Element(tag),createTextNode:text=>new Element('text',text)};
   const storage=new Map();
-  const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
-  const render=new Function('document','Option','localStorage','showSolsticeDialog','createCompositionPlan','compositionBuffs','compositionCapabilities','guildIcon','tablerIcon','return ('+renderRaidComposition.toString()+')')(document,class extends Element{constructor(text,value){super('option',text);this.value=String(value);}},localStorage,async()=>({}),createCompositionPlan,compositionBuffs,compositionCapabilities,()=>new Element('span'),()=>new Element('svg'));
+  const solsticeLocalPreferences={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+  const render=new Function('document','Option','solsticeLocalPreferences','showSolsticeDialog','createCompositionPlan','compositionBuffs','compositionCapabilities','guildIcon','tablerIcon','return ('+renderRaidComposition.toString()+')')(document,class extends Element{constructor(text,value){super('option',text);this.value=String(value);}},solsticeLocalPreferences,async()=>({}),createCompositionPlan,compositionBuffs,compositionCapabilities,()=>new Element('span'),()=>new Element('svg'));
   const root=new Element('main');const ui=render(root,{specs:armorySpecs,storageKey:'test'});
   const raidSize=find(root,e=>e.attributes['aria-label']==='10 players');
   raidSize.listeners.click();
@@ -195,8 +195,8 @@ test('auto-optimize evenly assigns every placeholder and preserves identity, rol
 
 test('Lock In saves an immutable account copy, freezes placements, and allows a separate editable draft',async()=>{
   const document={createElement:tag=>new Element(tag),createTextNode:text=>new Element('text',text)};
-  const storage=new Map();const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
-  const render=new Function('document','Option','localStorage','showSolsticeDialog','createCompositionPlan','compositionBuffs','compositionCapabilities','guildIcon','tablerIcon','return ('+renderRaidComposition.toString()+')')(document,class extends Element{constructor(text,value){super('option',text);this.value=String(value);}},localStorage,async()=>({}),createCompositionPlan,compositionBuffs,compositionCapabilities,()=>new Element('span'),()=>new Element('svg'));
+  const storage=new Map();const solsticeLocalPreferences={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+  const render=new Function('document','Option','solsticeLocalPreferences','showSolsticeDialog','createCompositionPlan','compositionBuffs','compositionCapabilities','guildIcon','tablerIcon','return ('+renderRaidComposition.toString()+')')(document,class extends Element{constructor(text,value){super('option',text);this.value=String(value);}},solsticeLocalPreferences,async()=>({}),createCompositionPlan,compositionBuffs,compositionCapabilities,()=>new Element('span'),()=>new Element('svg'));
   let saved;
   const request=async data=>data?{composition:saved={id:'saved-1',title:data.title,plan:structuredClone(data.plan)}}:{compositions:[]};
   const root=new Element('main');const ui=render(root,{specs:armorySpecs,request,storageKey:'locked-test'});

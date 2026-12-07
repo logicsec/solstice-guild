@@ -143,8 +143,8 @@ test('primary sidebar switches working teams, remembers selection and replaces t
   const document={createElement:tag=>new Element(tag)};
   const location={href:'https://solsticeguild.net/?tool=raid&view=raiding&team=team-a&section=report',search:'?tool=raid&view=raiding&team=team-a&section=report'};
   const history={pushState(a,b,url){location.href=String(url);location.search=new URL(url).search;}};
-  const stored=new Map();const localStorage={getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)};
-  const render=new Function('document','Option','location','history','localStorage','tablerIcon','guildIcon','raidTeamSummary','matchesGuildRosterFilter','return ('+renderRaidTeams.toString()+')')(document,class extends Element{constructor(text,value){super('option',text);this.value=String(value);}},location,history,localStorage,()=>new Element('svg'),()=>new Element('span'),raidTeamSummary,matchesGuildRosterFilter);
+  const stored=new Map();const solsticeLocalPreferences={getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)};
+  const render=new Function('document','Option','location','history','solsticeLocalPreferences','tablerIcon','guildIcon','raidTeamSummary','matchesGuildRosterFilter','return ('+renderRaidTeams.toString()+')')(document,class extends Element{constructor(text,value){super('option',text);this.value=String(value);}},location,history,solsticeLocalPreferences,()=>new Element('svg'),()=>new Element('span'),raidTeamSummary,matchesGuildRosterFilter);
   const teams=[{id:'team-a',name:'Team A',size:20,accent:'#7b70ef',canEdit:true},{id:'team-b',name:'Team B',size:20,accent:'#dba349',canEdit:true}];
   const request=async(path='')=>{
     const team=new URLSearchParams(path.slice(1)).get('team');
@@ -267,10 +267,10 @@ test('only creators see team deletion and confirmed deletion returns to the team
  const {renderRaidTeams}=await import('../src/raid-teams-client.js');
  const document={createElement:tag=>new Element(tag)},location={href:'https://solsticeguild.net/?tool=raid&view=raiding&team=team-a&section=settings',search:'?tool=raid&view=raiding&team=team-a&section=settings'};
  const history={pushState(a,b,url){location.href=String(url);location.search=new URL(url).search;}};
- const stored=new Map([['solstice-working-raid-team','team-a']]);const localStorage={getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value),removeItem:key=>stored.delete(key)};
+ const stored=new Map([['solstice-working-raid-team','team-a']]);const solsticeLocalPreferences={getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value),removeItem:key=>stored.delete(key)};
  let approved=false,deleted=false,deletions=0;
  const showSolsticeDialog=async({message})=>{assert.match(message,/Existing raid events will remain/);return approved?{}:null;};
- const render=new Function('document','Option','location','history','localStorage','showSolsticeDialog','tablerIcon','guildIcon','raidTeamSummary','matchesGuildRosterFilter','return ('+renderRaidTeams.toString()+')')(document,class extends Element{constructor(text,value){super('option',text);this.value=String(value);}},location,history,localStorage,showSolsticeDialog,()=>new Element('svg'),()=>new Element('span'),raidTeamSummary,matchesGuildRosterFilter);
+ const render=new Function('document','Option','location','history','solsticeLocalPreferences','showSolsticeDialog','tablerIcon','guildIcon','raidTeamSummary','matchesGuildRosterFilter','return ('+renderRaidTeams.toString()+')')(document,class extends Element{constructor(text,value){super('option',text);this.value=String(value);}},location,history,solsticeLocalPreferences,showSolsticeDialog,()=>new Element('svg'),()=>new Element('span'),raidTeamSummary,matchesGuildRosterFilter);
  const team={id:'team-a',name:'Team A',description:'',size:20,accent:'#56789a',canEdit:true,canManage:true,isOwner:false};
  const request=async(path='',input)=>{if(input?.action==='delete'){assert.equal(input.confirmName,'Team A');deleted=true;deletions++;return{ok:true};}return path.startsWith('?team=')?{team,roster:{characters:[]},members:[]}:{teams:deleted?[]:[team]};};
  const root=new Element('main');await render(root,{request,specs:{}});
