@@ -609,6 +609,13 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal(reviewed.readiness.access, 'Blocked');
   assert.equal(reviewed.readiness_note, 'Needs access');
   assert.equal(reviewed.member, undefined);
+  const profileReadiness = '/api/raid-characters?readiness=1&character=Astra+Mortis&class=Mage';
+  assert.equal((await send(profileReadiness)).status,401);
+  const profileReview = await (await send(profileReadiness,options)).json();
+  assert.deepEqual(profileReview.readiness,review.checks);
+  assert.equal(profileReview.readiness_note,review.note);
+  assert.ok(profileReview.editable.raid_id);
+  assert.equal((await (await send(profileReadiness+'&region=eu',options)).json()).reviewed_at,null);
   const otherRaidId = (await (await post('/api/raids', raidDraft)).json()).id;
   const otherRaid = '/api/raids/' + otherRaidId;
   const addSignup = db.prepare(`INSERT INTO raid_signups (raid_id, member, character, class_name, role, status)

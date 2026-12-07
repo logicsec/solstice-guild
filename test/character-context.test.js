@@ -18,12 +18,12 @@ test('embedded character sheet leaves the team page and navigation in place',()=
   const location={pathname:'/',href:'https://solsticeguild.net/?tool=raid&view=raiding&team=team-a'};
   const document={querySelector(){throw Error('Embedded sheet must not replace the page shell');},createTextNode:text=>new Element('text',text)};
   const make=(tag,text,cls)=>new Element(tag,text,cls);
-  const open=new Function('document','location','raidElement','tablerIcon','guildIcon','armorySpecs','return ('+openCharacterSheet.toString()+')')(document,location,make,()=>make('svg'),(kind,name)=>make(kind,name),{Warrior:[]});
+  const open=new Function('document','location','raidElement','tablerIcon','guildIcon','armorySpecs','guildRequest','return ('+openCharacterSheet.toString()+')')(document,location,make,()=>make('svg'),(kind,name)=>make(kind,name),{Warrior:[]},()=>new Promise(()=>{}));
   const target=make('div');let closed=0;
   open({character:'Manual Warrior',class_name:'Warrior'},null,false,{target,onClose:()=>closed++});
   assert.equal(target.children[0].className,'character-page-root');
   assert.equal(location.href,'https://solsticeguild.net/?tool=raid&view=raiding&team=team-a');
-  assert.ok(all(target).some(node=>node.textContent==='This character was added manually and has no linked Armory profile.'));
+  assert.ok(all(target).some(node=>node.textContent==='This character has no linked Armory profile.'));
   assert.ok(all(target).some(node=>node.tagName==='class' && node.textContent==='Warrior'));
   const first=target.children[0];
   all(target).find(node=>node.className==='character-refresh').listeners.click();

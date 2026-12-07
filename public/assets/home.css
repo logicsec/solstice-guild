@@ -2481,3 +2481,15 @@ body.guild-dashboard-active #raidPanel > .raid-content {
   .character-page-root .character-profile-hero .character-inspector-title { flex-wrap: wrap; }
   .character-inspector-title .character-header-freshness { width: 100%; justify-content: flex-start; }
 }
+
+.equipment-item-tooltip {
+  box-sizing: border-box; max-width: min(320px,calc(100vw - 16px)); padding: 11px 13px;
+  border: 1px solid #48474a; border-radius: 4px; background: #18181a; color: #f0f0ee;
+  box-shadow: 0 4px 14px #0009; line-height: 1.4; overflow-wrap: anywhere;
+}
+.equipment-item-tooltip > strong { display: block; margin-bottom: 4px; font-size: 14px; }
+.equipment-item-tooltip .tooltip-binding { color: #68cde1; }
+.equipment-item-tooltip .tooltip-bonus { color: #81df67; }
+.equipment-item-tooltip .tooltip-flavor { margin-top: 6px; color: #f4ce67; font-style: italic; }
+.equipment-item-tooltip .tooltip-durability { margin-top: 6px; color: #aaa8a4; }
+.equipment-item-tooltip .tooltip-requirement { margin-top: 8px; padding-top: 6px; border-top: 1px solid #464548; color: #f1ac58; }
