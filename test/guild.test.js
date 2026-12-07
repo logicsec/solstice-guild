@@ -447,7 +447,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((await post(eventsPath,raidEdit)).status,200);
   assert.match(await (await send(raidFlyerPath)).text(),/Updated raid night/);
   const savedEventSettings = JSON.parse(db.prepare('SELECT settings FROM raids WHERE id=?').get(inlineId).settings);
-  assert.deepEqual(savedEventSettings.team,{id:teamId,name:'Team A'});
+  assert.deepEqual(savedEventSettings.team,{id:teamId,name:'Team A',region:'us',ruleset:2});
   assert.equal(savedEventSettings.endsAt,null);
   const weeklyDates = [raidDraft.startsAt,new Date(Date.parse(raidDraft.startsAt)+7*86400000).toISOString()];
   const weeklyTeamRaid = await post('/api/raids',{...raidDraft,teamId,fromEvents:true,title:'Weekly team raid',dates:weeklyDates},member);
@@ -600,14 +600,32 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((await send(raid)).status,401);
   assert.equal((await post(raid,{action:'delete'},'')).status,401);
   assert.equal((await post(raid, { action: 'signup', character: 'Astra Mortis', className: 'Mage', role: 'Ranged DPS', status: 'Going' }, member)).status, 200);
-  const review = { action:'readiness', member:'31', character:'Astra Mortis', checks:{ access:'Blocked', gear:'Ready', enchants:'Not applicable', supplies:'Unreviewed' }, note:'Needs access' };
+  const review = { action:'readiness', member:'31', character:'Astra Mortis', className:'Mage', checks:{ access:'Blocked', gear:'Ready', enchants:'Not applicable', supplies:'Unreviewed' }, note:'Needs access' };
   assert.equal((await post(raid, review, member)).status, 403);
   assert.equal((await post(raid, {...review, character:'Former character'})).status, 409);
+  assert.equal((await post(raid, {...review, className:'Warrior'})).status, 409);
   assert.equal((await post(raid, review)).status, 200);
   const reviewed = (await (await send(raid, {headers:{Cookie:member}})).json()).roster[0];
   assert.equal(reviewed.readiness.access, 'Blocked');
   assert.equal(reviewed.readiness_note, 'Needs access');
   assert.equal(reviewed.member, undefined);
+  const otherRaidId = (await (await post('/api/raids', raidDraft)).json()).id;
+  const otherRaid = '/api/raids/' + otherRaidId;
+  const addSignup = db.prepare(`INSERT INTO raid_signups (raid_id, member, character, class_name, role, status)
+    VALUES (?, ?, ?, 'Mage', 'Ranged DPS', 'Going')`);
+  addSignup.run(otherRaidId, 'flyer:astra-mortis', 'astra mortis');
+  addSignup.run(otherRaidId, '31', 'Another Mage');
+  const otherRoster = (await (await send(otherRaid, options)).json()).roster;
+  const sameCharacter = otherRoster.find(row => row.member === 'flyer:astra-mortis');
+  assert.deepEqual(sameCharacter.readiness, review.checks);
+  assert.equal(sameCharacter.readiness_note, review.note);
+  assert.equal(sameCharacter.reviewed_at, reviewed.reviewed_at);
+  assert.deepEqual(otherRoster.find(row => row.member === '31').readiness, {});
+  const guestReview = {...review, member:sameCharacter.member, character:sameCharacter.character, note:'Checked from the other raid'};
+  assert.equal((await post(otherRaid, guestReview)).status, 200);
+  assert.equal((await (await send(raid, options)).json()).roster[0].readiness_note, guestReview.note);
+  assert.equal((await post(raid, review)).status, 200);
+  assert.equal((await post(otherRaid, {action:'delete'})).status, 200);
   const detail = await (await send(raid, options)).json();
   assert.equal(detail.roster[0].status, 'Pending');
   const pendingPublic = await send(reservesPath);
@@ -843,6 +861,34 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   db.close();
 });
 
+
+test('readiness migration preserves the latest review per character', () => {
+  const db = new DatabaseSync(':memory:');
+  const migrations = new URL('../migrations/', import.meta.url);
+  const migration = file => fs.readFileSync(new URL(file, migrations), 'utf8');
+  const readinessMigration = '0032_character_readiness.sql';
+  for (const file of fs.readdirSync(migrations).sort().filter(file => file < readinessMigration)) db.exec(migration(file));
+  db.exec("INSERT INTO raid_teams (id, owner, name, region, ruleset) VALUES ('eu-team', 'owner', 'EU team', 'eu', 1)");
+  const addRaid = db.prepare(`INSERT INTO raids (id, owner, title, starts_at, size, notes, settings)
+    VALUES (?, 'owner', 'Raid', '2026-12-20', 20, '', ?)`);
+  const addReview = db.prepare(`INSERT INTO raid_signups (raid_id, member, character, class_name, role, status, readiness, readiness_note, reviewed_at)
+    VALUES (?, ?, ?, 'Mage', 'Ranged DPS', 'Going', ?, ?, ?)`);
+  for (const id of ['first', 'second', 'third']) addRaid.run(id, '{}');
+  addRaid.run('europe', '{"team":{"id":"eu-team"}}');
+  addReview.run('first', 'member', 'Astra Mortis', '{"access":"Blocked"}', 'Earlier review', '2026-12-01T00:00:00.000Z');
+  addReview.run('second', 'flyer:astra-mortis', 'astra mortis', '{"access":"Ready"}', 'Latest review', '2026-12-02T00:00:00.000Z');
+  addReview.run('third', 'member', 'Astra Mortis', '{}', '', null);
+  addReview.run('europe', 'member', 'Astra Mortis', '{"access":"Blocked"}', 'EU review', '2026-12-03T00:00:00.000Z');
+  db.exec(migration(readinessMigration));
+  const reviews = db.prepare('SELECT region, ruleset, readiness, readiness_note FROM character_readiness ORDER BY region').all();
+  assert.deepEqual(reviews.map(row => Object.values(row)), [
+    ['eu', 1, '{"access":"Blocked"}', 'EU review'],
+    ['us', 2, '{"access":"Ready"}', 'Latest review'],
+  ]);
+  const {settings} = db.prepare("SELECT settings FROM raids WHERE id = 'europe'").get();
+  assert.deepEqual(JSON.parse(settings).team, {id:'eu-team', region:'eu', ruleset:1});
+  db.close();
+});
 
 test('preparation respects prerequisites, attendance and overlapping players', () => {
   const players = [

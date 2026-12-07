@@ -143,7 +143,7 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
     let team = null;
     if (input.teamId != null && input.teamId !== '') {
       if (typeof input.teamId !== 'string' || !/^[0-9a-f-]{36}$/.test(input.teamId)) return reply({error:'Choose a valid raid team.'},400);
-      team = await db.prepare('SELECT id,name FROM raid_teams WHERE id=?').bind(input.teamId).first();
+      team = await db.prepare('SELECT id,name,region,ruleset FROM raid_teams WHERE id=?').bind(input.teamId).first();
       if (!team) return reply({error:'Raid team not found. Refresh the team list and try again.'},404);
     }
     const composition=input.compositionId ? await ownedRaidComposition(db,user,input.compositionId) : null;
@@ -154,7 +154,7 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
     if (!groupPlan) return reply({ error: 'Check the planned characters and group sizes.' }, 400);
     const settings = {
       groupPlan,
-      ...(team ? {team:{id:team.id,name:team.name}} : {}),
+      ...(team ? {team} : {}),
       ...(composition ? {composition:{id:composition.id,title:composition.title,plan:composition.plan}} : {}),
       roles: input.slots ? roles : null, review: input.review === true, waitlist: input.waitlist === true,
       requirements: clean(input.requirements, 500), softReserve: reserve,
@@ -177,9 +177,16 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
   const organizer = raid.owner === user;
   if ((!post && url.searchParams.has('logs')) || (post && input.action === 'logs-link')) return raidLogs(env,raid,url,input,organizer,reply);
   const settings = JSON.parse(raid.settings || '{}');
+  const region = settings.team?.region ?? 'us';
+  const ruleset = settings.team?.ruleset ?? 2;
   if (!post) {
     if (url.searchParams.has('reserveHistory')) return reserveHistory(db,raid,user,url.searchParams.get('reserveHistory'),reply);
-    const signups = await db.prepare('SELECT member, character, class_name, role, status, flyer_spec, group_no, assignment, readiness, readiness_note, reviewed_at FROM raid_signups WHERE raid_id = ? ORDER BY character COLLATE NOCASE').bind(id).all();
+    const signups = await db.prepare(`SELECT s.member, s.character, s.class_name, s.role, s.status, s.flyer_spec, s.group_no, s.assignment,
+        r.readiness, COALESCE(r.readiness_note, '') AS readiness_note, r.reviewed_at
+      FROM raid_signups s
+      LEFT JOIN character_readiness r ON r.region = ? AND r.ruleset = ?
+        AND r.character = trim(s.character) AND r.class_name = s.class_name
+      WHERE s.raid_id = ? ORDER BY s.character COLLATE NOCASE`).bind(region, ruleset, id).all();
     const mine = signups.results.find(row => row.member === user);
     const participant = organizer || Boolean(mine);
     const profiles = participant && url.searchParams.has('armory') ? await linkedRosterProfiles(db,id) : new Map();
@@ -254,8 +261,14 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
     if (!member || !character || Object.values(checks).some(value => !readinessValues.includes(value))) {
       return reply({ error: 'Select a valid status for each check.' }, 400);
     }
-    const result = await db.prepare('UPDATE raid_signups SET readiness = ?, readiness_note = ?, reviewed_at = ? WHERE raid_id = ? AND member = ? AND character = ?')
-      .bind(JSON.stringify(checks), clean(input.note, 400), new Date().toISOString(), id, member, character).run();
+    const className = input.className ?? null;
+    const result = await db.prepare(`INSERT INTO character_readiness (region, ruleset, character, class_name, readiness, readiness_note, reviewed_at)
+      SELECT ?, ?, trim(s.character), s.class_name, ?, ?, ?
+      FROM raid_signups s JOIN raids ON raids.id = s.raid_id
+      WHERE s.raid_id = ? AND raids.owner = ? AND s.member = ? AND s.character = ? AND (? IS NULL OR s.class_name = ?)
+      ON CONFLICT (region, ruleset, character, class_name) DO UPDATE SET readiness = excluded.readiness,
+        readiness_note = excluded.readiness_note, reviewed_at = excluded.reviewed_at`)
+      .bind(region, ruleset, JSON.stringify(checks), clean(input.note, 400), new Date().toISOString(), id, user, member, character, className, className).run();
     if (!result.meta.changes) return reply({ error: 'This sign-up changed. Reopen the raid before reviewing.' }, 409);
     return reply({ ok: true });
   }
@@ -611,7 +624,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 <div class="raid-event-overview-main">
 <div id="raidGroupSummary" class="raid-card"><h3>Raid groups</h3><div id="raidGroups" class="raid-stats"></div></div>
 <div class="raid-card"><p class="eyebrow">Raid workspace</p><h3>Roster &amp; readiness</h3>
-<div id="readinessSummary" class="raid-stats"></div><p class="readiness-caption">Readiness is reviewed by the raid organizer. Counts cover players marked Going.</p>
+<div id="readinessSummary" class="raid-stats"></div><p class="readiness-caption">Character checks carry across raids. Counts cover players marked Going.</p>
 <div class="roster-filters"><label>Find a character<input id="rosterSearch" type="search" placeholder="Name or class"></label>
 <label>Role<select id="rosterRole"><option value="">All roles</option></select></label>
 <label>Readiness<select id="rosterReadiness"><option value="">All readiness</option><option>Ready</option><option>Blocked</option><option>Unreviewed</option></select></label>
@@ -2250,7 +2263,7 @@ function renderReadinessWorkspace(root,{event,roster}) {
 }
 
 function renderRosterWorkspace(root,{event,organizer,roster}) {
-  const note = raidElement('p','Readiness follows the selected raid character. Open a raider to inspect their readiness checks.','raid-card');
+  const note = raidElement('p','Character checks carry across raids. Open a raider to see their latest review.','raid-card');
   const columns = raidElement('div',null,'workspace-roster');
   const list = raidElement('section',null,'raid-card');
   const detail = raidElement('aside',null,'raid-card workspace-inspector');
@@ -2427,7 +2440,7 @@ function reviewCharacter(event, player, organizer, saveReview = update => change
   form.addEventListener('submit', async e => {
     e.preventDefault(); save.disabled = true; feedback.textContent = '';
     try {
-      await saveReview({action:'readiness',member:player.member,character:player.character,
+      await saveReview({action:'readiness',member:player.member,character:player.character,className:player.class_name,
         checks:Object.fromEntries(fields.map(([key,field]) => [key,field.value])),note:note.value});
     } catch (error) { feedback.textContent = error.message; }
     finally { save.disabled = false; }
