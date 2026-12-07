@@ -32,7 +32,7 @@ import { changePrep, prepTasks, prepCategories, schedulePrep } from './prep.js';
 import { renderTonight } from './tonight.js';
 import { attachCharacterTooltip, characterIcons, openCharacterSheet, professionIcon, renderArmory, renderArmoryConfirmation, renderArmoryProfile, renderCharacterTalents, renderCharacterAchievements, renderCharacterLifetime, renderCharacterReputations, characterSectionIcon } from './armory-client.js';
 import { articleImagePage } from './article-images.js';
-import { articlePage, canEditArticles, cmsPage, publicEventPage, publicHome, publicRaidPage, solsticeFavicon, solsticeLockup, solsticeMark } from './home.js';
+import { articlePage, canEditArticles, cmsPage, publicEventPage, publicHome, publicRaidPage, publicTerms, termsLink, solsticeFavicon, solsticeLockup, solsticeMark } from './home.js';
 import { authReady, discordAuth, renewSession, sameOriginWrite, sessionFor } from './auth.js';
 
 const auctionCategories = [
@@ -677,13 +677,14 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </div>
 </div></section>
 <footer id="marketFooter"><a href="https://ahledger.com">Prices from AHledger</a> · Player-submitted scans · Feed checked every 10 minutes while open</footer>
+<footer id="guildTermsFooter">${termsLink}</footer>
 <dialog id="detail"><form method="dialog"><button aria-label="Close details">Close</button></form><h2 id="detailTitle"></h2><div id="detailBody"></div></dialog>
 <script>
 const sharedToolMain = document.querySelector('#raidPanel > .raid-content');
 const sharedRaidContent = document.createElement('div');sharedRaidContent.id = 'sharedRaidContent';
 sharedRaidContent.append(...[...sharedToolMain.children].filter(node=>!node.classList.contains('planner-page')));
 sharedToolMain.append(sharedRaidContent);
-for (const id of ['marketHero','auctionPanel','professionPanel','marketFooter']) sharedToolMain.append(document.getElementById(id));
+for (const id of ['marketHero','auctionPanel','professionPanel','marketFooter','guildTermsFooter']) sharedToolMain.append(document.getElementById(id));
 const byId = id => document.getElementById(id);
 const rows = byId('rows');
 const status = byId('status');
@@ -3143,6 +3144,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname } = url;
+    if (pathname === '/terms' || pathname === '/terms/') return publicTerms(request.method);
     if (!authReady(env)) return new Response('Configure Discord and D1 before opening the guild site.', { status: 503 });
     if (pathname.startsWith('/auth/')) {
       try { return await discordAuth(request, env, url); }
