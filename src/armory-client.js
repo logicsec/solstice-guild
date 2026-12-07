@@ -372,22 +372,26 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
 
   const level = raidElement('span',undefined,'character-banner-level');
   function setLevel(value) {
-    level.textContent = value == null ? '' : 'Lvl '+value;
+    level.textContent = value == null ? '' : 'Level '+value;
     level.hidden = value == null;
     if (value != null) level.setAttribute('aria-label','Level '+value);
   }
   setLevel(player.level);
-  const headerModel = raidElement('div',null,'character-header-model');
-  const badges = raidElement('div',null,'character-header-badges');
-  const rulesetBadge = raidElement('span',player.ruleset || 'Normal');
-  badges.append(raidElement('span','Warcraft Forever'),rulesetBadge);
-  identity.prepend(raidElement('p','Alliance Guild','eyebrow'),badges);
+  const classArt = raidElement('div',null,'character-banner-art');
+  function showClass(className) {
+    classArt.setAttribute('data-wow-class',className || '');
+    classArt.replaceChildren(Object.hasOwn(armorySpecs,className)
+      ? guildIcon('class',className) : tablerIcon('shield'));
+  }
+  showClass(player.class_name);
+  identity.prepend(raidElement('p','Solstice Guild','eyebrow'));
   title.append(level);
   const freshness = raidElement('div',null,'character-header-freshness');
-  const freshnessText = raidElement('span','Loading Armory…');
+  const freshnessText = raidElement('span',player.armorySlug ? 'Loading Armory…' : '');
   const refreshButton = raidElement('button',null,'character-refresh');refreshButton.append(tablerIcon('refresh'),document.createTextNode('Refresh'));refreshButton.type='button';refreshButton.addEventListener('click',()=>target ? openCharacterSheet(player,event,organizer,{target,onClose}) : location.reload());
-  freshness.append(freshnessText,refreshButton);identity.append(freshness);
-  heading.append(headerModel,identity);
+  freshness.append(freshnessText,refreshButton);
+  heading.append(classArt,identity);
+  heading.append(freshness);
   const header = raidElement('header',null,'character-profile-hero guild-page-heading');
   const inner = raidElement('div',null,'character-profile-grid');
   const info = raidElement('div',null,'character-profile-info');
@@ -478,6 +482,27 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   }
   dialog.append(header);
   if (player.armorySlug) {
+    const shortcuts = raidElement('nav',null,'character-section-shortcuts');
+    shortcuts.setAttribute('aria-label','Character sections');
+    for (const {section,panel} of panels.slice(0,5)) {
+      const label = panel.getAttribute('aria-label');
+      const link = raidElement('a');
+      link.href = '#'+section.id;
+      link.append(characterSectionIcon(label),document.createTextNode(label === 'Gear' ? 'Equipment' : label));
+      const current = location.hash ? location.hash === link.hash : (new URLSearchParams(location.search).get('tab') || 'gear') === label.toLowerCase();
+      if (current) link.setAttribute('aria-current','location');
+      link.addEventListener('click',e=>{
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        loadSection(panel);
+        section.scrollIntoView({block:'start'});
+        for (const sibling of shortcuts.children) sibling.removeAttribute('aria-current');
+        link.setAttribute('aria-current','location');
+        if (!target) history.replaceState(history.state,'',link.hash);
+      });
+      shortcuts.append(link);
+    }
+    header.append(shortcuts);
     const pageLayout = raidElement('div',null,'character-page-layout');
     const pageContent = raidElement('div',null,'character-page-content');
     pageContent.append(...panels.map(({section})=>section));
@@ -567,18 +592,12 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
     const requested = params.get('tab');
     const target = panels.find(({section,panel})=>location.hash === '#'+section.id || requested && panel.getAttribute('aria-label').toLowerCase() === (requested === 'stats' ? 'gear' : ['journey','lifetime'].includes(requested) ? 'activity' : requested));
     if (target) requestAnimationFrame(()=>target.section.scrollIntoView({block:'start'}));
-    const meta = identity.querySelector('.inspector-meta');
-    meta.textContent = [player.spec,[character.race,character.className || player.class_name].filter(Boolean).join(' '),
-      character.guild && '<'+character.guild+'>'].filter(Boolean).join(' · ');
-    rulesetBadge.textContent = character.ruleset || 'Normal';
-    freshnessText.textContent = ['Item level '+(character.itemLevel ?? '—'),character.lastLogin ? 'Last seen '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(character.lastLogin)) : null,'Updated just now'].filter(Boolean).join(' · ');
+    const className = character.className || player.class_name;
+    showClass(className);
+    identity.querySelector('.inspector-meta').textContent = [[player.spec,className].filter(Boolean).join(' '),character.race,character.guild].filter(Boolean).join(' · ');
+    freshnessText.textContent = [character.itemLevel != null ? 'Item level '+character.itemLevel : null,
+      character.lastLogin ? 'Last seen '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(character.lastLogin)) : null].filter(Boolean).join(' · ');
     if (character.level != null) setLevel(character.level);
-    const thumbnail = character.render || character.portrait;
-    if (thumbnail) {
-      const image = raidElement('img');image.src=thumbnail;image.alt=character.name+' character render';
-      if (character.render && character.renderStyle === 'main-raw') image.className = 'character-model-raw';
-      image.addEventListener('error',()=>{image.remove();headerModel.textContent=character.className || '';},{once:true});headerModel.replaceChildren(image);
-    }
     if (!evidence) return;
     const gear = character.gear;
     const stats = raidElement('div',null,'raid-stats');
