@@ -114,13 +114,32 @@ export function renderArmoryProfile(character) {
         equipped.delete(key);
       }
     }
+    const weapons = raidElement('div',null,'character-weapons');
     for (const [key,label] of weaponSlots) {
-      const item = equipped.get(key);
-      if (item) appendSlot(key === 'RANGED' ? right : left,label,item);
+      const box = raidElement('div',null,'equipment-weapon');
+      box.append(raidElement('strong',label));
+      appendSlot(box,label,equipped.get(key));
+      weapons.append(box);
       equipped.delete(key);
     }
     for (const item of equipped.values()) appendSlot(right,item.slot,item);
-    sheet.append(left,right);
+    sheet.append(left);
+    const model = character.render || character.portrait;
+    if (model) {
+      const showcase = raidElement('div',null,'character-showcase');
+      const image = raidElement('img');
+      image.alt = character.name;
+      image.src = model;
+      if (character.renderStyle === 'main-raw') image.className = 'character-model-raw';
+      image.addEventListener('error',()=>{
+        showcase.remove();
+        sheet.classList.remove('equipment-with-model');
+      },{once:true});
+      showcase.append(image);
+      sheet.classList.add('equipment-with-model');
+      sheet.append(showcase);
+    }
+    sheet.append(right,weapons);
   } else sheet.append(raidElement('p','No equipment data available.'));
   const overview = raidElement('section',null,'profile-overview');
   const facts = raidElement('div',null,'raid-stats');
