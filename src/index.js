@@ -490,7 +490,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 <script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
-<link rel="stylesheet" href="/assets/home.css?v=solstice-equipment-tooltips"><link rel="stylesheet" href="/assets/theme.css?v=solstice-roster-link-status" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-roster-link-status&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-equipment-tooltips"><link rel="stylesheet" href="/assets/theme.css?v=solstice-tooltip-cards" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-tooltip-cards&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
@@ -2172,6 +2172,27 @@ function decorateCardHeaders() {
 decorateCardHeaders();
 function liftItemTooltips() {
   for (const tooltip of document.querySelectorAll('.wowhead-tooltip')) {
+    for (const cell of tooltip.querySelectorAll('td')) {
+      for (const node of Array.from(cell.childNodes)) {
+        if (node.nodeType !== Node.TEXT_NODE) continue;
+        const value = node.textContent.trim();
+        const kind = /^Binds? (when|on) |^Soulbound$/i.test(value) ? 'binding'
+          : /^Durability /i.test(value) ? 'durability' : /^Requires Level/i.test(value) ? 'requirement' : '';
+        if (!kind) continue;
+        const line = document.createElement('span');
+        line.className = 'tooltip-'+kind;
+        node.before(line);
+        line.append(node);
+        if (kind === 'requirement') {
+          while (line.nextSibling && [Node.TEXT_NODE,Node.COMMENT_NODE].includes(line.nextSibling.nodeType)) line.append(line.nextSibling);
+          if (line.nextSibling?.nodeName === 'BR') line.nextSibling.remove();
+          cell.append(line);
+        }
+      }
+    }
+    for (const span of tooltip.querySelectorAll('span:not([class])')) {
+      if (/^[+-]\d/.test(span.textContent.trim())) span.classList.add('tooltip-bonus');
+    }
     if (tooltip.parentElement !== document.body && !tooltip.closest('.wowhead-tooltip-screen')) document.body.append(tooltip);
   }
 }
