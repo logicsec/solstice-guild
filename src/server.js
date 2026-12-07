@@ -50,7 +50,7 @@ const server = createServer(async (req, res) => {
     const asset = assets.get(url.pathname);
     if (asset && (req.method === 'GET' || req.method === 'HEAD')) {
       res.setHeader('Content-Type', asset[1]);
-      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.setHeader('Cache-Control', asset[0].endsWith('.css') ? 'public, no-cache' : 'public, max-age=3600');
       if (req.method === 'HEAD') res.end();
       else await pipeline(createReadStream(new URL('../public/assets/' + asset[0], import.meta.url)), res);
       return;
