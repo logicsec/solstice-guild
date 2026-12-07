@@ -967,6 +967,8 @@ body:has(> :is(.editor,.chronicle-article)) .site-header .discord { background: 
 .character-raid-review form { float: none; }
 .guild-app .character-raid-review .readiness-checks { grid-template-columns: repeat(auto-fit,minmax(min(175px,100%),1fr)); }
 .character-raid-review .readiness-checks > * { margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--container); }
+.guild-app .character-raid-review .readiness-checks > label { display: flex; flex-direction: column; }
+.guild-app .character-raid-review .readiness-checks > label > small { flex: 1; }
 .character-raid-review .readiness-checks small { display: block; font-weight: 400; }
 .raid-review-actions { display: grid; gap: 8px; }
 .raid-review-actions label { margin: 0; }
