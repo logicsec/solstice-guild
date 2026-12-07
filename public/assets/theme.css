@@ -379,11 +379,33 @@ body.guild-app #raidPanel > .raid-content {
 /* Match the rest of the navigation while linking to the public homepage. */
 .guild-app .raid-sidebar #raidMenu > .guild-home-link { display:flex; align-items:center; gap:10px; min-height:36px; box-sizing:border-box; padding:8px 10px; font-size:13px; text-decoration:none; }
 /* Third-party item tooltips live above scrolling tables and their sticky rows. */
-body.guild-app .wowhead-tooltip { z-index:2147483000!important; max-width:min(400px,calc(100vw - 24px))!important; overflow:visible!important; padding:10px; box-sizing:border-box; background:#080d1b; color:#fff; border:1px solid #526071; border-radius:6px; box-shadow:0 8px 24px #0009; font:12px/1.35 var(--site-font); }
-body.guild-app .wowhead-tooltip table { width:auto!important; max-width:100%; border-collapse:collapse; white-space:normal; text-align:left; font-variant-numeric:normal; }
-body.guild-app .wowhead-tooltip :is(tbody,tr,td,th) { background-color:transparent!important; border:0; }
-body.guild-app .wowhead-tooltip :is(td,th) { position:static; padding:0; white-space:normal; text-align:left; }
+body.guild-app :is(.character-item-tooltip,.wowhead-tooltip) {
+  box-sizing:border-box; max-width:min(320px,calc(100vw - 16px))!important;
+  padding:11px 13px; border:1px solid #48474a; border-radius:4px;
+  background:#18181a; color:#f0f0ee; box-shadow:0 4px 14px #0009;
+  font:12px/1.4 var(--site-font); text-align:left; overflow-wrap:anywhere;
+}
+body.guild-app .wowhead-tooltip { z-index:2147483000!important; overflow:visible!important; }
+body.guild-app .wowhead-tooltip table { width:100%!important; max-width:100%; border-collapse:collapse; white-space:normal!important; text-align:left; font:inherit; }
+body.guild-app .wowhead-tooltip :is(tbody,tr,td,th) { background:transparent!important; border:0!important; box-shadow:none; }
+body.guild-app .wowhead-tooltip :is(td,th) { position:static; padding:0!important; white-space:normal!important; text-align:left; font:inherit; }
+body.guild-app .wowhead-tooltip th:not(:empty) { padding-inline-start:8px!important; text-align:right; }
+body.guild-app .wowhead-tooltip > table > tbody > tr > th { display:none; }
+body.guild-app .wowhead-tooltip .whtt-tooltip-icon { display:none!important; }
 body.guild-app .wowhead-tooltip-screen { z-index:2147482999!important; }
+body.guild-app .wowhead-tooltip :is(td,th) a { text-decoration:none; }
+body.guild-app .wowhead-tooltip td > b:first-of-type { font-size:14px; }
+body.guild-app .wowhead-tooltip b.q2 { color:var(--theme-success-text-emphasis)!important; }
+body.guild-app .wowhead-tooltip b.q3 { color:#7ba7df!important; }
+body.guild-app .wowhead-tooltip b.q4 { color:var(--theme-purple-text-emphasis)!important; }
+body.guild-app .wowhead-tooltip b:is(.q5,.q6) { color:var(--theme-warning-text-emphasis)!important; }
+body.guild-app .wowhead-tooltip .q { color:#f9bf59!important; }
+body.guild-app .wowhead-tooltip :is(.q2,.tooltip-bonus):not(b) { color:#81df67!important; }
+body.guild-app .wowhead-tooltip .tooltip-binding { color:#68cde1; }
+body.guild-app .wowhead-tooltip .tooltip-durability { color:#aaa8a4; }
+body.guild-app .wowhead-tooltip .tooltip-requirement { display:block; margin-top:8px; padding-top:6px; border-top:1px solid #464548; color:#f1ac58; }
+body.guild-app .wowhead-tooltip .q i { color:#f4ce67; }
+body.guild-app .character-item-tooltip > strong { display:block; margin-bottom:4px; font-size:14px; }
 
 /* Full-width welcome heading; roster and overview start together below it. */
 .guild-app #raidList .guild-dashboard-layout > .guild-dashboard-hero { grid-column:1/-1; grid-template-columns:minmax(0,1fr); min-height:190px; padding:28px 0; margin:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
