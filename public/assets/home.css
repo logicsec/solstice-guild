@@ -2166,7 +2166,7 @@ body.character-page-active .character-page-root { min-width: 0; }
 .character-equipment-card .character-slot-icon { flex-basis: 32px; height: 32px; border-radius: 2px; }
 .character-equipment-card .character-slot-copy strong { font-size: 12px; }
 .character-equipment-card .character-slot-copy small { font-size: 11px; }
-.character-equipment-card :is(.character-item-level,.character-slot-enchant) { display: none; }
+.character-equipment-card .character-item-level { display: none; }
 .character-equipment-layout { grid-template-columns: minmax(0,2fr) minmax(250px,1fr); align-items: stretch; gap: 20px; }
 .character-gear-stats { max-height: none; overflow: visible; }
 .character-compact-stats { padding: 14px; }
@@ -2415,4 +2415,17 @@ body.guild-dashboard-active #raidPanel > .raid-content {
 .team-schedule-events details { margin-top: 12px; }
 @media (max-width: 600px) {
   .guild-calendar-cell { min-height: 72px; padding: 28px 3px 4px; }
+}
+
+.character-page-root .character-equipment-card .equipment-with-model { grid-template-columns: minmax(0,1fr) minmax(0,.9fr) minmax(0,1fr); }
+.character-equipment-card { container-type: inline-size; }
+.character-equipment-card .character-sheet { max-width: 960px; margin-inline: auto; }
+.character-equipment-card .equipment-weapon { padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
+.equipment-weapon > strong { display: block; color: var(--muted); font-size: 11px; }
+.character-page-root .equipment-weapon .character-slot-copy { display: block; }
+@container (max-width: 620px) {
+  .character-page-root .character-equipment-card .character-sheet { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .character-equipment-card .equipment-with-model .character-showcase { grid-column: 1/-1; grid-row: 1; height: 200px; min-height: 0; }
+  .character-page-root .character-equipment-card .character-weapons { gap: 4px; }
+  .equipment-weapon .character-slot-button, .equipment-weapon .character-slot-empty { flex-direction: column; }
 }
