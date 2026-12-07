@@ -1,3 +1,4 @@
+import { auctionBrowse } from './auction-browse.js';
 import { showSolsticeDialog } from '../public/assets/solstice-dialog.js';
 import { matchesGuildRosterFilter } from './guild-roster-filters.js';
 import { raidTeamsApi, guildRoster, guildRosterProfessions } from './raid-teams-api.js';
@@ -691,48 +692,16 @@ const auctionCategories = ${JSON.stringify(auctionCategories)};
 const sidebarCategories = [
   ['', 'All categories'], ['weapon', 'Weapons'], ['armor', 'Armor'],
   ['container', 'Containers'], ['consumable', 'Consumables'], ['trade-goods', 'Trade Goods'],
-  ['ammo', 'Ammo'], ['recipe', 'Recipes'], ['quest', 'Quest Items'], ['miscellaneous', 'Miscellaneous'],
+  ['projectile', 'Projectiles'], ['recipe', 'Recipes'], ['quest', 'Quest Items'], ['miscellaneous', 'Miscellaneous'], ['wow-token','WoW Token'],
 ];
-const standardSubcategories = {
-  weapon: ['One-Handed', 'Two-Handed', 'Ranged', 'Miscellaneous'],
-  armor: ['Cloth', 'Leather', 'Mail', 'Plate', 'Shields', 'Librams', 'Idols', 'Totems', 'Miscellaneous'],
-  container: ['Bags', 'Soul Bags', 'Herb Bags', 'Enchanting Bags', 'Engineering Bags', 'Gem Bags', 'Mining Bags', 'Leatherworking Bags'],
-  consumable: ['Food & Drink', 'Potions', 'Elixirs', 'Flasks', 'Scrolls', 'Bandages', 'Item Enhancements', 'Other'],
-  'trade-goods': ['Cloth', 'Leather', 'Metal & Stone', 'Herbs', 'Enchanting', 'Cooking', 'Elemental', 'Parts', 'Explosives', 'Devices', 'Gems', 'Other'],
-  ammo: ['Arrows', 'Bullets', 'Quivers', 'Ammo Pouches'],
-  recipe: ['Alchemy', 'Blacksmithing', 'Cooking', 'Enchanting', 'Engineering', 'First Aid', 'Fishing', 'Leatherworking', 'Tailoring', 'Books'],
-  miscellaneous: ['Junk', 'Reagents', 'Companion Pets', 'Holiday', 'Mounts', 'Other'],
-};
-
-function auctionSubclass(categoryId, title, slot) {
-  if (categoryId === 'weapon') {
-    const kind = (title ?? '').toLowerCase();
-    if (/fishing|miscellaneous/.test(kind)) return 'Miscellaneous';
-    if (/^ranged|^thrown/i.test(slot ?? '') || /bow|gun|wand|thrown/.test(kind)) return 'Ranged';
-    if (slot === 'TWOHWEAPON' || /two.hand|staff|stave|polearm/.test(kind)) return 'Two-Handed';
-    if (/^WEAPON/.test(slot ?? '') || /one.hand|dagger|fist|warglaive/.test(kind)) return 'One-Handed';
-    return title ? 'Miscellaneous' : null;
-  }
-  if (categoryId === 'reagent') return 'Reagents';
-  if (categoryId === 'key' || categoryId === 'wow-token') return 'Other';
-  if (!title) return null;
-  const aliases = {
-    bag: 'Bags', potion: 'Potions', elixir: 'Elixirs', flask: 'Flasks', scroll: 'Scrolls',
-    bandage: 'Bandages', shield: 'Shields', libram: 'Librams', idol: 'Idols', totem: 'Totems',
-    arrow: 'Arrows', bullet: 'Bullets', quiver: 'Quivers', 'ammo pouch': 'Ammo Pouches',
-    book: 'Books', mount: 'Mounts', 'companion pet': 'Companion Pets',
-    'food and drink': 'Food & Drink', 'metal and stone': 'Metal & Stone',
-  };
-  const lower = title.toLowerCase();
-  const group = categoryId === 'projectile' || categoryId === 'quiver' ? 'ammo' : categoryId;
-  return standardSubcategories[group]?.find(value => value.toLowerCase() === lower) ??
-    (Object.hasOwn(aliases, lower) ? aliases[lower] : title);
-}
-
+const browse = (${auctionBrowse.toString()})();
+const itemLeaves = new Map();
+const catalogBranches = new Map();
+let selectedLeaf = '';
 let selectedCategory = '';
 let selectedSubclass = '';
 const categoryGroups = new Map();
-const categoryIcons = {'':'layout-dashboard',weapon:'swords',armor:'shield',container:'package',consumable:'flask','trade-goods':'hammer',ammo:'target',recipe:'book',quest:'script',miscellaneous:'sparkles'};
+const categoryIcons = {'':'layout-dashboard',weapon:'swords',armor:'shield',container:'package',consumable:'flask','trade-goods':'hammer',projectile:'target','wow-token':'coins',recipe:'book',quest:'script',miscellaneous:'sparkles'};
 for (const [id, title] of sidebarCategories) {
   const group = document.createElement('div');
   group.className = 'category-group';
@@ -743,6 +712,7 @@ for (const [id, title] of sidebarCategories) {
   const children = document.createElement('div');
   children.className = 'subcategory-list';
   button.addEventListener('click', () => {
+    selectedLeaf = '';
     selectedCategory = id;
     selectedSubclass = '';
     renderCategories();
@@ -755,18 +725,9 @@ for (const [id, title] of sidebarCategories) {
 }
 
 function renderCategories() {
-  const found = new Map();
-  for (const item of items) {
-    const parent = listingCategory(item.id);
-    const subclass = itemSubcategories.get(item.id);
-    if (!parent || !subclass) continue;
-    if (!found.has(parent)) found.set(parent, new Set());
-    found.get(parent).add(subclass);
-  }
   for (const [id, { group, button, children }] of categoryGroups) {
-    const standard = standardSubcategories[id] ?? [];
-    const additional = [...(found.get(id) ?? [])].filter(value => !standard.includes(value)).sort((a, b) => a.localeCompare(b));
-    const options = [...standard, ...additional];
+    const fixed = Object.keys(browse.tree[id] || {});
+    const options = [...new Set([...fixed,...[...(catalogBranches.get(id) || [])].sort((a,b)=>a.localeCompare(b))])];
     const open = selectedCategory === id && options.length > 0;
     if (options.length) button.setAttribute('aria-expanded', String(open));
     group.setAttribute('aria-expanded', String(open));
@@ -777,24 +738,41 @@ function renderCategories() {
       const option = document.createElement('button');
       option.type = 'button';
       option.textContent = subclass;
-      option.setAttribute('aria-pressed', String(selectedSubclass === subclass));
+      option.setAttribute('aria-pressed', String(selectedSubclass === subclass && !selectedLeaf));
       option.addEventListener('click', () => {
         selectedSubclass = subclass;
-        for (const sibling of children.children) sibling.setAttribute('aria-pressed', String(sibling === option));
-        button.setAttribute('aria-pressed', 'false');
+        selectedLeaf = '';
+        renderCategories();
         pageIndex = 0;
         render();
       });
       children.append(option);
+      const leaves = browse.tree[id]?.[subclass];
+      if (!leaves?.length) continue;
+      option.setAttribute('aria-expanded',String(selectedSubclass === subclass));
+      if (selectedSubclass !== subclass) continue;
+      const nested = document.createElement('div');
+      nested.className = 'subcategory-list';
+      for (const leaf of leaves) {
+        const entry = document.createElement('button');
+        entry.type = 'button';
+        entry.textContent = leaf;
+        entry.setAttribute('aria-pressed',String(selectedLeaf === leaf));
+        entry.addEventListener('click',()=>{
+          selectedLeaf = leaf;
+          pageIndex = 0;
+          renderCategories();
+          render();
+        });
+        nested.append(entry);
+      }
+      children.append(nested);
     }
   }
 }
 
 function listingCategory(itemId) {
-  const catalogCategory = itemCategories.get(itemId);
-  if (catalogCategory === 'projectile' || catalogCategory === 'quiver') return 'ammo';
-  if (['key', 'reagent', 'wow-token'].includes(catalogCategory)) return 'miscellaneous';
-  return catalogCategory;
+  return itemCategories.get(itemId);
 }
 const format = new Intl.NumberFormat();
 const pageSize = 40;
@@ -1362,6 +1340,7 @@ function render() {
   const matches = items.filter(item =>
     (!selectedCategory || listingCategory(item.id) === selectedCategory) &&
     (!selectedSubclass || itemSubcategories.get(item.id) === selectedSubclass) &&
+    (!selectedLeaf || itemLeaves.get(item.id) === selectedLeaf) &&
     (!search || String(item.id) === search || label(item.id).toLowerCase().includes(search)));
   matches.sort((a, b) => {
     if (sort.value === 'min') return (a.min ?? Infinity) - (b.min ?? Infinity);
@@ -1425,13 +1404,18 @@ function setCatalogItem(id, name, categoryId, record = {}) {
     ? subclass.trim()
     : subclass != null ? subclassNames[categoryId]?.[Number(subclass)] : null;
   const slot = record.inventoryType ?? record.inventory_type ?? record.slot;
-  const group = auctionSubclass(categoryId, title, slot);
-  if (group) itemSubcategories.set(id, group);
+  const [parent,group,leaf] = browse.path(categoryId,title,slot);
+  if (group) {
+    if (!catalogBranches.has(parent)) catalogBranches.set(parent,new Set());
+    catalogBranches.get(parent).add(group);
+  }
+  itemSubcategories.set(id,group);
+  itemLeaves.set(id,leaf);
   const icon = catalogIconUrl(record.icon);
   if (icon) itemIcons.set(id, icon);
   if (typeof record.quality === 'string') itemQualities.set(id, record.quality);
   names.set(id, name);
-  itemCategories.set(id, categoryId);
+  itemCategories.set(id, parent);
 }
 
 function collectNames(value, categoryId) {
