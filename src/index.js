@@ -496,6 +496,12 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 #auctionFilters input[type=checkbox]{width:auto;min-width:0;flex:none;accent-color:var(--accent)}
 #auctionFilters input[type=number]{display:block;min-width:0;width:100%;box-sizing:border-box}
 @media(max-width:640px){#searchForm{position:relative}#auctionFilters{position:static}#auctionFilters .auction-filter-menu{inset:auto 8px auto auto;top:100%}}
+
+.guild-app #auctionResultsScroll th button { display:inline-flex; align-items:center; justify-content:inherit; padding:4px 0; min-height:0; background:transparent; color:inherit; border:0; box-shadow:none; font:inherit; letter-spacing:inherit; text-transform:inherit; cursor:pointer; }
+.guild-app #auctionResultsScroll th button:hover,.guild-app #auctionResultsScroll th[aria-sort] button { color:var(--accent); }
+#auctionResultsScroll th[aria-sort] button::after { content:''; margin-left:4px; border:4px solid transparent; }
+#auctionResultsScroll th[aria-sort=ascending] button::after { border-top:0; border-bottom-color:currentColor; }
+#auctionResultsScroll th[aria-sort=descending] button::after { border-bottom:0; border-top-color:currentColor; }
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 <script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
@@ -514,7 +520,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 <fieldset><legend>Rarity</legend><div class="auction-rarities"><label><input type="checkbox" name="auctionQuality" value="POOR"><span style="color:#aaa">Poor</span></label><label><input type="checkbox" name="auctionQuality" value="COMMON"><span style="color:#fff">Common</span></label><label><input type="checkbox" name="auctionQuality" value="UNCOMMON"><span style="color:#83df71">Uncommon</span></label><label><input type="checkbox" name="auctionQuality" value="RARE"><span style="color:#7ba7df">Rare</span></label><label><input type="checkbox" name="auctionQuality" value="EPIC"><span style="color:#c49aef">Epic</span></label><label><input type="checkbox" name="auctionQuality" value="LEGENDARY"><span style="color:#ffad58">Legendary</span></label><label><input type="checkbox" name="auctionQuality" value="ARTIFACT"><span style="color:#ebcf94">Artifact</span></label><label><input type="checkbox" name="auctionQuality" value="HEIRLOOM"><span style="color:#83d8db">Heirloom</span></label></div></fieldset>
 <fieldset><legend>Required level</legend><div class="auction-level-range"><label>Min<input type="number" min="0" step="1" id="auctionMinLevel"></label><label>Max<input type="number" min="0" step="1" id="auctionMaxLevel"></label></div></fieldset>
 <label><input type="checkbox" id="auctionExact"> Exact item name</label>
-<label for="sort">Sort by</label><select id="sort"><option value="name">Item name</option><option value="min">Lowest buyout</option><option value="quantity">Most units</option><option value="discount">Biggest discount vs. 30d</option></select>
+<label for="sort">Sort by</label><select id="sort"><option value="name-asc">Item · A–Z</option><option value="name-desc">Item · Z–A</option><option value="min-asc">Lowest buyout · low to high</option><option value="min-desc">Lowest buyout · high to low</option><option value="median-asc">Scan median · low to high</option><option value="median-desc">Scan median · high to low</option><option value="week-asc">7-day median · low to high</option><option value="week-desc">7-day median · high to low</option><option value="month-asc">30-day median · low to high</option><option value="month-desc">30-day median · high to low</option><option value="quantity-asc">Units listed · low to high</option><option value="quantity-desc">Units listed · high to low</option><option value="discount-desc">Biggest discount vs. 30d</option></select>
 <button type="button" id="clearAuctionFilters">Clear filters</button></div></details>
 <button type="submit" class="search-button">Search</button>
 <button type="button" id="marketDealsToggle" aria-pressed="false" aria-controls="marketDeals">Market Deals</button>
@@ -581,7 +587,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </aside>
 <div class="results">
 <p class="status" id="status" role="status">Loading the market feed…</p>
-<div id="auctionResultsScroll" class="scroll market-scroll" tabindex="0" role="region" aria-label="Auction House results"><table><thead><tr><th scope="col">Item</th><th scope="col">Lowest buyout</th><th scope="col">Scan median</th><th scope="col">7-day median</th><th scope="col">30-day median</th><th scope="col">Units listed</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="auctionResultsScroll" class="scroll market-scroll" tabindex="0" role="region" aria-label="Auction House results"><table><thead><tr><th scope="col"><button type="button" data-auction-sort="name">Item</button></th><th scope="col"><button type="button" data-auction-sort="min">Lowest buyout</button></th><th scope="col"><button type="button" data-auction-sort="median">Scan median</button></th><th scope="col"><button type="button" data-auction-sort="week">7-day median</button></th><th scope="col"><button type="button" data-auction-sort="month">30-day median</button></th><th scope="col"><button type="button" data-auction-sort="quantity">Units listed</button></th></tr></thead><tbody id="rows"></tbody></table></div>
 <div class="pager"><button id="previous">Previous</button><small id="count"></small><button id="next">Next</button></div>
 </div></div>
 </section>
@@ -683,6 +689,7 @@ const rows = byId('rows');
 const status = byId('status');
 const query = byId('query');
 const sort = byId('sort');
+const auctionSortHeaders = [...document.querySelectorAll('[data-auction-sort]')];
 const detail = byId('detail');
 const names = new Map();
 const itemIcons = new Map();
@@ -1366,11 +1373,19 @@ function render() {
     (!Number.isFinite(minimum) || requiredLevels.get(item.id) >= minimum) &&
     (!Number.isFinite(maximum) || requiredLevels.get(item.id) <= maximum) &&
     (!search || String(item.id) === search || (exactName.checked ? label(item.id).toLowerCase() === search : label(item.id).toLowerCase().includes(search))));
-  matches.sort((a, b) => {
-    if (sort.value === 'min') return (a.min ?? Infinity) - (b.min ?? Infinity);
-    if (sort.value === 'quantity') return (b.quantity ?? -1) - (a.quantity ?? -1);
-    if (sort.value === 'discount') return discount(b) - discount(a);
-    return Number(names.has(b.id)) - Number(names.has(a.id)) || label(a.id).localeCompare(label(b.id), undefined, { numeric: true });
+  const [key,direction] = sort.value.split('-');
+  const order = direction === 'desc' ? -1 : 1;
+  for (const header of auctionSortHeaders) {
+    if (header.dataset.auctionSort === key) header.parentElement.setAttribute('aria-sort',order === 1 ? 'ascending' : 'descending');
+    else header.parentElement.removeAttribute('aria-sort');
+  }
+  matches.sort((a,b)=>{
+    if (key === 'name') return Number(names.has(b.id)) - Number(names.has(a.id)) ||
+      order * label(a.id).localeCompare(label(b.id),undefined,{numeric:true}) || a.id-b.id;
+    const av = key === 'discount' ? discount(a) : a[key];
+    const bv = key === 'discount' ? discount(b) : b[key];
+    return Number(Number.isFinite(bv)) - Number(Number.isFinite(av)) ||
+      (Number.isFinite(av) && Number.isFinite(bv) ? order * (av-bv) : 0) || a.id-b.id;
   });
   const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
   pageIndex = Math.min(pageIndex, totalPages - 1);
@@ -1538,7 +1553,19 @@ byId('clearAuctionFilters').addEventListener('click',()=>{
   pageIndex = 0;
   render();
 });
-sort.addEventListener('change', () => { pageIndex = 0; render(); });
+function applyAuctionSort() {
+  pageIndex = 0;
+  byId('auctionResultsScroll').scrollTop = 0;
+  render();
+}
+sort.addEventListener('change',applyAuctionSort);
+for (const header of auctionSortHeaders) header.addEventListener('click',()=>{
+  const key = header.dataset.auctionSort;
+  const [previous,direction] = sort.value.split('-');
+  const descending = key === previous ? direction === 'asc' : key === 'quantity';
+  sort.value = key+'-'+(descending ? 'desc' : 'asc');
+  applyAuctionSort();
+});
 byId('previous').addEventListener('click', () => { pageIndex--; byId('auctionResultsScroll').scrollTop = 0; render(); });
 byId('next').addEventListener('click', () => { pageIndex++; byId('auctionResultsScroll').scrollTop = 0; render(); });
 const raidClasses = ${JSON.stringify(raidClasses)};
