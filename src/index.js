@@ -86,6 +86,20 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
   } else if (request.method !== 'GET') return reply({ error: 'Method not allowed.' }, 405);
   const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
   if (url.pathname === '/api/raid-characters') {
+    if (!post && url.searchParams.has('readiness')) {
+      const character = clean(url.searchParams.get('character'),61);
+      const className = url.searchParams.get('class');
+      const region = url.searchParams.get('region') || 'us';
+      const ruleset = Number(url.searchParams.get('ruleset') || 2);
+      if (!character || !raidClasses.includes(className) || !['us','eu','kr','tw'].includes(region) || ![1,2,3,15].includes(ruleset)) return reply({error:'Invalid character identity.'},400);
+      const review = await db.prepare(`SELECT readiness, readiness_note, reviewed_at FROM character_readiness
+        WHERE region=? AND ruleset=? AND character=? AND class_name=?`).bind(region,ruleset,character,className).first();
+      const editable = await db.prepare(`SELECT s.raid_id, s.member, s.character FROM raid_signups s JOIN raids r ON r.id=s.raid_id
+        WHERE r.owner=? AND trim(s.character)=? COLLATE NOCASE AND s.class_name=?
+        AND COALESCE(json_extract(r.settings,'$.team.region'),'us')=? AND COALESCE(json_extract(r.settings,'$.team.ruleset'),2)=?
+        ORDER BY r.starts_at DESC LIMIT 1`).bind(user,character,className,region,ruleset).first();
+      return reply({readiness:JSON.parse(review?.readiness || '{}'),readiness_note:review?.readiness_note || '',reviewed_at:review?.reviewed_at ?? null,editable});
+    }
     if (!post) {
       if (url.searchParams.get('guild') === '1' || url.searchParams.get('dashboard') === '1') {
         const roster=await guildRoster(env);
@@ -476,7 +490,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 <script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
-<link rel="stylesheet" href="/assets/home.css?v=solstice-class-banner"><link rel="stylesheet" href="/assets/theme.css?v=solstice-roster-link-status" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-roster-link-status&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-equipment-tooltips"><link rel="stylesheet" href="/assets/theme.css?v=solstice-roster-link-status" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-roster-link-status&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
@@ -2930,7 +2944,7 @@ function route() {
     return;
   }
   if (location.pathname === '/character') {
-    const player = {character:params.get('character') || params.get('name') || 'Character',armorySlug:params.get('name'),region:params.get('region')||'us'};
+    const player = {character:params.get('character') || params.get('name') || 'Character',armorySlug:params.get('name'),class_name:params.get('class'),rulesetId:Number(params.get('ruleset')) || undefined,region:params.get('region')||'us'};
     const raid = params.get('raid');
     if (raid) {
       raidRequest('/'+encodeURIComponent(raid)+'?armory=1').then(data=>{
