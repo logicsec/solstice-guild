@@ -2461,3 +2461,23 @@ body.guild-dashboard-active #raidPanel > .raid-content {
   .character-page-root .character-equipment-card .character-weapons { gap: 4px; }
   .equipment-weapon .character-slot-button, .equipment-weapon .character-slot-empty { flex-direction: column; }
 }
+
+.guild-app .character-page-root .character-profile-hero {
+  display: block; min-height: 0; padding: 20px clamp(12px,2vw,28px) 0;
+  background: linear-gradient(90deg,#17181ef5,#17181eb3 52%,#17181e40),url('/assets/solstice-twilight.webp') right center / cover !important;
+}
+.character-page-root .character-profile-grid > .character-profile-info { width: 100%; }
+.character-page-root .character-profile-hero .character-inspector-title { gap: 16px; margin: 0 0 16px; }
+.character-banner-art { display: grid; place-items: center; flex: none; border: 2px solid var(--class-color,var(--accent)); border-radius: 8px; overflow: hidden; box-shadow: 0 0 18px color-mix(in srgb,var(--class-color,var(--accent)) 28%,transparent); }
+.character-banner-art > .guild-symbol.forever-icon,.character-banner-art > svg { width: clamp(46px,6vw,72px); height: clamp(46px,6vw,72px); }
+.character-inspector-title .character-header-freshness { margin: 0 0 0 auto; align-self: flex-start; justify-content: flex-end; }
+.guild-app .character-header-freshness .character-refresh { padding: 5px 10px; border-radius: 8px; background: var(--hover); color: var(--accent); }
+.character-section-shortcuts { display: flex; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.character-section-shortcuts a { display: inline-flex; align-items: center; gap: 6px; padding: 9px 8px; color: var(--muted); font-size: 13px; text-decoration: none; border-bottom: 2px solid transparent; }
+.character-section-shortcuts a:is(:hover,[aria-current]) { color: var(--ink); border-color: var(--accent); }
+.character-section-shortcuts .character-section-icon { width: 16px; height: 16px; }
+.character-page-root .character-banner-level[hidden] { display: none !important; }
+@media(max-width:660px) {
+  .character-page-root .character-profile-hero .character-inspector-title { flex-wrap: wrap; }
+  .character-inspector-title .character-header-freshness { width: 100%; justify-content: flex-start; }
+}
