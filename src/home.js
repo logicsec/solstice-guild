@@ -22,6 +22,8 @@ export const solsticeMark = '<img class="solstice-shield" src="' + solsticeShiel
 export const solsticeFavicon = '<link rel="icon" type="image/svg+xml" href="' + solsticeShieldUrl + '">';
 export const solsticeLockup = '<img class="solstice-wordmark-image" src="/assets/solstice-wordmark.svg" alt="Solstice Alliance Guild" width="1000" height="212">';
 
+export const termsLink = '<a href="/terms">Terms of Service</a>';
+
 export function canEditArticles(env, session) {
   return Boolean(session && (env.CMS_ADMIN_DISCORD_IDS ?? '').split(',').map(id => id.trim()).includes(session.discord_id));
 }
@@ -36,7 +38,7 @@ function shell(title, body, { session, editor, next = '/?tool=raid', raidView = 
   <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : '<a class="journal-link" href="/#chronicle">Chronicle</a>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
   ${session ? '<a class="button discord" href="' + escape(hall) + '">Guild Hall</a>' : '<a class="button discord" href="' + escape(loginLink(next)) + '">Sign in with Discord</a>'}</nav></header>
   ${body}
-  ${raidView ? '' : `<footer><a class="brand" href="/">${solsticeLockup}</a><span>World of Warcraft: Forever · US Normal Alliance</span></footer>`}
+  ${raidView ? '' : `<footer><a class="brand" href="/">${solsticeLockup}</a><span>World of Warcraft: Forever · US Normal Alliance</span>${termsLink}</footer>`}
   <script>
     (() => {
       const navigation = document.getElementById('site-navigation');
@@ -69,6 +71,30 @@ function html(body, status = 200) {
   return new Response(body, { status, headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'same-origin',
   } });
+}
+
+export function publicTerms(method) {
+  if (!['GET', 'HEAD'].includes(method)) {
+    return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  if (method === 'HEAD') return html(null);
+  return html(shell('Terms of Service', `<main class="article-page"><article>
+    <h1>Terms of Service</h1>
+    <p>Effective <time datetime="2026-12-07">December 7, 2026</time></p>
+    <div class="article-body">
+      <p>Solstice Guild runs solsticeguild.net to help players organize events, plan groups, and share character and crafting information. By using the site or its Discord integration, you agree to these terms.</p>
+      <h2>Discord and character accounts</h2>
+      <p>You can view public pages without signing in. To use Discord sign-in, you must meet Discord’s eligibility requirements and follow the <a href="https://discord.com/terms">Discord Terms of Service</a>. Use your own account and only claim characters you control. Contact a guild officer if someone has claimed your character.</p>
+      <h2>Event sign-ups and public pages</h2>
+      <p>Anyone with a public event link can see character names, attendance status, and published group assignments. Keep personal information out of public entries. A sign-up records your interest. Raid leaders decide who joins the roster and may change groups or cancel an event.</p>
+      <h2>Community conduct and contributions</h2>
+      <p>Treat other players respectfully. Do not impersonate others, harass members, post private information without permission, spam sign-ups, or interfere with the site. Only submit material you have permission to share. You keep your rights to your contributions and allow the guild to store and display them as needed to provide the features you use.</p>
+      <h2>Game information and availability</h2>
+      <p>Gear records, crafting estimates, and auction prices reflect the information available when they were updated. Check current conditions in game before making a trade or planning a purchase. Features and external data feeds may change or become unavailable. Solstice is a player-run guild independent of Discord and Blizzard Entertainment.</p>
+      <h2>Moderation, changes, and questions</h2>
+      <p>Guild officers may remove content or restrict access for violations of these terms. If you have a question, want to report misuse, or would like an access decision reviewed, contact a Solstice guild officer in game or in the guild Discord. We will publish revisions on this page and update the effective date.</p>
+    </div>
+  </article></main>`));
 }
 
 export async function publicHome(env, url, session) {
