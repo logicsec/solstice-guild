@@ -250,18 +250,24 @@ export function renderCharacterTalents(character) {
     trees.replaceChildren();
     detail.replaceChildren(raidElement('p','Hover over or select a talent to see what it does.'));
     const build = character.talents[index];
-    const totalPoints = build.trees.reduce((sum,tree)=>sum+(tree.points ?? tree.talents.reduce((count,talent)=>count+talent.rank,0)),0);
-    const primary = build.trees.reduce((best,tree)=>(tree.points ?? 0)>(best?.points ?? -1) ? tree : best,null);
-    const summaryTitle = raidElement('div');
-    summaryTitle.append(raidElement('strong',primary?.name || 'Talent build'),raidElement('span',build.trees.map(tree=>tree.points ?? 0).join('/')));
-    if (build.active) summaryTitle.append(raidElement('small','Active'));
-    buildSummary.replaceChildren(summaryTitle,raidElement('span',totalPoints+' points spent'));
     const labels = new Map(layout.map(tree=>[tree[0].toLowerCase(),tree]));
     for (const tree of build.trees) {
       if (!labels.has(tree.name.toLowerCase())) labels.set(tree.name.toLowerCase(),[tree.name,'',null,[]]);
     }
+    const reported = new Map(build.trees.map(tree=>[tree.name.toLowerCase(),tree]));
+    const pointsByTree = [...labels.keys()].map(key=>{
+      const tree = reported.get(key);
+      return tree?.points ?? tree?.talents.reduce((sum,talent)=>sum+talent.rank,0) ?? 0;
+    });
+    const totalPoints = pointsByTree.reduce((sum,points)=>sum+points,0);
+    const primaryIndex = pointsByTree.indexOf(Math.max(...pointsByTree));
+    const primaryName = totalPoints ? [...labels.values()][primaryIndex][0] : 'Talent build';
+    const summaryTitle = raidElement('div');
+    summaryTitle.append(raidElement('strong',primaryName),raidElement('span',pointsByTree.join('/')));
+    if (build.active) summaryTitle.append(raidElement('small','Active'));
+    buildSummary.replaceChildren(summaryTitle,raidElement('span',totalPoints+' points spent'));
     for (const [key,[name,icon,art,nodes]] of labels) {
-      const tree = build.trees.find(entry=>entry.name.toLowerCase() === key);
+      const tree = reported.get(key);
       const learned = tree?.talents ?? [];
       const points = tree?.points ?? learned.reduce((sum,talent)=>sum+talent.rank,0);
       const card = raidElement('section',null,'character-talent-tree');

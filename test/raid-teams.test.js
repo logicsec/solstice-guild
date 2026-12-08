@@ -131,6 +131,15 @@ test('team workspace creates a team, assigns a guild character and updates the r
   assert.equal(characterDialog.open,true);
   assert.equal(opened[0].slug,'astra-mortis');
   assert.equal(location.href,before,'character inspection stays on the team URL');
+  characterDialog.getBoundingClientRect=()=>({left:40,right:440,top:30,bottom:330});
+  const press=(x,y)=>({target:characterDialog,clientX:x,clientY:y});
+  characterDialog.listeners.pointerdown(press(70,70));
+  characterDialog.listeners.click(press(10,10));
+  assert.equal(characterDialog.open,true);
+  characterDialog.listeners.pointerdown(press(10,10));
+  characterDialog.listeners.click(press(10,10));
+  assert.equal(characterDialog.open,false);
+  find(root,e=>e.className==='team-character-link'&&e.textContent==='Astra Mortis').listeners.click();
   find(characterDialog,e=>e.textContent==='Back to team').listeners.click();
   assert.equal(characterDialog.open,false);
   assert.equal(find(root,e=>e.className==='team-workspace'),workspace,'team content is preserved rather than rebuilt');
