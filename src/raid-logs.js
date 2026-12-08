@@ -70,28 +70,22 @@ export async function readLogReport(env,code,url,reply) {
       const metric=url.searchParams.get('timeline');
       const types=new Map([['dps','DamageDone'],['hps','Healing'],['dtps','DamageTaken']]);
       if(!types.has(metric))return reply({error:'Choose a timeline metric.'},400);
-      const timeline=await cached(env.DB,'wcl:timeline:'+code+':'+fight.id+':'+metric,async()=>{
-        const width=Math.max(5000,Math.ceil((fight.endTime-fight.startTime)/60000)*1000);
-        const totals=Array.from({length:Math.max(1,Math.ceil((fight.endTime-fight.startTime)/width))},()=>0);
-        let start=fight.startTime;
-        for(let page=0;page<8;page++){
-          const report=await query(env,`query($code:String!,$ids:[Int],$start:Float!){reportData{report(code:$code){
-            timeline:events(dataType:${types.get(metric)},fightIDs:$ids,startTime:$start,limit:10000){data nextPageTimestamp}
-          }}}`,{code,ids:[fight.id],start});
-          const events=report.timeline;
-          if(!Array.isArray(events?.data))throw new Error('Warcraft Logs did not return timeline events.');
-          for(const event of events.data){
-            if(event.type!==(metric==='hps'?'heal':'damage')||!Number.isFinite(event.amount)||event.timestamp<fight.startTime||event.timestamp>fight.endTime)continue;
-            if(metric==='dps'&&event.sourceIsFriendly===false||metric==='dtps'&&event.targetIsFriendly===false||metric==='hps'&&(event.sourceIsFriendly===false||event.targetIsFriendly===false))continue;
-            const index=Math.min(totals.length-1,Math.floor((event.timestamp-fight.startTime)/width));
-            totals[index]+=event.amount;
-          }
-          const next=events.nextPageTimestamp;
-          if(next==null||next>fight.endTime)return {totals,width,complete:true};
-          if(next<=start)break;
-          start=next;
-        }
-        return {totals:totals.slice(0,Math.floor((start-fight.startTime)/width)),width,complete:false};
+      const timeline=await cached(env.DB,'wcl:timeline-tables:'+code+':'+fight.id+':'+metric,async()=>{
+        const duration=fight.endTime-fight.startTime;
+        const width=Math.max(5000,Math.ceil(duration/18/1000)*1000);
+        const buckets=Array.from({length:Math.ceil(duration/width)},(_,index)=>{
+          const start=Math.trunc(fight.startTime+index*width);
+          const end=Math.min(Math.trunc(fight.endTime),start+width-1);
+          return `bucket${index}:table(dataType:${types.get(metric)},fightIDs:$ids,startTime:${start},endTime:${end})`;
+        });
+        if(!buckets.length)return {totals:[],width,complete:true};
+        const report=await query(env,`query($code:String!,$ids:[Int]){reportData{report(code:$code){${buckets.join(' ')}}}}`,{code,ids:[fight.id]});
+        const totals=buckets.map((_,index)=>{
+          const entries=report['bucket'+index]?.data?.entries;
+          if(!Array.isArray(entries))throw new Error('Warcraft Logs did not return a table for this interval.');
+          return entries.reduce((sum,row)=>row.type==='Pet'||row.type==='NPC'?sum:sum+(Number(row.total)||0),0);
+        });
+        return {totals,width,complete:true};
       });
       return reply({timeline});
     }
