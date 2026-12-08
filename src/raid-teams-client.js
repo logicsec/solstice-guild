@@ -53,6 +53,20 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
   const characterDialog=el('dialog',null,'team-character-dialog');characterDialog.setAttribute('aria-label','Character details');
   const characterHeader=el('header',null,'team-character-dialog-header');const characterTitle=el('h3','Character details');const characterClose=btn('Back to team',()=>characterDialog.close());characterHeader.append(characterTitle,characterClose);
   const characterBody=el('div');characterDialog.append(characterHeader,characterBody);
+  characterDialog.setAttribute('closedby','any');
+  if(!('closedBy' in characterDialog)){
+    const outside=event=>{
+      if(event.target!==characterDialog)return false;
+      const box=characterDialog.getBoundingClientRect();
+      return event.clientX<box.left||event.clientX>=box.right||event.clientY<box.top||event.clientY>=box.bottom;
+    };
+    let startedOutside=false;
+    characterDialog.addEventListener('pointerdown',event=>{startedOutside=outside(event);});
+    characterDialog.addEventListener('click',event=>{
+      if(startedOutside&&outside(event))characterDialog.close();
+      startedOutside=false;
+    });
+  }
   characterDialog.addEventListener('close',()=>characterBody.replaceChildren());
   const scheduleDialog=el('dialog',null,'team-schedule-dialog');scheduleDialog.setAttribute('aria-label','Set weekly raid times');
   root.replaceChildren(status,content,characterDialog,scheduleDialog);

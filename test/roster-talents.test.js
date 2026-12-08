@@ -10,3 +10,7 @@ test('active talent points select the roster spec and role',()=>{
   assert.equal(infer('Priest',group(true,{Holy:0})),null);
   assert.equal(infer('Mage',group(false,{Fire:40}),group(false,{Frost:40})),null);
 });
+
+test('Priest Shadow Magic maps to the Shadow roster specialization',()=>{
+  assert.deepEqual(infer('Priest',group(true,{Discipline:14,'Shadow Magic':37})),{spec:'Shadow',role:'Ranged DPS'});
+});

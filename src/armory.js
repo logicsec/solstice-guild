@@ -115,12 +115,17 @@ export async function guildProfessionSummary(env, slugs, region = 'us') {
   return { reviewed, professions };
 }
 
-function parseTalents(data) {
+function talentTreeName(className, tree) {
+  const name = localized(tree.specialization_name || tree.specialization?.name).trim();
+  return className === 'Priest' && name.toLowerCase() === 'shadow magic' ? 'Shadow' : name;
+}
+
+function parseTalents(data, className) {
   if (!Array.isArray(data?.specialization_groups)) return null;
   return data.specialization_groups.map(group => ({
     active: group.is_active === true,
     trees: (Array.isArray(group.specializations) ? group.specializations : []).map(tree => ({
-      name: localized(tree.specialization_name || tree.specialization?.name),
+      name: talentTreeName(className, tree),
       points: Number.isSafeInteger(tree.spent_points) && tree.spent_points >= 0 ? tree.spent_points : null,
       talents: (Array.isArray(tree.talents) ? tree.talents : []).filter(talent=>Number.isSafeInteger(talent.talent_rank) && talent.talent_rank > 0).map(talent=>({
         id: talent.talent?.id ?? null,
@@ -133,7 +138,7 @@ function parseTalents(data) {
 }
 
 export function inferRosterBuild(className, data) {
-  const groups = parseTalents(data) ?? [];
+  const groups = parseTalents(data, className) ?? [];
   const active = groups.filter(group => group.active);
   const group = active.length === 1 ? active[0] : groups.length === 1 ? groups[0] : null;
   if (!group?.trees.length) return null;
@@ -242,7 +247,7 @@ async function loadCharacter(env, slug, region = 'us') {
     guild: localized(profile.guild?.name),
     itemLevel: profile.equipped_item_level ?? null,
     statGroups:characterStatGroups(statistics), achievementCount:achievementSummary?.total_quantity ?? null,
-    professions, gear, attributes, talents:parseTalents(specializations), portrait: mediaUrl(['avatar','inset']) ?? null,
+    professions, gear, attributes, talents:parseTalents(specializations, localized(profile.character_class?.name)), portrait: mediaUrl(['avatar','inset']) ?? null,
     render: rawRender ?? mediaUrl(['main']) ?? null, renderStyle: rawRender ? 'main-raw' : null,
   };
 }
