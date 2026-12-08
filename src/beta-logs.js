@@ -62,7 +62,9 @@ export function betaLogs(request,env,url,session){
         if(!fight||!['dps','hps','dtps'].includes(metric))return reply({error:'Unknown sample timeline.'},400);
         const totals=Array.from({length:Math.ceil((fight.endTime-fight.startTime)/5000)},(_,i)=>
           Math.round((metric==='dps'?2600:metric==='hps'?1450:1900)*(0.58+0.30*Math.sin(i*.41)+0.12*Math.cos(i*1.63))));
-        return reply({timeline:{totals,width:5000,complete:true}});
+        const players=metric==='dps'?{'1':totals.map(value=>Math.round(value*.7))}:metric==='hps'?{'3':totals}:{'2':totals};
+        if(metric==='dps')players['2']=totals.map((value,index)=>value-players['1'][index]);
+        return reply({timeline:{totals,players,width:5000,complete:true}});
       }
       const sample=sampleReport(url.searchParams.get('fight'));
       return sample?reply(sample):reply({error:'Unknown sample pull.'},400);
@@ -85,7 +87,12 @@ export function betaLogs(request,env,url,session){
       #beta-logs .log-workspace .log-grid{grid-template-columns:minmax(0,1fr)}
       #beta-logs .log-chart canvas{width:100%;height:auto;display:block;touch-action:pan-y}
       #beta-logs .log-chart output{display:block;min-height:1.5em;color:var(--theme-secondary-color)}
-      #beta-logs .log-chart input{width:100%}
+      #beta-logs .log-chart input{width:100%;min-width:0}
+      #beta-logs .log-playback{display:flex;align-items:center;gap:12px}
+      #beta-logs .log-playback button{min-width:75px}
+      #beta-logs .log-report-tabs{margin-bottom:14px}
+      #beta-logs [hidden]{display:none!important}
+      #beta-logs .log-chart{margin-bottom:16px}
       #beta-logs .log-panel .scroll{overflow:auto}
       @media(max-width:720px){#beta-logs .log-workspace{grid-template-columns:minmax(0,1fr)}#beta-logs .log-pulls{max-height:220px}}
     </style>
