@@ -1,6 +1,6 @@
 import {ensureTeamRaidSchedule,validateTeamSchedule,scheduledTeamDates,changeTeamSchedule} from './team-schedules.js';
 import {sameOriginWrite} from './auth.js';
-import {armorySpecs,fetchGuildRoster,fetchForeverGuild,publicRosterProfile,guildProfessionSummary} from './armory.js';
+import {armorySpecs,rosterTalentBuilds,fetchGuildRoster,fetchForeverGuild,publicRosterProfile,guildProfessionSummary} from './armory.js';
 const roles=['Tank','Healer','Melee DPS','Ranged DPS'];
 const validId=value=>typeof value==='string'&&/^[0-9a-f-]{36}$/.test(value);
 
@@ -172,6 +172,25 @@ export async function raidTeamsApi(request,env,url,session){
       ]);
       return reply({ok:true});
     }catch(error){return reply({error:error.message},502);}
+  }
+  if(input.action==='autoAssign'){
+    const keys=input.characters;
+    if(!Array.isArray(keys)||!keys.length||keys.length>5||keys.some(key=>typeof key!=='string'))return reply({error:'Choose up to five team members per lookup.'},400);
+    const placeholders=keys.map(()=>'?').join(',');
+    const {results:members}=await db.prepare(`SELECT * FROM raid_team_members WHERE team_id=? AND (spec='' OR role='') AND character_key IN (${placeholders})`).bind(teamId,...keys).all();
+    let builds;
+    try { builds=await rosterTalentBuilds(env,members,team.region); }
+    catch { return reply({error:'Armory is unavailable. Try Auto assign again later.'},503); }
+    const updates=[];
+    for(const [i,member] of members.entries()){
+      const build=builds[i];
+      if(!build || (member.spec && member.spec!==build.spec))continue;
+      const spec=member.spec||build.spec,role=member.role||build.role;
+      if(spec===member.spec && role===member.role)continue;
+      const result=await db.prepare('UPDATE raid_team_members SET spec=?,role=? WHERE team_id=? AND character_key=? AND spec=? AND role=?').bind(spec,role,teamId,member.character_key,member.spec,member.role).run();
+      if(result.meta.changes)updates.push({key:member.character_key,spec,role});
+    }
+    return reply({updates});
   }
   if(input.action==='assign'){
     if(!Array.isArray(input.characters)||!input.characters.length||input.characters.length>150||input.characters.some(key=>typeof key!=='string'))return reply({error:'Select guild characters to assign.'},400);

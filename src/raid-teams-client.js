@@ -93,7 +93,7 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
   }
   async function loadProfiles(token){
     if(!data.members.length)return;
-    try{const result=await request('?team='+encodeURIComponent(teamId)+'&profiles=1');if(token!==revision||!isCurrent())return;data.members=result.members;if(section==='roster')for(const card of content.querySelectorAll('.team-summary'))card.replaceWith(summary());}catch{}
+    try{const result=await request('?team='+encodeURIComponent(teamId)+'&profiles=1');if(token!==revision||!isCurrent())return;const profiles=new Map(result.members.map(member=>[member.key,member]));for(const member of data.members){const profile=profiles.get(member.key);if(profile){member.level=profile.level;member.itemLevel=profile.itemLevel;}}if(section==='roster')for(const card of content.querySelectorAll('.team-summary'))card.replaceWith(summary());}catch{}
   }
   function navigate(next){section=next;selected.clear();path();drawWorkspace();}
   function drawNavigation(){
@@ -137,8 +137,43 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
     const armor=el('section');armor.append(el('strong','Armor types'));for(const entry of stats.armor){const row=el('div',null,'team-armor-row');const title=el('div');title.append(el('span',entry.name),el('small',entry.count+' · '+(stats.total?Math.round(entry.count/stats.total*100):0)+'%'));const meter=el('div',null,'team-meter');const fill=el('span');fill.style.width=(stats.total?entry.count/stats.total*100:0)+'%';meter.append(fill);const icons=el('div',null,'team-armor-icons');for(const className of entry.classes)icons.append(guildIcon('class',className));row.append(title,meter,icons);armor.append(row);}armor.append(el('small','Expected armor by class.'));card.append(armor);return card;
   }
   function tabs(){const nav=el('div',null,'team-roster-tabs');for(const [value,label,symbol] of [['team','Raid Team','users'],['guild','Guild Roster','swords']]){const item=btn('',()=>{tab=value;query='';selected.clear();drawWorkspace();});item.append(icon(symbol),el('span',label));item.setAttribute('aria-selected',String(tab===value));nav.append(item);}return nav;}
+  async function autoAssign(){
+    if(saving)return;
+    const id=teamId, roster=data.members;
+    const pending=roster.filter(member=>!member.spec||!member.role);
+    let reviewed=0, updated=0;
+    saving=true;
+    content.inert=true;
+    if(navigationRoot)navigationRoot.inert=true;
+    try {
+      while(reviewed<pending.length && isCurrent() && teamId===id){
+        status.textContent='Checking talents for '+(reviewed+1)+'–'+Math.min(reviewed+5,pending.length)+' of '+pending.length+' characters…';
+        const batch=pending.slice(reviewed,reviewed+5);
+        const result=await request('?team='+id,{action:'autoAssign',characters:batch.map(member=>member.key)});
+        for(const update of result.updates){
+          const member=batch.find(member=>member.key===update.key);
+          if(member){member.spec=update.spec;member.role=update.role;updated++;}
+        }
+        reviewed+=batch.length;
+      }
+      const remaining=pending.filter(member=>!member.spec||!member.role);
+      status.textContent='Auto assign updated '+updated+' of '+reviewed+' checked.'+(remaining.length?' Review manually: '+remaining.map(member=>member.name).join(', ')+'.':'');
+    } catch(error){status.textContent='Auto assign stopped after '+reviewed+' characters. '+error.message;}
+    finally{
+      saving=false;
+      content.inert=false;
+      if(isCurrent()&&teamId===id){if(navigationRoot)navigationRoot.inert=false;drawWorkspace();}
+    }
+  }
   function drawRoster(panel){
-    panel.append(tabs());const layout=el('div',null,'team-roster-layout');const list=el('div',null,'team-roster-main');layout.append(list,summary());panel.append(layout);
+    const nav=tabs();
+    if(tab==='team'&&data.team.canEdit){
+      const action=btn('Auto assign',autoAssign,'raid-primary');
+      action.title='Fill missing specs and roles for the full team using active Armory talents.';
+      action.disabled=saving||!data.members.some(member=>!member.spec||!member.role);
+      nav.append(action);
+    }
+    panel.append(nav);const layout=el('div',null,'team-roster-layout');const list=el('div',null,'team-roster-main');layout.append(list,summary());panel.append(layout);
     const tools=el('div',null,'team-roster-tools');const search=el('input');search.type='search';search.placeholder='Search name, class or spec';search.setAttribute('aria-label','Search team roster');search.value=query;const rows=el('div');
     search.addEventListener('input',()=>{query=search.value;drawRows(rows);});tools.append(search);
     const filterPanel=el('div',null,'guild-roster-advanced team-filter-panel');filterPanel.id='teamRosterFilters';filterPanel.hidden=!filtersOpen;

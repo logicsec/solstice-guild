@@ -132,6 +132,36 @@ function parseTalents(data) {
   }));
 }
 
+export function inferRosterBuild(className, data) {
+  const groups = parseTalents(data) ?? [];
+  const active = groups.filter(group => group.active);
+  const group = active.length === 1 ? active[0] : groups.length === 1 ? groups[0] : null;
+  if (!group?.trees.length) return null;
+  const ranked = group.trees.map(tree => ({
+    name: tree.name,
+    points: tree.points ?? tree.talents.reduce((sum, talent) => sum + talent.rank, 0),
+  })).sort((a,b) => b.points - a.points);
+  const [best, second] = ranked;
+  if (!best.points || best.points === second?.points) return null;
+  const spec = armorySpecs[className]?.find(([name]) => name.toLowerCase() === best.name.trim().toLowerCase());
+  if (!spec) return null;
+  // The Feral tree supports both bear tanks and cat DPS.
+  return {spec:spec[0], role:spec[0] === 'Feral Combat' ? '' : spec[1]};
+}
+
+export async function rosterTalentBuilds(env, members, region) {
+  if (!members.length) return [];
+  const token = await battleNetToken(env);
+  return Promise.all(members.map(async member => {
+    const slug = profileSlug(member.slug || member.name);
+    if (!slug) return null;
+    try {
+      const response = await requestCharacterProfile(token, slug, '/specializations', 5000, region);
+      return response.ok ? inferRosterBuild(member.class_name, await response.json()) : null;
+    } catch { return null; }
+  }));
+}
+
 export async function findForeverCharacter(env, query) {
   const slug = profileSlug(query);
   if (!slug) return { error: 'Enter your character’s first and last name.', status: 400 };
