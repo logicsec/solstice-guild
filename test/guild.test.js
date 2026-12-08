@@ -251,18 +251,19 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.match(memberRaidPage,/<aside[^>]*aria-label="Raid overview sidebar">\s*<form id="raidSignup"[\s\S]*?<\/form>\s*<div id="raidOverviewIssues"><\/div>\s*<\/aside>/);
   assert.match(memberRaidPage,/<section id="raidDetailPlanner"[^>]*hidden>\s*<div id="raidEventPlanner"><\/div>/);
   assert.ok(memberRaidPage.indexOf('id="raidTitle"') < memberRaidPage.indexOf('id="raidDetailTabs"'));
-  const tabPanels = Object.fromEntries(['raidDetailOverview','raidDetailPlanner'].map(id=>[id,{hidden:false}]));
-  const tabLinks = Object.fromEntries(['raidOverviewTab','raidPlannerTab'].map(id=>[id,{
+  const tabPanels = Object.fromEntries(['raidDetailOverview','raidDetailPlanner','raidDetailTeam'].map(id=>[id,{hidden:false}]));
+  const tabLinks = Object.fromEntries(['raidOverviewTab','raidPlannerTab','raidTeamTab'].map(id=>[id,{
     setAttribute(key,value){this[key]=value;}, removeAttribute(key){delete this[key];},
   }]));
   const tabSource = memberRaidPage.slice(memberRaidPage.indexOf('function selectRaidDetailTab('),
-    memberRaidPage.indexOf("for (const [id, groups] of [['raidOverviewTab'",memberRaidPage.indexOf('function selectRaidDetailTab(')));
+    memberRaidPage.indexOf("for (const [id, tab] of [['raidOverviewTab'",memberRaidPage.indexOf('function selectRaidDetailTab(')));
   const switchTab = new Function('byId',tabSource+'return selectRaidDetailTab;')(id=>tabPanels[id] ?? tabLinks[id]);
-  for (const planner of [true,false]) {
-    switchTab(planner);
-    assert.equal(tabPanels.raidDetailOverview.hidden,planner);
-    assert.equal(tabPanels.raidDetailPlanner.hidden,!planner);
-    assert.equal(tabLinks[planner?'raidPlannerTab':'raidOverviewTab']['aria-current'],'page');
+  for(const tab of ['overview','groups','team']){
+    switchTab(tab);
+    assert.equal(tabPanels.raidDetailOverview.hidden,tab!=='overview');
+    assert.equal(tabPanels.raidDetailPlanner.hidden,tab!=='groups');
+    assert.equal(tabPanels.raidDetailTeam.hidden,tab!=='team');
+    assert.equal(tabLinks[{overview:'raidOverviewTab',groups:'raidPlannerTab',team:'raidTeamTab'}[tab]]['aria-current'],'page');
   }
   const openEvent = new Function('location','writeRoute','setView','raidReset','loadWorkingRaids','raidRequest','byId','renderRaid','signupForm',`
     let activeRaid, raidRevision = 0, savedCharacters, activeRaidData;
