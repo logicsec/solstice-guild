@@ -1,0 +1,75 @@
+import { shell } from './home.js';
+import { renderRaidLogs } from './raid-logs-client.js';
+import { readLogReport, reportCode, summarizeFight } from './raid-logs.js';
+
+const fights=[
+  {id:1,name:'Onyxia',startTime:0,endTime:182000,kill:false},
+  {id:2,name:'Onyxia',startTime:290000,endTime:511000,kill:true},
+];
+
+function sampleReport(fightId){
+  const result={sample:true,configured:true,report:{title:'Onyxia’s Lair · Sample raid',fights}};
+  if(fightId===null)return result;
+  const fight=fights.find(f=>String(f.id)===fightId);
+  if(!fight)return null;
+  const table=(type,name,total,id)=>({data:{entries:[{id,type,name,total}]}});
+  const damage=table('Mage','Sample Mage',fight.id===1?74000:108000,1);
+  damage.data.entries.push({id:2,type:'Warrior',name:'Sample Tank',total:39000});
+  result.analytics=summarizeFight(fight,{
+    damage, healing:table('Priest','Sample Healer',63000,3), taken:table('Warrior','Sample Tank',77000,2),
+    interrupts:table('Mage','Sample Mage',1,1), dispels:table('Priest','Sample Healer',3,3),
+    deaths:{data:fight.kill?[]:[{type:'death',targetID:2,timestamp:179000}]},
+  });
+  return result;
+}
+
+function startBetaLogs(){
+  const root=document.getElementById('beta-logs');
+  let code=new URL(location.href).searchParams.get('report');
+  const preview={
+    select(value){
+      const parsed=reportCode(value);
+      if(!parsed)throw new Error('Enter a public Warcraft Logs report URL or 16-character code.');
+      code=parsed;
+      const url=new URL(location.href);
+      url.searchParams.set('report',code);
+      history.replaceState(null,'',url);
+    },
+    async read(fight){
+      const params=new URLSearchParams();
+      if(code)params.set('report',code);
+      if(fight)params.set('fight',fight);
+      const response=await fetch('/api/beta/logs?'+params);
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'Unable to load this report.');
+      return data;
+    },
+  };
+  renderRaidLogs(root,{preview,roster:[]});
+}
+
+export function betaLogs(request,env,url,session){
+  if(!['HEAD','GET'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+  const head=request.method==='HEAD';
+  const headers={'Cache-Control':'no-store'};
+  if(url.pathname==='/api/beta/logs'){
+    const reply=(data,status=200)=>new Response(head?null:JSON.stringify(data),{status,headers:{...headers,'Content-Type':'application/json'}});
+    if(!url.searchParams.has('report')){
+      const sample=sampleReport(url.searchParams.get('fight'));
+      return sample?reply(sample):reply({error:'Unknown sample pull.'},400);
+    }
+    const code=reportCode(url.searchParams.get('report'));
+    if(!code)return reply({error:'Invalid Warcraft Logs report.'},400);
+    return readLogReport(env,code,url,reply);
+  }
+  const body=`<main id="beta-logs" style="width:min(1200px,94%);margin:24px auto;--panel:var(--container);--raised:var(--surface)">
+    </main><style>#beta-logs .raid-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}#beta-logs .raid-stats div{padding:12px;background:var(--container)}#beta-logs .raid-stats strong{display:block}</style>
+    <script>
+    function raidElement(tag,text,className){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(className)el.className=className;return el}
+    function raidStats(target,values){for(const [name,value] of values){const box=raidElement('div');box.append(raidElement('small',name),raidElement('strong',value));target.append(box)}}
+    ${reportCode.toString()}
+    ${renderRaidLogs.toString()}
+    (${startBetaLogs.toString()})();
+    </script>`;
+  return new Response(head?null:shell('Raid Logs Beta',body,{session,next:'/beta/logs'}),{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+}

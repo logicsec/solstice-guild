@@ -49,3 +49,24 @@ test('public report integration authenticates server-side, caches results, and s
   await raidLogs(env,{id:'id'},url,{},true,reply);assert.equal(calls,3);
   url.searchParams.set('fight','99');assert.equal((await raidLogs(env,{id:'id'},url,{},true,reply)).status,400);
 });
+
+test('standalone logs preview renders sample pulls and accepts reports without accessing raid links',async()=>{
+  const {default:site}=await import('../src/index.js');
+  const env={DB:{prepare(){assert.fail('Preview touched raid storage');}},DISCORD_CLIENT_ID:'123',DISCORD_CLIENT_SECRET:'test',DISCORD_GUILD_ID:'123'};
+  const get=(path,method='GET')=>site.fetch(new Request('https://solsticeguild.net'+path,{method}),env);
+  const html=await (await get('/beta/logs')).text();
+  assert.match(html,/id="beta-logs"/);
+  for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(script[1]);
+  const api='/api/beta/logs';
+  const sample=await (await get(api)).json();
+  assert.equal(sample.sample,true);
+  for(const fight of sample.report.fights){
+    const {analytics}=await (await get(api+'?fight='+fight.id)).json();
+    assert.ok(analytics.players.some(player=>player.dps>0));
+  }
+  assert.equal((await get(api+'?report=bad')).status,400);
+  assert.equal((await get(api,'POST')).status,405);
+  const real=await (await get(api+'?report=AbCdEfGh12345678')).json();
+  assert.equal(real.report.code,'AbCdEfGh12345678');
+  assert.equal(real.setupRequired,true);
+});
