@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {openSqlite} from '../src/sqlite.js';
-import {addTeamSignups,raidTeamChoices} from '../src/team-raid-rsvp.js';
+import {addTeamSignups,changeTeamRsvp,raidTeamChoices} from '../src/team-raid-rsvp.js';
 
 test('organizer bulk RSVPs use the event team and preserve previous responses and groups',async t=>{
   const db=openSqlite(':memory:');
@@ -28,4 +28,13 @@ test('organizer bulk RSVPs use the event team and preserve previous responses an
   assert.ok(rows.some(row=>row.member==='flyer:guest-mage'&&row.status==='Going'&&row.group_no===null));
   assert.ok(rows.some(row=>row.status==='Declined'));
   assert.equal(rows.length,3);
+  const change=(action,key,previous,user='owner')=>changeTeamRsvp(db,raid,user,{action,key,previous},reply);
+  assert.equal((await change('remove-team-rsvp','mage','Going','visitor')).status,403);
+  assert.equal((await change('remove-team-rsvp','alt','Going')).status,409);
+  assert.equal((await change('remove-team-rsvp','mage','Waitlist')).status,409);
+  assert.equal((await change('remove-team-rsvp','mage','Going')).status,200);
+  assert.equal((await change('set-team-rsvp','mage',null)).body.added,1);
+  assert.equal((await change('set-team-rsvp','declined','Declined')).status,200);
+  assert.equal((await raidTeamChoices(db,'raid')).find(c=>c.key==='alt').otherCharacter,'Astra Mortis');
+
 });

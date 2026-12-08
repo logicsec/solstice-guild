@@ -12,8 +12,8 @@ const candidates = `WITH candidates AS (
 export async function raidTeamChoices(db,id){
   const {results}=await db.prepare(candidates+`
     SELECT c.key,c.name,c.class_name,c.spec,c.role,c.is_main,
-      (SELECT s.status FROM raid_signups s WHERE s.raid_id=?1 AND
-        (s.member=c.member OR s.character=c.name COLLATE NOCASE) LIMIT 1) AS status
+      (SELECT s.status FROM raid_signups s WHERE s.raid_id=?1 AND s.character=c.name COLLATE NOCASE LIMIT 1) AS status,
+      (SELECT s.character FROM raid_signups s WHERE s.raid_id=?1 AND s.member=c.member AND s.character<>c.name COLLATE NOCASE LIMIT 1) AS otherCharacter
     FROM candidates c ORDER BY c.is_main DESC,c.name COLLATE NOCASE`).bind(id).all();
   return results;
 }
@@ -34,53 +34,68 @@ export async function addTeamSignups(db,raid,user,keys,reply){
   return reply({added,skipped:selected.length-added});
 }
 
+export async function changeTeamRsvp(db,raid,user,input,reply){
+  if(raid.owner!==user)return reply({error:'Only the raid organizer can change team RSVPs.'},403);
+  if(typeof input.key!=='string'||!input.key||input.key.length>250)return reply({error:'Select a team character.'},400);
+  const guard="EXISTS(SELECT 1 FROM raids WHERE id=?1 AND owner=?3 AND state='Open' AND starts_at>?4)";
+  const args=[raid.id,input.key,user,new Date().toISOString()];
+  const target="character=(SELECT name FROM candidates WHERE key=?2) COLLATE NOCASE";
+  let result;
+  if(input.action==='remove-team-rsvp'){
+    if(!['Going','Pending','Tentative','Waitlist','Bench'].includes(input.previous))return reply({error:'Invalid previous RSVP.'},400);
+    result=await db.prepare(candidates+' DELETE FROM raid_signups WHERE raid_id=?1 AND '+target+' AND '+guard+' AND status=?5').bind(...args,input.previous).run();
+  }else if(input.previous==='Declined'){
+    result=await db.prepare(candidates+` UPDATE raid_signups SET status='Going',group_no=NULL,assignment='',
+      role=(SELECT role FROM candidates WHERE key=?2),flyer_spec=(SELECT NULLIF(spec,'') FROM candidates WHERE key=?2)
+      WHERE raid_id=?1 AND `+target+' AND '+guard+" AND status='Declined'").bind(...args).run();
+  }else{
+    return addTeamSignups(db,raid,user,[input.key],reply);
+  }
+  if(!result.meta.changes)return reply({error:'The roster or RSVP changed, or sign-ups closed. Refresh the raid to try again.'},409);
+  return reply({ok:true});
+}
+
 export function renderTeamRsvps(panel,event,choices){
-  const heading=raidElement('h3',event.settings?.team?.name||'Raid Team');
   const feedback=raidElement('p');
   feedback.setAttribute('role','status');
   feedback.id='teamRsvpFeedback';
-  panel.replaceChildren(heading,feedback);
+  panel.replaceChildren(raidElement('h3',event.settings?.team?.name||'Raid Team'),feedback);
   if(!choices.length){feedback.textContent=event.settings?.team?.id?'This team roster is empty.':'This raid has no linked team.';return;}
-  const controls=raidElement('div',null,'raid-actions');
-  const start=raidElement('button','Add from team roster','raid-primary');
-  const mains=raidElement('button','Select all mains');
-  const submit=raidElement('button','Add as Going','raid-primary');
-  const cancel=raidElement('button','Cancel');
-  const boxes=[];
-  let selecting=false;
-  function redraw(){
-    const count=boxes.filter(box=>box.input.checked).length;
-    start.hidden=selecting;
-    for(const item of [mains,submit,cancel])item.hidden=!selecting;
-    submit.disabled=!count;
-    submit.textContent='Add as Going'+(count?' ('+count+')':'');
-    for(const {input} of boxes)input.hidden=!selecting;
-  }
-  start.disabled=event.state!=='Open'||Date.parse(event.starts_at)<=Date.now()||choices.every(c=>c.status);
-  start.onclick=()=>{selecting=true;redraw();};
-  mains.onclick=()=>{for(const {input,character} of boxes)if(character.is_main&&!input.disabled)input.checked=true;redraw();};
-  cancel.onclick=()=>{for(const {input} of boxes)input.checked=false;selecting=false;redraw();};
-  submit.onclick=async()=>{
-    const characters=boxes.filter(box=>box.input.checked).map(box=>box.character.key);
-    if(!characters.length)return;
-    panel.inert=true;
-    try{
-      const {added,skipped}=await raidRequest('/'+event.id,{action:'add-team-signups',characters});
-      if(activeRaid!==event.id||raidView!=='detail')return;
-      await openRaidView('detail',event.id,false);
-      const message=byId('teamRsvpFeedback');
-      if(activeRaid===event.id&&message)message.textContent=added+' added as Going.'+(skipped?' '+skipped+' skipped because the roster or RSVP changed.':'');
-    }catch(error){feedback.textContent=error.message;}
-    finally{panel.inert=false;}
-  };
-  controls.append(start,mains,submit,cancel);panel.append(controls);
-  const list=raidElement('div',null,'team-rsvp-list');panel.append(list);
+  const list=raidElement('div',null,'team-rsvp-list');
+  panel.append(list);
   for(const character of choices){
-    const row=raidElement('label',null,'team-rsvp-row');
-    const input=raidElement('input');input.type='checkbox';input.disabled=Boolean(character.status);
-    input.setAttribute('aria-label','Select '+character.name);input.onchange=redraw;
-    boxes.push({input,character});row.append(input,guildIcon('class',character.class_name),raidElement('strong',character.name),raidElement('small',[character.is_main?'Main':'Alt',character.spec||'Spec not set',character.role||'Role not set'].join(' · ')),raidElement('span',character.status||'No RSVP'));
-    list.append(row);
+    const row=raidElement('div',null,'team-member-row');
+    const identity=raidElement('span',null,'team-character-identity');
+    identity.dataset.wowClass=character.class_name;
+    identity.append(guildIcon('class',character.class_name));
+    if(character.spec)identity.append(guildIcon('spec',character.spec,'',character.class_name));
+    identity.append(raidElement('strong',character.name));
+    const fields=raidElement('div',null,'team-member-fields');
+    const badge=raidElement('small',character.is_main?'★ Main':'Alt','team-rsvp-main');
+    fields.append(raidElement('small',character.spec||'Spec not set'),raidElement('small',character.role||'Role not set'),badge);
+    const signed=Boolean(character.status&&character.status!=='Declined');
+    const blocked=!character.status&&Boolean(character.otherCharacter);
+    if(character.status||blocked)fields.append(raidElement('small',character.status||'RSVP on '+character.otherCharacter));
+    const label=signed?'Remove RSVP':'RSVP';
+    const action=raidElement('button',label,signed?'raid-control-danger':'raid-primary');
+    action.type='button';
+    action.setAttribute('aria-label',label+' for '+character.name);
+    action.disabled=blocked||event.state!=='Open'||Date.parse(event.starts_at)<=Date.now();
+    action.onclick=async()=>{
+      panel.inert=true;
+      const scroll=list.scrollTop;
+      try{
+        const result=await raidRequest('/'+event.id,{action:signed?'remove-team-rsvp':'set-team-rsvp',key:character.key,previous:character.status});
+        if(activeRaid!==event.id||raidView!=='detail')return;
+        await openRaidView('detail',event.id,false);
+        if(activeRaid!==event.id||raidView!=='detail')return;
+        const message=byId('teamRsvpFeedback');
+        if(message)message.textContent=result.skipped?'Already signed up or no longer on this team.':character.name+(signed?' removed from this raid.':' added as Going.');
+        const refreshed=panel.querySelector('.team-rsvp-list');
+        if(refreshed)refreshed.scrollTop=scroll;
+      }catch(error){feedback.textContent=error.message;}
+      finally{panel.inert=false;}
+    };
+    fields.append(action);row.append(identity,fields);list.append(row);
   }
-  redraw();
 }

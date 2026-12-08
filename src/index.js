@@ -19,7 +19,7 @@ import { renderCraftingDirectory } from './crafting-directory-client.js';
 import { guildChatApi } from './guild-chat.js';
 import { renderGuildChat } from './guild-chat-client.js';
 import { raidLogs } from './raid-logs.js';
-import {raidTeamChoices,addTeamSignups,renderTeamRsvps} from './team-raid-rsvp.js';
+import {raidTeamChoices,addTeamSignups,changeTeamRsvp,renderTeamRsvps} from './team-raid-rsvp.js';
 import { saveRaidSignup } from './raid-signups.js';
 import { renderRaidLogs } from './raid-logs-client.js';
 import { foreverTalentLayout } from './forever-talent-layout.js';
@@ -196,6 +196,7 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
   const settings = JSON.parse(raid.settings || '{}');
   const region = settings.team?.region ?? 'us';
   const ruleset = settings.team?.ruleset ?? 2;
+  if(post && ['remove-team-rsvp','set-team-rsvp'].includes(input.action))return changeTeamRsvp(db,raid,user,input,reply);
   if(post && input.action==='add-team-signups')return addTeamSignups(db,raid,user,input.characters,reply);
   if (!post) {
     if (url.searchParams.has('reserveHistory')) return reserveHistory(db,raid,user,url.searchParams.get('reserveHistory'),reply);
@@ -423,9 +424,10 @@ td button{border:0;padding:0;color:var(--ink);background:none;text-align:left}td
 .pager{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line)}footer{padding:14px 16px;font-size:12px}
 dialog{max-width:540px;width:calc(100% - 34px);border:1px solid var(--line);border-radius:4px;padding:20px;background:var(--panel);color:var(--ink)}
 #raidDetailTeam .team-rsvp-list{max-height:60vh;overflow:auto;margin-top:12px}
-#raidDetailTeam .team-rsvp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;border-bottom:1px solid var(--line)}
-#raidDetailTeam .team-rsvp-row input{width:auto;min-height:0}
-#raidDetailTeam .team-rsvp-row>span:last-child{margin-left:auto}
+#raidDetailTeam .team-member-row{padding:7px 0}
+#raidDetailTeam .team-member-fields small{padding:3px 6px}
+#raidDetailTeam .team-rsvp-main{background:var(--theme-warning-bg-subtle);color:var(--theme-warning-text-emphasis);border-radius:5px}
+#raidDetailTeam .team-member-fields button{min-height:28px;padding:4px 9px;font-size:12px}
 dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metric{border-top:1px solid var(--line);padding:10px 0}.metric strong{display:block;color:var(--gold);margin-top:5px}
 .craft-section{padding:13px}.craft-section p{margin-top:4px}.toggle{margin:0;padding:8px 0}.positive{color:#67d7c4}.negative{color:#fa9ab2}details ul{margin:8px 0;padding-left:20px;white-space:normal}
 @media(max-width:640px){.hero{grid-template-columns:1fr;gap:14px;padding:19px 14px}.hero-stats{justify-self:start}.hero-stats div{min-width:0}.masthead{padding-inline:14px}.board{margin:10px 8px 0}.auction-layout{grid-template-columns:1fr}.categories{border-right:0;border-bottom:1px solid var(--line)}#category{display:flex;overflow:auto;padding-bottom:4px}.categories button{width:auto;flex:none}}
