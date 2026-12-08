@@ -18,6 +18,59 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
   }
   const message=raidElement('p','Loading report…','log-muted');message.setAttribute('role','status');root.append(message);
   const body=raidElement('div');root.append(body);
+  function drawTimeline(panel,timeline,seconds,deaths,metric){
+    const {totals,width,complete}=timeline;
+    if(!totals.length){panel.append(raidElement('p','No complete intervals are available.'));return;}
+    const canvas=raidElement('canvas');
+    canvas.width=840;canvas.height=252;
+    const colors={dps:'#e3b35c',hps:'#55c8aa',dtps:'#db899a'};
+    const peak=Math.max(1,...totals);
+    const scale=width/1000;
+    const rate=(total,i)=>total/Math.max(.001,Math.min(scale,seconds-i*scale));
+    const ceiling=Math.max(1,peak/scale,...totals.map(rate));
+    const chartWidth=768, chartHeight=178, left=58, top=15;
+    const context=canvas.getContext('2d');
+    const output=raidElement('output');
+    const scrub=raidElement('input');
+    scrub.type='range';scrub.min='0';scrub.max=String(totals.length-1);scrub.value='0';
+    scrub.setAttribute('aria-label','Explore timeline intervals');
+    const label={dps:'DPS',hps:'HPS',dtps:'Damage taken / sec'}[metric];
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label',label+' throughout the pull, with pink lines marking deaths');
+    function paint(index){
+      context.clearRect(0,0,840,252);
+      context.font='13px sans-serif';
+      for(let step=0;step<=4;step++){
+        const y=top+chartHeight-step*chartHeight/4;
+        context.fillStyle='#a8a9bd';context.fillText(fmt(ceiling*step/4),4,y+4);
+        context.fillStyle='#ffffff24';context.fillRect(left,y,chartWidth,1);
+        context.fillStyle='#a8a9bd';context.fillText(clock(seconds*step/4),left+(chartWidth-32)*step/4,top+chartHeight+27);
+      }
+      const x=time=>left+chartWidth*time/seconds;
+      context.strokeStyle=colors[metric];context.lineWidth=3;context.beginPath();
+      totals.forEach((value,i)=>{
+        const start=i*scale,end=Math.min(seconds,start+scale),y=top+chartHeight*(1-rate(value,i)/ceiling);
+        if(i===0)context.moveTo(x(start),y);else context.lineTo(x(start),y);
+        context.lineTo(x(end),y);
+      });
+      context.stroke();
+      context.fillStyle='#fa9ab2';
+      for(const death of deaths)if(death.time>=0&&death.time<=seconds)context.fillRect(x(death.time),top,2,chartHeight);
+      context.fillStyle='#ffffff30';context.fillRect(x(index*scale),top,x(Math.min(seconds,(index+1)*scale))-x(index*scale),chartHeight);
+      output.textContent=clock(index*scale)+'–'+clock(Math.min(seconds,(index+1)*scale))+' · '+fmt(rate(totals[index],index))+' '+label;
+    }
+    scrub.addEventListener('input',()=>paint(Number(scrub.value)));
+    canvas.addEventListener('pointermove',event=>{
+      if(event.pointerType==='touch')return;
+      const position=event.offsetX/canvas.clientWidth*canvas.width;
+      scrub.value=String(Math.max(0,Math.min(totals.length-1,Math.floor((position-left)/chartWidth*seconds/scale))));
+      paint(Number(scrub.value));
+    });
+    paint(0);
+    panel.append(canvas,scrub,output);
+    if(!complete)panel.append(raidElement('p','Partial timeline. The final intervals could not be loaded.','log-muted'));
+  }
+
   async function load(){
     const current=++revision;body.replaceChildren();message.textContent='Loading report…';
     try{
@@ -101,6 +154,24 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
           players.forEach(p=>{const row=raidElement('div',null,'log-bar-row');const track=raidElement('div',null,'log-bar-track');const bar=raidElement('div',null,'log-bar-fill');bar.style.width=(100*(p[metric.value]??0)/max)+'%';track.append(bar);row.append(raidElement('span',p.name),track,raidElement('strong',fmt(p[metric.value])));ranks.append(row);});
         }metric.addEventListener('change',ranking);ranking();
         if(preview){
+          const chart=raidElement('section',null,'log-panel log-chart');
+          detail.insertBefore(chart,grid);
+          let chartRevision=0;
+          async function showTimeline(key){
+            const revision=++chartRevision;
+            chart.hidden=!['dps','hps','dtps'].includes(key)||!a.seconds;
+            if(chart.hidden)return;
+            const heading=raidElement('h4','Combat Timeline');
+            chart.replaceChildren(heading,raidElement('p','Loading timeline…'));
+            try{
+              const {timeline}=await preview.read(select.value,key);
+              if(revision!==chartRevision||!chart.isConnected)return;
+              chart.replaceChildren(heading);
+              drawTimeline(chart,timeline,a.seconds,a.deaths,key);
+            }catch(error){
+              if(revision===chartRevision&&chart.isConnected)chart.replaceChildren(heading,raidElement('p',error.message));
+            }
+          }
           const metrics=raidElement('div',null,'log-metrics');
           metrics.setAttribute('role','group');
           metrics.setAttribute('aria-label','Performance metric');
@@ -110,6 +181,7 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
             button.setAttribute('aria-pressed',String(key==='dps'));
             button.addEventListener('click',()=>{
               for(const item of metrics.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));
+              showTimeline(key);
               ranks.hidden=key==='deaths';
               deaths.hidden=key!=='deaths';
               if(key!=='deaths'){metric.value=key;ranking();}
@@ -118,6 +190,7 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
           }
           tools.replaceChildren(metrics);
           deaths.hidden=true;
+          showTimeline('dps');
         }
         deaths.append(raidElement('h4','Death Timeline'));const timeline=raidElement('div',null,'log-timeline');a.deaths.forEach((d,i)=>{const line=raidElement('p');line.append(raidElement('time',clock(d.time)),raidElement('span',(i===0?'First Death · ':'')+d.name));timeline.append(line);});if(!a.deaths.length)timeline.append(raidElement('p','No player deaths recorded.'));deaths.append(timeline);if(!a.deathsComplete)deaths.append(raidElement('p','Partial timeline: Warcraft Logs returned more death events than this view can display.','log-muted'));
         const panel=raidElement('section',null,'log-panel');panel.append(raidElement('h4','Player Performance'));const scroll=raidElement('div',null,'scroll');const table=raidElement('table',null,'log-player-table');const head=raidElement('thead');const tr=raidElement('tr');['Player','DPS','HPS','DTPS','Interrupts','Dispels','Deaths'].forEach(h=>tr.append(raidElement('th',h)));head.append(tr);table.append(head);const rows=raidElement('tbody');a.players.forEach(p=>{const row=raidElement('tr');const match=roster.find(r=>r.character.toLowerCase()===p.name.toLowerCase());const name=raidElement('td',p.name);if(match){name.title=match.class_name+' · '+match.role;}row.append(name);['dps','hps','dtps','interrupts','dispels','deaths'].forEach(k=>{const key={dps:'damage',hps:'healing',dtps:'taken'}[k]||k;row.append(raidElement('td',k==='deaths'?(a.deathsComplete?fmt(p[k]):'—'):a.tables[key]?fmt(p[k]):'—'));});rows.append(row);});table.append(rows);scroll.append(table);panel.append(scroll,raidElement('p','Rates use the full pull duration. Damage taken depends on role and assignments; it is not an avoidable-damage score. Pets are not listed separately. No percentile rankings are inferred.','log-muted'));detail.append(panel);
