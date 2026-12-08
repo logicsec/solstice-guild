@@ -19,6 +19,7 @@ import { renderCraftingDirectory } from './crafting-directory-client.js';
 import { guildChatApi } from './guild-chat.js';
 import { renderGuildChat } from './guild-chat-client.js';
 import { raidLogs } from './raid-logs.js';
+import {raidTeamChoices,addTeamSignups,renderTeamRsvps} from './team-raid-rsvp.js';
 import { saveRaidSignup } from './raid-signups.js';
 import { renderRaidLogs } from './raid-logs-client.js';
 import { foreverTalentLayout } from './forever-talent-layout.js';
@@ -195,6 +196,7 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
   const settings = JSON.parse(raid.settings || '{}');
   const region = settings.team?.region ?? 'us';
   const ruleset = settings.team?.ruleset ?? 2;
+  if(post && input.action==='add-team-signups')return addTeamSignups(db,raid,user,input.characters,reply);
   if (!post) {
     if (url.searchParams.has('reserveHistory')) return reserveHistory(db,raid,user,url.searchParams.get('reserveHistory'),reply);
     const signups = await db.prepare(`SELECT s.member, s.character, s.class_name, s.role, s.status, s.flyer_spec, s.group_no, s.assignment,
@@ -214,7 +216,7 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
     const myReserveItems = reserveRows.find(row=>row.key === 'member:'+user)?.items ?? [];
     const reserves = organizer ? reserveRows : reserveRows.map(({key,...row})=>row);
     const { owner, ...event } = raid;
-    return reply({ event: { ...event, settings }, organizer, roster, prep, reserves, lootItems: await raidLoot(db,raid), pendingReserves: organizer ? await pendingGuestReserves(db,id) : [], myReserveItems, mine: mine ? { character: mine.character, class_name: mine.class_name, role: mine.role, status: mine.status } : null });
+    return reply({ event: { ...event, settings }, organizer, roster, teamChoices:organizer && settings.team?.id ? await raidTeamChoices(db,id) : [], prep, reserves, lootItems: await raidLoot(db,raid), pendingReserves: organizer ? await pendingGuestReserves(db,id) : [], myReserveItems, mine: mine ? { character: mine.character, class_name: mine.class_name, role: mine.role, status: mine.status } : null });
   }
   if (input.action === 'quick-signup') {
     if (typeof input.joined !== 'boolean') return reply({ error: 'Invalid sign-up.' }, 400);
@@ -420,6 +422,10 @@ td:first-child,th:first-child{text-align:left}tbody tr:nth-child(even){backgroun
 td button{border:0;padding:0;color:var(--ink);background:none;text-align:left}td button:hover{color:var(--gold);text-decoration:underline}.price{color:var(--gold)}
 .pager{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line)}footer{padding:14px 16px;font-size:12px}
 dialog{max-width:540px;width:calc(100% - 34px);border:1px solid var(--line);border-radius:4px;padding:20px;background:var(--panel);color:var(--ink)}
+#raidDetailTeam .team-rsvp-list{max-height:60vh;overflow:auto;margin-top:12px}
+#raidDetailTeam .team-rsvp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;border-bottom:1px solid var(--line)}
+#raidDetailTeam .team-rsvp-row input{width:auto;min-height:0}
+#raidDetailTeam .team-rsvp-row>span:last-child{margin-left:auto}
 dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metric{border-top:1px solid var(--line);padding:10px 0}.metric strong{display:block;color:var(--gold);margin-top:5px}
 .craft-section{padding:13px}.craft-section p{margin-top:4px}.toggle{margin:0;padding:8px 0}.positive{color:#67d7c4}.negative{color:#fa9ab2}details ul{margin:8px 0;padding-left:20px;white-space:normal}
 @media(max-width:640px){.hero{grid-template-columns:1fr;gap:14px;padding:19px 14px}.hero-stats{justify-self:start}.hero-stats div{min-width:0}.masthead{padding-inline:14px}.board{margin:10px 8px 0}.auction-layout{grid-template-columns:1fr}.categories{border-right:0;border-bottom:1px solid var(--line)}#category{display:flex;overflow:auto;padding-bottom:4px}.categories button{width:auto;flex:none}}
@@ -648,7 +654,7 @@ ${privacyScript}
 </form>
 <div id="raidDetail" hidden>
 <nav id="raidDetailTabs" class="raid-detail-tabs" aria-label="Raid management" hidden>
-<a id="raidOverviewTab">Overview</a><a id="raidPlannerTab">Group Planner</a>
+<a id="raidOverviewTab">Overview</a><a id="raidPlannerTab">Group Planner</a><a id="raidTeamTab">Raid Team</a>
 </nav>
 <div id="raidDetailOverview">
 <div class="raid-card"><h3>Invite link</h3><div class="raid-actions"><input id="raidLink" readonly aria-label="Invite link"><button id="copyRaid" type="button">Copy link</button></div></div>
@@ -672,6 +678,7 @@ ${privacyScript}
 <div id="raidOverviewIssues"></div>
 </aside></div>
 </div>
+<section id="raidDetailTeam" class="raid-card" aria-labelledby="raidTeamTab" hidden></section>
 <section id="raidDetailPlanner" aria-labelledby="raidPlannerTab" hidden>
 <div id="raidEventPlanner"></div>
 </section>
@@ -2535,6 +2542,7 @@ function reviewCharacter(event, player, organizer, saveReview = update => change
   return details;
 }
 
+${renderTeamRsvps.toString()}
 function renderRaid(data) {
   const { event, organizer, roster, mine } = data;
   byId('raidTitle').textContent = event.title;
@@ -2629,6 +2637,9 @@ function renderRaid(data) {
   byId('raidOverviewTab').href = overviewUrl.href;
   overviewUrl.searchParams.set('tab','groups');
   byId('raidPlannerTab').href = overviewUrl.href;
+  overviewUrl.searchParams.set('tab','team');
+  byId('raidTeamTab').href=overviewUrl.href;
+  if(organizer)renderTeamRsvps(byId('raidDetailTeam'),event,data.teamChoices||[]);
   byId('raidGroupSummary').hidden = organizer;
   if (organizer) {
     const players = going.map(player => {
@@ -2655,26 +2666,26 @@ function renderRaid(data) {
       groups.append(card);
     }
   }
-  selectRaidDetailTab(organizer && new URLSearchParams(location.search).get('tab') === 'groups');
+  selectRaidDetailTab(organizer ? new URLSearchParams(location.search).get('tab') : 'overview');
   byId('raidDetail').hidden = false;
   signupForm.hidden = event.state !== 'Open';
 }
 
-function selectRaidDetailTab(groups) {
-  byId('raidDetailOverview').hidden = groups;
-  byId('raidDetailPlanner').hidden = !groups;
-  for (const [id, active] of [['raidOverviewTab',!groups],['raidPlannerTab',groups]]) {
-    const link = byId(id);
-    if (active) link.setAttribute('aria-current','page');
-    else link.removeAttribute('aria-current');
+function selectRaidDetailTab(tab) {
+  const selected=['team','groups'].includes(tab)?tab:'overview';
+  for(const [value,linkId,panelId] of [['overview','raidOverviewTab','raidDetailOverview'],['groups','raidPlannerTab','raidDetailPlanner'],['team','raidTeamTab','raidDetailTeam']]){
+    const active=value===selected;
+    byId(panelId).hidden=!active;
+    if(active)byId(linkId).setAttribute('aria-current','page');
+    else byId(linkId).removeAttribute('aria-current');
   }
 }
-for (const [id, groups] of [['raidOverviewTab',false],['raidPlannerTab',true]]) {
+for (const [id, tab] of [['raidOverviewTab','overview'],['raidPlannerTab','groups'],['raidTeamTab','team']]) {
   byId(id).addEventListener('click',event=>{
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (location.href !== event.currentTarget.href) history.pushState(null,'',event.currentTarget.href);
-    selectRaidDetailTab(groups);
+    selectRaidDetailTab(tab);
   });
 }
 
