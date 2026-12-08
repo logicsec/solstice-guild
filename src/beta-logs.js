@@ -35,10 +35,11 @@ function startBetaLogs(){
       url.searchParams.set('report',code);
       history.replaceState(null,'',url);
     },
-    async read(fight){
+    async read(fight,timeline){
       const params=new URLSearchParams();
       if(code)params.set('report',code);
       if(fight)params.set('fight',fight);
+      if(timeline)params.set('timeline',timeline);
       const response=await fetch('/api/beta/logs?'+params);
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||'Unable to load this report.');
@@ -55,6 +56,14 @@ export function betaLogs(request,env,url,session){
   if(url.pathname==='/api/beta/logs'){
     const reply=(data,status=200)=>new Response(head?null:JSON.stringify(data),{status,headers:{...headers,'Content-Type':'application/json'}});
     if(!url.searchParams.has('report')){
+      if(url.searchParams.has('timeline')){
+        const fight=fights.find(f=>String(f.id)===url.searchParams.get('fight'));
+        const metric=url.searchParams.get('timeline');
+        if(!fight||!['dps','hps','dtps'].includes(metric))return reply({error:'Unknown sample timeline.'},400);
+        const totals=Array.from({length:Math.ceil((fight.endTime-fight.startTime)/5000)},(_,i)=>
+          Math.round((metric==='dps'?2600:metric==='hps'?1450:1900)*(0.58+0.30*Math.sin(i*.41)+0.12*Math.cos(i*1.63))));
+        return reply({timeline:{totals,width:5000,complete:true}});
+      }
       const sample=sampleReport(url.searchParams.get('fight'));
       return sample?reply(sample):reply({error:'Unknown sample pull.'},400);
     }
@@ -74,6 +83,9 @@ export function betaLogs(request,env,url,session){
       #beta-logs .log-metrics{display:flex;flex-wrap:wrap;gap:6px}
       #beta-logs .log-metrics button{padding:7px 10px;border-radius:8px}
       #beta-logs .log-workspace .log-grid{grid-template-columns:minmax(0,1fr)}
+      #beta-logs .log-chart canvas{width:100%;height:auto;display:block;touch-action:pan-y}
+      #beta-logs .log-chart output{display:block;min-height:1.5em;color:var(--theme-secondary-color)}
+      #beta-logs .log-chart input{width:100%}
       #beta-logs .log-panel .scroll{overflow:auto}
       @media(max-width:720px){#beta-logs .log-workspace{grid-template-columns:minmax(0,1fr)}#beta-logs .log-pulls{max-height:220px}}
     </style>
