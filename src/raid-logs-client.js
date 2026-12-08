@@ -182,10 +182,21 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
           const players=[...a.players].sort((x,y)=>(y[metric.value]??0)-(x[metric.value]??0));const max=Math.max(...players.map(p=>p[metric.value]??0),1);
           players.forEach(p=>{const row=raidElement('div',null,'log-bar-row');const track=raidElement('div',null,'log-bar-track');const bar=raidElement('div',null,'log-bar-fill');bar.style.width=(100*(p[metric.value]??0)/max)+'%';track.append(bar);row.append(raidElement('span',p.name),track,raidElement('strong',fmt(p[metric.value])));ranks.append(row);});
         }metric.addEventListener('change',ranking);ranking();
-        let chart, showTimeline;
+        let chart, chartLayout, contextCard, showTimeline;
         if(preview){
           chart=raidElement('section',null,'log-panel log-chart');
-          detail.insertBefore(chart,grid);
+          chartLayout=raidElement('div',null,'log-chart-layout');
+          contextCard=raidElement('section',null,'log-panel log-pull-context');
+          contextCard.append(raidElement('h4','Encounter Review'));
+          const fight=fights.find(f=>String(f.id)===select.value);
+          const outcome=fight.kill===true?'Kill':fight.kill===false?'Wipe':'Unknown outcome';
+          const facts=raidElement('dl');
+          for(const [label,value] of [['Result',outcome],['Duration',clock(a.seconds)],['Players',a.players.length],['Deaths',a.deathsComplete?a.deaths.length:a.deaths.length+'+'],['Interrupts',a.tables.interrupts?fmt(a.totals.interrupts):'—'],['Dispels',a.tables.dispels?fmt(a.totals.dispels):'—']]){
+            facts.append(raidElement('dt',label),raidElement('dd',value));
+          }
+          contextCard.append(facts);
+          chartLayout.append(chart,contextCard);
+          detail.insertBefore(chartLayout,grid);
           let chartRevision=0;
           const playerLabel=raidElement('label','Timeline player');
           const playerSelect=raidElement('select');
@@ -201,7 +212,8 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
           playerSelect.addEventListener('change',()=>showTimeline(metric.value));
           showTimeline=async key=>{
             const revision=++chartRevision;
-            chart.hidden=!['dps','hps','dtps'].includes(key)||!a.seconds;
+            chartLayout.hidden=!['dps','hps','dtps'].includes(key)||!a.seconds;
+            chart.hidden=chartLayout.hidden;
             if(chart.hidden)return;
             const heading=raidElement('h4','Combat Timeline');
             chart.replaceChildren(heading,raidElement('p','Loading timeline…'));
@@ -240,7 +252,11 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
 
         }
         deaths.append(raidElement('h4','Death Timeline'));const timeline=raidElement('div',null,'log-timeline');a.deaths.forEach((d,i)=>{const line=raidElement('p');line.append(raidElement('time',clock(d.time)),raidElement('span',(i===0?'First Death · ':'')+d.name));timeline.append(line);});if(!a.deaths.length)timeline.append(raidElement('p','No player deaths recorded.'));deaths.append(timeline);if(!a.deathsComplete)deaths.append(raidElement('p','Partial timeline: Warcraft Logs returned more death events than this view can display.','log-muted'));
-        const panel=raidElement('section',null,'log-panel');panel.append(raidElement('h4','Player Performance'));const scroll=raidElement('div',null,'scroll');const table=raidElement('table',null,'log-player-table');const head=raidElement('thead');const tr=raidElement('tr');['Player','DPS','HPS','DTPS','Interrupts','Dispels','Deaths'].forEach(h=>tr.append(raidElement('th',h)));head.append(tr);table.append(head);const rows=raidElement('tbody');a.players.forEach(p=>{const row=raidElement('tr');const match=roster.find(r=>r.character.toLowerCase()===p.name.toLowerCase());const name=raidElement('td',p.name);if(match){name.title=match.class_name+' · '+match.role;}row.append(name);['dps','hps','dtps','interrupts','dispels','deaths'].forEach(k=>{const key={dps:'damage',hps:'healing',dtps:'taken'}[k]||k;row.append(raidElement('td',k==='deaths'?(a.deathsComplete?fmt(p[k]):'—'):a.tables[key]?fmt(p[k]):'—'));});rows.append(row);});table.append(rows);scroll.append(table);panel.append(scroll,raidElement('p','Rates use the full pull duration. Damage taken depends on role and assignments; it is not an avoidable-damage score. Pets are not listed separately. No percentile rankings are inferred.','log-muted'));detail.append(panel);
+        const panel=raidElement('section',null,'log-panel');panel.append(raidElement('h4',preview?'Player Performance Leaderboard':'Player Performance'));const scroll=raidElement('div',null,'scroll');const table=raidElement('table',null,'log-player-table');const head=raidElement('thead');const tr=raidElement('tr');(preview?['Rank','Player','Class','DPS','Damage Done','HPS','DTPS','Interrupts','Dispels','Deaths']:['Player','DPS','HPS','DTPS','Interrupts','Dispels','Deaths']).forEach(h=>tr.append(raidElement('th',h)));head.append(tr);table.append(head);const rows=raidElement('tbody');a.players.forEach((p,index)=>{const row=raidElement('tr');const match=roster.find(r=>r.character.toLowerCase()===p.name.toLowerCase());const name=raidElement('td',p.name);if(match){name.title=match.class_name+' · '+match.role;}if(preview){
+          row.dataset.wowClass=match?.class_name||p.className;
+          row.append(raidElement('td',index+1),name,raidElement('td',match?.class_name||p.className||'—'));
+        }else row.append(name);
+        (preview?['dps','damage','hps','dtps','interrupts','dispels','deaths']:['dps','hps','dtps','interrupts','dispels','deaths']).forEach(k=>{const key={dps:'damage',hps:'healing',dtps:'taken'}[k]||k;row.append(raidElement('td',k==='deaths'?(a.deathsComplete?fmt(p[k]):'—'):a.tables[key]?fmt(p[k]):'—'));});rows.append(row);});table.append(rows);scroll.append(table);panel.append(scroll,raidElement('p','Rates use the full pull duration. Damage taken depends on role and assignments; it is not an avoidable-damage score. Pets are not listed separately. No percentile rankings are inferred.','log-muted'));detail.append(panel);
         if(preview){
           const tabs=raidElement('nav',null,'log-report-tabs log-metrics');
           tabs.setAttribute('aria-label','Report views');
