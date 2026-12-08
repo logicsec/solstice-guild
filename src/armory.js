@@ -1,3 +1,4 @@
+import {foreverTalentLayout} from './forever-talent-layout.js';
 import { characterStatGroups, flattenLifetime, characterAchievements, sortedReputations } from './character-data.js';
 import { sameOriginWrite } from './auth.js';
 
@@ -117,7 +118,17 @@ export async function guildProfessionSummary(env, slugs, region = 'us') {
 
 function talentTreeName(className, tree) {
   const name = localized(tree.specialization_name || tree.specialization?.name).trim();
-  return className === 'Priest' && name.toLowerCase() === 'shadow magic' ? 'Shadow' : name;
+  const key = name.toLowerCase();
+  if (className === 'Priest' && key === 'shadow magic') return 'Shadow';
+  if (className === 'Shaman' && key === 'elemental combat') return 'Elemental';
+  const layout = foreverTalentLayout[className] ?? [];
+  const named = layout.find(([label]) => label.toLowerCase() === key);
+  if (named) return named[0];
+  const learned = Array.isArray(tree.talents) ? tree.talents : [];
+  const ids = new Set(learned.map(entry => entry.talent?.id));
+  const names = new Set(learned.map(entry => localized(entry.talent?.name).toLowerCase()));
+  const matches = layout.filter(([, , , nodes]) => nodes.some(([id, label]) => ids.has(id) || names.has(label.toLowerCase())));
+  return matches.length === 1 ? matches[0][0] : name;
 }
 
 function parseTalents(data, className) {
