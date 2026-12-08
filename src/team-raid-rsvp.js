@@ -72,7 +72,7 @@ export function renderTeamRsvps(panel,event,choices){
     identity.append(raidElement('strong',character.name));
     const fields=raidElement('div',null,'team-member-fields');
     const badge=raidElement('small',character.is_main?'★ Main':'Alt','team-rsvp-main');
-    fields.append(raidElement('small',character.role||'Role not set'),badge);
+    fields.append(badge);
     const signed=Boolean(character.status&&character.status!=='Declined');
     const blocked=!character.status&&Boolean(character.otherCharacter);
     if(character.status||blocked)fields.append(raidElement('small',character.status||'RSVP on '+character.otherCharacter));
