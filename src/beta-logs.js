@@ -64,6 +64,19 @@ export function betaLogs(request,env,url,session){
   }
   const body=`<main id="beta-logs" style="width:min(1200px,94%);margin:24px auto;--panel:var(--container);--raised:var(--surface)">
     </main><style>#beta-logs .raid-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}#beta-logs .raid-stats div{padding:12px;background:var(--container)}#beta-logs .raid-stats strong{display:block}</style>
+    <style>
+      #beta-logs .log-workspace{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:18px;margin-top:20px;align-items:start}
+      #beta-logs .log-encounters{padding:14px}
+      #beta-logs .log-encounters select{display:block;width:100%;margin-top:5px}
+      #beta-logs .log-pulls{display:grid;gap:6px;max-height:65vh;overflow:auto;margin-top:12px}
+      #beta-logs .log-pull{display:grid;text-align:left;gap:3px;padding:9px 11px;background:var(--theme-body-bg);color:var(--theme-body-color);border:1px solid var(--theme-border-color);border-radius:8px}
+      #beta-logs .log-pull[aria-pressed=true],#beta-logs .log-metrics button[aria-pressed=true]{background:var(--theme-warning-bg-subtle);color:var(--theme-warning-text-emphasis);border-color:var(--theme-warning)}
+      #beta-logs .log-metrics{display:flex;flex-wrap:wrap;gap:6px}
+      #beta-logs .log-metrics button{padding:7px 10px;border-radius:8px}
+      #beta-logs .log-workspace .log-grid{grid-template-columns:minmax(0,1fr)}
+      #beta-logs .log-panel .scroll{overflow:auto}
+      @media(max-width:720px){#beta-logs .log-workspace{grid-template-columns:minmax(0,1fr)}#beta-logs .log-pulls{max-height:220px}}
+    </style>
     <script>
     function raidElement(tag,text,className){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(className)el.className=className;return el}
     function raidStats(target,values){for(const [name,value] of values){const box=raidElement('div');box.append(raidElement('small',name),raidElement('strong',value));target.append(box)}}
