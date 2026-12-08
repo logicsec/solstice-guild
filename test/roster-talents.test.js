@@ -14,3 +14,10 @@ test('active talent points select the roster spec and role',()=>{
 test('Priest Shadow Magic maps to the Shadow roster specialization',()=>{
   assert.deepEqual(infer('Priest',group(true,{Discipline:14,'Shadow Magic':37})),{spec:'Shadow',role:'Ranged DPS'});
 });
+
+test('Shaman aliases and uniquely identifiable learned talents use the Elemental grid',()=>{
+  assert.deepEqual(infer('Shaman',group(true,{'Elemental Combat':37,Restoration:14})),{spec:'Elemental',role:'Ranged DPS'});
+  const build=group(true,{'Alternate name':37});
+  build.specializations[0].talents=[{talent:{id:104773},talent_rank:5}];
+  assert.deepEqual(infer('Shaman',build),{spec:'Elemental',role:'Ranged DPS'});
+});
