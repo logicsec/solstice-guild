@@ -33,16 +33,64 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
       const stats=raidElement('div',null,'raid-stats');
       raidStats(stats,[['Boss Pulls',fights.length],['Kills',fights.filter(f=>f.kill===true).length],['Wipes',fights.filter(f=>f.kill===false).length],['Time In Combat',clock(fights.reduce((s,f)=>s+(f.endTime-f.startTime)/1000,0))]]);body.append(stats);
       if(!fights.length){body.append(raidElement('p','No completed boss encounters are available in this report.'));return;}
-      const progression=raidElement('section',null,'log-panel');progression.append(raidElement('h4','Pull History'),raidElement('p','Fight length by pull. Select a pull below for its performance and death review.','log-muted'));
-      const max=Math.max(...fights.map(f=>f.endTime-f.startTime),1);
-      fights.forEach((f,i)=>{const row=raidElement('div',null,'log-bar-row');const name=raidElement('span',String(i+1)+'. '+f.name);const track=raidElement('div',null,'log-bar-track');const fill=raidElement('div',null,'log-bar-fill');fill.style.width=(100*(f.endTime-f.startTime)/max)+'%';track.append(fill);const result=raidElement('span',(f.kill===true?'Kill':f.kill===false?'Wipe':'Unknown')+' · '+clock((f.endTime-f.startTime)/1000),'log-outcome'+(f.kill===false?' wipe':''));row.append(name,track,result);progression.append(row);});body.append(progression);
-      const controls=raidElement('div',null,'log-controls');const label=raidElement('label','Inspect Pull');const select=raidElement('select');
-      fights.forEach((f,i)=>{const option=raidElement('option',String(i+1)+'. '+f.name+' · '+(f.kill===true?'Kill':f.kill===false?'Wipe':'Unknown'));option.value=f.id;select.append(option);});label.append(select);controls.append(label);body.append(controls);
-      const detail=raidElement('div');body.append(detail);let selection=0;
-      async function inspect(){const ticket=++selection;detail.replaceChildren(raidElement('p','Analyzing pull…'));try{
+      let select;
+      const detail=raidElement('div');
+      let selection=0;
+      if(preview){
+        const workspace=raidElement('div',null,'log-workspace');
+        const encounters=raidElement('aside',null,'log-panel log-encounters');
+        encounters.append(raidElement('h4','Encounters'));
+        const filterLabel=raidElement('label','Outcome');
+        const filter=raidElement('select');
+        for(const [value,name] of [['all','All pulls'],['kill','Kills'],['wipe','Wipes']]){
+          const option=raidElement('option',name);option.value=value;filter.append(option);
+        }
+        filterLabel.append(filter);
+        const pulls=raidElement('div',null,'log-pulls');
+        encounters.append(filterLabel,pulls);
+        workspace.append(encounters,detail);
+        body.append(workspace);
+        select={value:String(fights.find(f=>f.kill===true)?.id??fights[0].id)};
+        function refreshPulls(){
+          const visible=fights.filter(f=>filter.value==='all'||f.kill===(filter.value==='kill'));
+          const previous=select.value;
+          if(!visible.some(f=>String(f.id)===previous))select.value=String(visible[0]?.id??'');
+          pulls.replaceChildren();
+          if(!visible.length)pulls.append(raidElement('p','No matching pulls.','log-muted'));
+          for(const fight of visible){
+            const outcome=fight.kill===true?'Kill':fight.kill===false?'Wipe':'Unknown';
+            const button=raidElement('button',null,'log-pull');
+            button.type='button';
+            button.setAttribute('aria-pressed',String(String(fight.id)===select.value));
+            button.append(raidElement('strong',fight.name),
+              raidElement('span',outcome+' · '+clock((fight.endTime-fight.startTime)/1000),'log-outcome'+(fight.kill===false?' wipe':'')));
+            button.addEventListener('click',()=>{
+              select.value=String(fight.id);
+              for(const row of pulls.querySelectorAll('button'))row.setAttribute('aria-pressed',String(row===button));
+              inspect();
+            });
+            pulls.append(button);
+          }
+          if(previous!==select.value)inspect();
+        }
+        filter.addEventListener('change',refreshPulls);
+        refreshPulls();
+      }else{
+        const progression=raidElement('section',null,'log-panel');progression.append(raidElement('h4','Pull History'),raidElement('p','Fight length by pull. Select a pull below for its performance and death review.','log-muted'));
+        const max=Math.max(...fights.map(f=>f.endTime-f.startTime),1);
+        fights.forEach((f,i)=>{const row=raidElement('div',null,'log-bar-row');const name=raidElement('span',String(i+1)+'. '+f.name);const track=raidElement('div',null,'log-bar-track');const fill=raidElement('div',null,'log-bar-fill');fill.style.width=(100*(f.endTime-f.startTime)/max)+'%';track.append(fill);const result=raidElement('span',(f.kill===true?'Kill':f.kill===false?'Wipe':'Unknown')+' · '+clock((f.endTime-f.startTime)/1000),'log-outcome'+(f.kill===false?' wipe':''));row.append(name,track,result);progression.append(row);});body.append(progression);
+        const controls=raidElement('div',null,'log-controls');const label=raidElement('label','Inspect Pull');select=raidElement('select');
+        fights.forEach((f,i)=>{const option=raidElement('option',String(i+1)+'. '+f.name+' · '+(f.kill===true?'Kill':f.kill===false?'Wipe':'Unknown'));option.value=f.id;select.append(option);});label.append(select);controls.append(label);body.append(controls);
+        body.append(detail);
+      }
+      async function inspect(){const ticket=++selection;if(!select.value){detail.replaceChildren();return;}detail.replaceChildren(raidElement('p','Analyzing pull…'));try{
         const result=preview?await preview.read(select.value):await raidRequest('/'+event.id+'?logs=1&fight='+select.value);
         if(ticket!==selection||current!==revision||!root.isConnected)return;
         detail.replaceChildren();const a=result.analytics;
+        if(preview){
+          const fight=fights.find(f=>String(f.id)===select.value);
+          detail.append(raidElement('h4',fight.name+' · Pull '+(fights.indexOf(fight)+1)));
+        }
         const s=raidElement('div',null,'raid-stats');raidStats(s,[['Raid DPS',a.tables.damage&&a.seconds?a.totals.damage/a.seconds:null],['Raid HPS',a.tables.healing&&a.seconds?a.totals.healing/a.seconds:null],['Player Deaths',a.deathsComplete?a.deaths.length:a.deaths.length+'+'],['Interrupts',a.tables.interrupts?fmt(a.totals.interrupts):'—']].map(([k,v])=>[k,typeof v==='number'?fmt(v):v??'—']));detail.append(s);
         const tools=raidElement('div',null,'log-controls');const metricLabel=raidElement('label','Compare Players By');const metric=raidElement('select');
         [['dps','Damage Per Second'],['hps','Healing Per Second'],['dtps','Damage Taken Per Second'],['interrupts','Interrupts'],['dispels','Dispels']].forEach(([value,name])=>{const o=raidElement('option',name);o.value=value;metric.append(o);});metricLabel.append(metric);tools.append(metricLabel);detail.append(tools);
@@ -52,10 +100,29 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
           const players=[...a.players].sort((x,y)=>(y[metric.value]??0)-(x[metric.value]??0));const max=Math.max(...players.map(p=>p[metric.value]??0),1);
           players.forEach(p=>{const row=raidElement('div',null,'log-bar-row');const track=raidElement('div',null,'log-bar-track');const bar=raidElement('div',null,'log-bar-fill');bar.style.width=(100*(p[metric.value]??0)/max)+'%';track.append(bar);row.append(raidElement('span',p.name),track,raidElement('strong',fmt(p[metric.value])));ranks.append(row);});
         }metric.addEventListener('change',ranking);ranking();
+        if(preview){
+          const metrics=raidElement('div',null,'log-metrics');
+          metrics.setAttribute('role','group');
+          metrics.setAttribute('aria-label','Performance metric');
+          for(const [key,name] of [['dps','Damage Done'],['hps','Healing Done'],['dtps','Damage Taken'],['interrupts','Interrupts'],['dispels','Dispels'],['deaths','Deaths']]){
+            const button=raidElement('button',name);
+            button.type='button';
+            button.setAttribute('aria-pressed',String(key==='dps'));
+            button.addEventListener('click',()=>{
+              for(const item of metrics.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));
+              ranks.hidden=key==='deaths';
+              deaths.hidden=key!=='deaths';
+              if(key!=='deaths'){metric.value=key;ranking();}
+            });
+            metrics.append(button);
+          }
+          tools.replaceChildren(metrics);
+          deaths.hidden=true;
+        }
         deaths.append(raidElement('h4','Death Timeline'));const timeline=raidElement('div',null,'log-timeline');a.deaths.forEach((d,i)=>{const line=raidElement('p');line.append(raidElement('time',clock(d.time)),raidElement('span',(i===0?'First Death · ':'')+d.name));timeline.append(line);});if(!a.deaths.length)timeline.append(raidElement('p','No player deaths recorded.'));deaths.append(timeline);if(!a.deathsComplete)deaths.append(raidElement('p','Partial timeline: Warcraft Logs returned more death events than this view can display.','log-muted'));
         const panel=raidElement('section',null,'log-panel');panel.append(raidElement('h4','Player Performance'));const scroll=raidElement('div',null,'scroll');const table=raidElement('table',null,'log-player-table');const head=raidElement('thead');const tr=raidElement('tr');['Player','DPS','HPS','DTPS','Interrupts','Dispels','Deaths'].forEach(h=>tr.append(raidElement('th',h)));head.append(tr);table.append(head);const rows=raidElement('tbody');a.players.forEach(p=>{const row=raidElement('tr');const match=roster.find(r=>r.character.toLowerCase()===p.name.toLowerCase());const name=raidElement('td',p.name);if(match){name.title=match.class_name+' · '+match.role;}row.append(name);['dps','hps','dtps','interrupts','dispels','deaths'].forEach(k=>{const key={dps:'damage',hps:'healing',dtps:'taken'}[k]||k;row.append(raidElement('td',k==='deaths'?(a.deathsComplete?fmt(p[k]):'—'):a.tables[key]?fmt(p[k]):'—'));});rows.append(row);});table.append(rows);scroll.append(table);panel.append(scroll,raidElement('p','Rates use the full pull duration. Damage taken depends on role and assignments; it is not an avoidable-damage score. Pets are not listed separately. No percentile rankings are inferred.','log-muted'));detail.append(panel);
       }catch(e){if(ticket===selection)detail.replaceChildren(raidElement('p',e.message));}}
-      select.addEventListener('change',inspect);await inspect();
+      if(!preview)select.addEventListener('change',inspect);await inspect();
     }catch(e){if(current===revision)message.textContent=e.message;}
   }
   await load();
