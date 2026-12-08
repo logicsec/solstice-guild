@@ -28,6 +28,7 @@ test('team setup isolates regional guilds, verifies rulesets, enforces roles and
  t.mock.method(globalThis,'fetch',async url=>{
   if(url==='https://oauth.battle.net/token')return Response.json({access_token:'token',expires_in:3600});
   const parsed=new URL(url);assert.equal(parsed.hostname,'eu.api.blizzard.com','team guild requests use the selected region');
+  if(parsed.pathname.endsWith('/europe-mage/specializations'))return Response.json({specialization_groups:[{is_active:true,specializations:[{specialization_name:'Frost',spent_points:31}]}]});
   if(parsed.pathname==='/data/wow/guild/solstice')return Response.json({name:'Solstice',ruleset:{id:guildRuleset}});
   if(parsed.pathname==='/data/wow/guild/solstice/roster')return Response.json({guild:{name:'Solstice'},members:[{character:{id:999,name:'Europe',surname:'Mage',slug:'europe-mage',level:60,playable_class:{id:8}},rank:1}]});
   if(parsed.pathname==='/data/wow/playable-race/index')return Response.json({races:[]});
@@ -48,6 +49,11 @@ test('team setup isolates regional guilds, verifies rulesets, enforces roles and
   assert.equal((await send(id,{action:'permissions',defaultRole:'Editor'})).status,200);
   assert.equal((await send(id,{action:'join'},'editor')).status,200);
   assert.equal((await send(id,{action:'assign',characters:['blizzard:999']},'editor')).status,200);
+  const auto={action:'autoAssign',characters:['blizzard:999']};
+  assert.equal((await send(id,auto,'raider')).status,403);
+  assert.deepEqual((await (await send(id,auto,'editor')).json()).updates,[{key:'blizzard:999',spec:'Frost',role:'Ranged DPS'}]);
+  assert.deepEqual((await (await send(id,auto,'editor')).json()).updates,[]);
+  assert.equal((await (await send(id)).json()).members[0].spec,'Frost');
   assert.equal((await send(id,{action:'permissions',defaultRole:'Officer'},'editor')).status,403);
   assert.equal((await send(id,{action:'linkGuild',guild:'Solstice'},'editor')).status,403);
   const schedule={kind:'Progress',instance:'hyjal-summit',timezone:'America/New_York',days:[{day:2,start:'20:00',end:'23:00'},{day:4,start:'19:00',end:'22:00'}]};
