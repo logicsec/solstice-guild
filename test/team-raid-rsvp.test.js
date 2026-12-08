@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {openSqlite} from '../src/sqlite.js';
-import {addTeamSignups,changeTeamRsvp,raidTeamChoices} from '../src/team-raid-rsvp.js';
+import {addTeamSignups,changeTeamRsvp,updateRaidRoles,raidTeamChoices} from '../src/team-raid-rsvp.js';
 
 test('organizer bulk RSVPs use the event team and preserve previous responses and groups',async t=>{
   const db=openSqlite(':memory:');
@@ -37,4 +37,10 @@ test('organizer bulk RSVPs use the event team and preserve previous responses an
   assert.equal((await change('set-team-rsvp','declined','Declined')).status,200);
   assert.equal((await raidTeamChoices(db,'raid')).find(c=>c.key==='alt').otherCharacter,'Astra Mortis');
 
+  run("UPDATE raid_team_members SET role='Tank',spec='Protection' WHERE character_key='guest'");
+  assert.equal((await updateRaidRoles(db,raid,'visitor',reply)).status,403);
+  assert.equal((await updateRaidRoles(db,raid,'owner',reply)).body.updated,1);
+  const guest=await db.prepare("SELECT role,flyer_spec,status FROM raid_signups WHERE character='Guest Mage'").bind().first();
+  assert.deepEqual({...guest},{role:'Tank',flyer_spec:'Protection',status:'Going'});
+  assert.equal((await updateRaidRoles(db,raid,'owner',reply)).body.updated,0);
 });
