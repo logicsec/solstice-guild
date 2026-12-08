@@ -73,7 +73,7 @@ export function betaLogs(request,env,url,session){
     if(!code)return reply({error:'Invalid Warcraft Logs report.'},400);
     return readLogReport(env,code,url,reply);
   }
-  const body=`<main id="beta-logs" style="width:min(1200px,94%);margin:24px auto;--panel:var(--container);--raised:var(--surface)">
+  const body=`<main id="beta-logs" style="width:min(1440px,94%);margin:24px auto;--panel:var(--container);--raised:var(--surface)">
     </main><style>#beta-logs .raid-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}#beta-logs .raid-stats div{padding:12px;background:var(--container)}#beta-logs .raid-stats strong{display:block}</style>
     <style>
       #beta-logs .log-workspace{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:18px;margin-top:20px;align-items:start}
@@ -92,7 +92,14 @@ export function betaLogs(request,env,url,session){
       #beta-logs .log-playback button{min-width:75px}
       #beta-logs .log-report-tabs{margin-bottom:14px}
       #beta-logs [hidden]{display:none!important}
-      #beta-logs .log-chart{margin-bottom:16px}
+      #beta-logs .log-chart-layout{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(155px,1fr);gap:14px;margin-bottom:16px}
+      #beta-logs .log-chart-layout .log-panel{padding:16px}
+      #beta-logs .log-pull-context dl{display:grid;grid-template-columns:1fr auto;gap:12px 8px;margin:0}
+      #beta-logs .log-pull-context dd{margin:0;color:var(--theme-warning-text-emphasis);text-align:right;font-variant-numeric:tabular-nums}
+      #beta-logs .log-report-tabs{padding:7px;border:1px solid var(--theme-border-color);border-radius:8px;background:var(--theme-secondary-bg)}
+      #beta-logs .log-player-table tbody tr:nth-child(odd){background:var(--theme-body-bg)}
+      #beta-logs .log-player-table thead{background:var(--theme-secondary-bg)}
+      @media(max-width:970px){#beta-logs .log-chart-layout{grid-template-columns:minmax(0,1fr)}}
       #beta-logs .log-panel .scroll{overflow:auto}
       @media(max-width:720px){#beta-logs .log-workspace{grid-template-columns:minmax(0,1fr)}#beta-logs .log-pulls{max-height:220px}}
     </style>
