@@ -56,15 +56,25 @@ export async function changeTeamRsvp(db,raid,user,input,reply){
 }
 
 export function renderTeamRsvps(panel,event,choices){
+  const previousSearch=panel.dataset.raidId===event.id ? panel.querySelector('input[type=search]')?.value : '';
+  panel.dataset.raidId=event.id;
   const feedback=raidElement('p');
   feedback.setAttribute('role','status');
   feedback.id='teamRsvpFeedback';
   panel.replaceChildren(raidElement('h3',event.settings?.team?.name||'Raid Team'),feedback);
   if(!choices.length){feedback.textContent=event.settings?.team?.id?'This team roster is empty.':'This raid has no linked team.';return;}
   const list=raidElement('div',null,'team-rsvp-list');
-  panel.append(list);
+  const search=raidElement('input');
+  search.type='search';
+  search.placeholder='Search by name, class, spec, or role';
+  search.setAttribute('aria-label',search.placeholder);
+  search.value=previousSearch||'';
+  const empty=raidElement('p','No matching team members.');
+  empty.hidden=true;
+  panel.append(search,list,empty);
   for(const character of choices){
     const row=raidElement('div',null,'team-member-row');
+    row.dataset.search=[character.name,character.class_name,character.spec,character.role].filter(Boolean).join(' ').toLowerCase();
     const identity=raidElement('span',null,'team-character-identity');
     identity.dataset.wowClass=character.class_name;
     identity.append(guildIcon('class',character.class_name));
@@ -98,4 +108,16 @@ export function renderTeamRsvps(panel,event,choices){
     };
     fields.append(action);row.append(identity,fields);list.append(row);
   }
+  function filterRows(){
+    const query=search.value.trim().toLowerCase();
+    let count=0;
+    for(const row of list.children){
+      const matches=row.dataset.search.includes(query);
+      row.style.display=matches?'':'none';
+      if(matches)count++;
+    }
+    empty.hidden=count>0;
+  }
+  search.oninput=filterRows;
+  filterRows();
 }
