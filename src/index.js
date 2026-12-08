@@ -19,7 +19,7 @@ import { renderCraftingDirectory } from './crafting-directory-client.js';
 import { guildChatApi } from './guild-chat.js';
 import { renderGuildChat } from './guild-chat-client.js';
 import { raidLogs } from './raid-logs.js';
-import {raidTeamChoices,addTeamSignups,changeTeamRsvp,renderTeamRsvps} from './team-raid-rsvp.js';
+import {updateRaidRoles,raidTeamChoices,addTeamSignups,changeTeamRsvp,renderTeamRsvps} from './team-raid-rsvp.js';
 import { saveRaidSignup } from './raid-signups.js';
 import { renderRaidLogs } from './raid-logs-client.js';
 import { foreverTalentLayout } from './forever-talent-layout.js';
@@ -197,6 +197,7 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
   const region = settings.team?.region ?? 'us';
   const ruleset = settings.team?.ruleset ?? 2;
   if(post && ['remove-team-rsvp','set-team-rsvp'].includes(input.action))return changeTeamRsvp(db,raid,user,input,reply);
+  if(post && input.action==='update-roles')return updateRaidRoles(db,raid,user,reply);
   if(post && input.action==='add-team-signups')return addTeamSignups(db,raid,user,input.characters,reply);
   if (!post) {
     if (url.searchParams.has('reserveHistory')) return reserveHistory(db,raid,user,url.searchParams.get('reserveHistory'),reply);
@@ -2561,6 +2562,22 @@ function renderRaid(data) {
   actions.append(calendar);
   controls.replaceChildren(status,actions);
   if (organizer) {
+    if(config.team?.id){
+      const update=raidElement('button','Update roles');
+      update.type='button';
+      update.addEventListener('click',async()=>{
+        update.disabled=true;
+        try{
+          const {updated}=await raidRequest('/'+event.id,{action:'update-roles'});
+          if(activeRaid!==event.id||raidView!=='detail')return;
+          await openRaidView('detail',event.id,false);
+          if(activeRaid===event.id&&raidView==='detail')byId('raidMessage').textContent=updated
+            ? 'Updated '+updated+' team '+(updated===1?'character.':'characters.') : 'Team roles are up to date.';
+        }catch(error){if(activeRaid===event.id)raidError(error);}
+        finally{update.disabled=false;}
+      });
+      actions.append(update);
+    }
     for (const state of [event.state === 'Open' ? 'Locked' : 'Open', 'Cancelled']) {
       if (event.state === state) continue;
       const button = raidElement('button',{ Open:'Reopen sign-ups', Locked:'Lock sign-ups', Cancelled:'Cancel raid' }[state],

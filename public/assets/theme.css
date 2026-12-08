@@ -874,3 +874,33 @@ body.raid-teams-active #raidMessage:empty { display:none; }
 .solstice-dialog .solstice-dialog-actions .solstice-dialog-danger { background:var(--theme-danger-bg-subtle); color:var(--theme-danger-text-emphasis); }
 .solstice-dialog .solstice-dialog-actions button:hover { border-color:currentColor; }
 .solstice-dialog :is(input,button):focus-visible { outline:2px solid var(--theme-primary-text-emphasis); outline-offset:2px; }
+
+/* Keep the legal links visible while leaving the guild navigation accessible. */
+body > footer:has(a[href="/terms"]), .guild-app #guildTermsFooter {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 20;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px clamp(12px, 3vw, 48px);
+  max-height: 35dvh;
+  overflow-y: auto;
+  background: var(--theme-secondary-bg, #21222b);
+  border-top: 1px solid var(--theme-border-color, #343540);
+}
+@media (min-width: 901px) {
+  .guild-app #guildTermsFooter { inset-inline-start: 220px; }
+}
+body:has(> footer a[href="/terms"])::after,
+.guild-app .raid-content:has(> #guildTermsFooter)::after {
+  content: "";
+  display: block;
+  height: var(--legal-footer-height, 64px);
+}
+html:has(footer a[href="/terms"]) { scroll-padding-bottom: var(--legal-footer-height, 64px); }
+body.character-page-active #raidPanel > .raid-content > #guildTermsFooter { display: flex !important; }

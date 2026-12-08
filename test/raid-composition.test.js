@@ -56,7 +56,7 @@ class Element {
 const all=root=>[root,...root.children.flatMap(all)];
 const find=(root,fn)=>all(root).find(fn);
 
-test('the event planner saves groups and updates the Overview recommendations',async()=>{
+test('the event planner saves groups and updates recommendations in its sidebar',async()=>{
   const document={createElement:tag=>new Element(tag),createTextNode:text=>new Element('text',text)};
   const solsticeLocalPreferences={getItem:()=>assert.fail('Event planner read a draft'),setItem:()=>assert.fail('Event planner saved a draft')};
   const render=new Function('document','Option','solsticeLocalPreferences','showSolsticeDialog','createCompositionPlan','compositionBuffs','compositionCapabilities','guildIcon','tablerIcon','return ('+renderRaidComposition.toString()+')')(document,Element,solsticeLocalPreferences,async()=>({}),createCompositionPlan,compositionBuffs,compositionCapabilities,()=>new Element('span'),()=>new Element('svg'));
@@ -77,14 +77,15 @@ test('the event planner saves groups and updates the Overview recommendations',a
   await save.listeners.click();
   assert.deepEqual(saves,[[{member:'1',previous:null,group:2}]]);
   assert.equal(save.disabled,true);
-  assert.ok(find(issuesRoot,e=>e.className==='raid-card comp-issues'));
-  assert.equal(find(root,e=>e.className==='raid-card comp-issues'),undefined);
+  const sidebar=find(root,e=>e.className==='comp-sidebar');
+  assert.ok(find(sidebar,e=>e.className==='raid-card comp-issues'));
+  assert.equal(issuesRoot.children.length,0);
   ui.model.move('1',null);
   ui.model.move('2',null);
   ui.draw();
-  assert.equal(find(issuesRoot,e=>e.textContent==='No players assigned yet'),undefined);
+  assert.ok(find(sidebar,e=>e.textContent==='No players assigned yet'));
   await save.listeners.click();
-  assert.ok(find(issuesRoot,e=>e.textContent==='No players assigned yet'));
+  assert.ok(find(sidebar,e=>e.textContent==='No players assigned yet'));
   ui.model.optimize();
   assert.equal(ui.model.snapshot().players.filter(p=>p.group===null).length,1);
 });

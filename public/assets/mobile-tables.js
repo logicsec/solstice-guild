@@ -66,3 +66,12 @@
   mobile.addEventListener('change', refresh);
   refresh();
 })();
+
+(() => {
+  const footer = document.querySelector('#guildTermsFooter, body > footer:has(a[href="/terms"])');
+  if (footer) {
+    const measure = () => document.documentElement.style.setProperty('--legal-footer-height', footer.offsetHeight + 'px');
+    measure();
+    new ResizeObserver(measure).observe(footer);
+  }
+})();

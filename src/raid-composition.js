@@ -328,9 +328,8 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
   controls.append(saveStatus,actions);
   const characterDialog=make('dialog',null,'comp-lock-dialog comp-character-dialog');
   characterDialog.setAttribute('aria-label','Choose a roster character');
-  const issuesRoot=eventPlanner?.issuesRoot;
-  root.replaceChildren(controls,savedBar,status,layout,...(issuesRoot?[]:[issues]),dialog,characterDialog);
-  if(issuesRoot)issuesRoot.replaceChildren(issues);
+  if(eventPlanner)side.append(issues);
+  root.replaceChildren(controls,savedBar,status,layout,...(eventPlanner?[]:[issues]),dialog,characterDialog);
 
   function matchingRoster({className,spec,role}){
     return (roster??[]).filter(member=>member.className===className&&member.spec===spec&&(spec!=='Feral Combat'||member.role===role));
@@ -527,20 +526,15 @@ export function renderRaidComposition(root, {specs, storageKey = 'solstice-compo
       }
       if(!eventPlanner&&chosen.className==='Shaman')field('Air totem',['Windfury','Grace of Air'].map(value=>[value,value]),chosen.air,value=>{model.update(chosen.id,{air:value});commit('Air totem updated.');});
     }
-    const issuePlan=issuesRoot ? {...plan,players:plan.players.map(player=>({
-      ...player,group:savedGroups.get(player.character.key),
-    }))} : plan;
-    const issueAssigned=issuesRoot ? issuePlan.players.filter(player=>player.group!==null) : assigned;
-    const issueCoverage=issuesRoot ? compositionBuffs(issuePlan) : coverage;
     issues.replaceChildren(heading('Issues & Recommendations','shield'));
     let issueCount=0;
     const issue=(title,detail,tone='warning')=>{const row=make('div',null,'comp-issue');row.dataset.tone=tone;row.append(tablerIcon('shield'),make('div'));row.lastElementChild.append(make('strong',title),make('small',detail));issues.append(row);issueCount++;};
-    if(!issueAssigned.length)issue(eventPlanner?'No players assigned yet':'No placeholders assigned yet',
+    if(!assigned.length)issue(eventPlanner?'No players assigned yet':'No placeholders assigned yet',
       eventPlanner?'Place players in Group Planner and save their groups.':'Drag from Unassigned into a group to calculate raid and party coverage.','info');
-    for(const [className,buff] of [['Priest','Power Word: Fortitude'],['Paladin','Blessing of Kings'],['Druid','Mark of the Wild']])if(!issueCoverage.find(entry=>entry.name===buff)?.covered)issue('Missing '+buff,className==='Paladin'&&issueAssigned.some(player=>player.className==='Paladin')?'Select Kings on a Paladin, or add another Paladin.':'Assign a '+className+' to the raid.');
-    if(issueAssigned.length && !issueAssigned.some(player=>player.role==='Tank'))issue('No tanks assigned',eventPlanner?'Place an approved tank in a group.':'Add a tank or change a selected placeholder’s role.');
-    if(issueAssigned.length && !issueAssigned.some(player=>player.role==='Healer'))issue('No healers assigned',eventPlanner?'Place an approved healer in a group.':'Add a healer to the assigned raid composition.');
-    for(const buff of issueCoverage.filter(buff=>buff.scope==='Group'&&buff.covered&&!buff.complete))issue(buff.name+' covers Group '+buff.groups.join(', '),'Move or add a provider to cover the remaining occupied groups.','info');
+    for(const [className,buff] of [['Priest','Power Word: Fortitude'],['Paladin','Blessing of Kings'],['Druid','Mark of the Wild']])if(!coverage.find(entry=>entry.name===buff)?.covered)issue('Missing '+buff,className==='Paladin'&&assigned.some(player=>player.className==='Paladin')?'Select Kings on a Paladin, or add another Paladin.':'Assign a '+className+' to the raid.');
+    if(assigned.length && !assigned.some(player=>player.role==='Tank'))issue('No tanks assigned',eventPlanner?'Place an approved tank in a group.':'Add a tank or change a selected placeholder’s role.');
+    if(assigned.length && !assigned.some(player=>player.role==='Healer'))issue('No healers assigned',eventPlanner?'Place an approved healer in a group.':'Add a healer to the assigned raid composition.');
+    for(const buff of coverage.filter(buff=>buff.scope==='Group'&&buff.covered&&!buff.complete))issue(buff.name+' covers Group '+buff.groups.join(', '),'Move or add a provider to cover the remaining occupied groups.','info');
     if(!issueCount)issues.append(make('p','Core buffs, tanks and healers are represented. Review group coverage for your encounter.','comp-success'));
     drawRaidNeeds(coverage,compositionCapabilities(plan));
   }

@@ -18,6 +18,22 @@ export async function raidTeamChoices(db,id){
   return results;
 }
 
+export async function updateRaidRoles(db,raid,user,reply){
+  if(raid.owner!==user)return reply({error:'Only the raid organizer can update roles.'},403);
+  if(!JSON.parse(raid.settings||'{}').team?.id)return reply({error:'This raid has no linked team.'},400);
+  const result=await db.prepare(`WITH roster AS (
+    SELECT m.name COLLATE NOCASE AS name,m.class_name,m.role,NULLIF(m.spec,'') AS spec
+    FROM raids r JOIN raid_team_members m ON m.team_id=json_extract(r.settings,'$.team.id')
+    WHERE r.id=?1 AND r.owner=?2
+    GROUP BY m.name COLLATE NOCASE,m.class_name HAVING COUNT(*)=1
+  )
+  UPDATE raid_signups AS s SET role=r.role, flyer_spec=COALESCE(r.spec,s.flyer_spec)
+  FROM roster r WHERE s.raid_id=?1 AND s.character=r.name COLLATE NOCASE AND s.class_name=r.class_name
+    AND r.role IN ('Tank','Healer','Melee DPS','Ranged DPS')
+    AND (s.role IS NOT r.role OR (r.spec IS NOT NULL AND s.flyer_spec IS NOT r.spec))`).bind(raid.id,user).run();
+  return reply({updated:result.meta.changes});
+}
+
 export async function addTeamSignups(db,raid,user,keys,reply){
   if(raid.owner!==user)return reply({error:'Only the raid organizer can add team members.'},403);
   if(!JSON.parse(raid.settings||'{}').team?.id)return reply({error:'This raid has no linked team.'},400);
