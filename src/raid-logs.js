@@ -70,7 +70,7 @@ export async function readLogReport(env,code,url,reply) {
       const metric=url.searchParams.get('timeline');
       const types=new Map([['dps','DamageDone'],['hps','Healing'],['dtps','DamageTaken']]);
       if(!types.has(metric))return reply({error:'Choose a timeline metric.'},400);
-      const timeline=await cached(env.DB,'wcl:timeline-tables:'+code+':'+fight.id+':'+metric,async()=>{
+      const timeline=await cached(env.DB,'wcl:timeline-players:'+code+':'+fight.id+':'+metric,async()=>{
         const duration=fight.endTime-fight.startTime;
         const width=Math.max(5000,Math.ceil(duration/18/1000)*1000);
         const buckets=Array.from({length:Math.ceil(duration/width)},(_,index)=>{
@@ -80,12 +80,22 @@ export async function readLogReport(env,code,url,reply) {
         });
         if(!buckets.length)return {totals:[],width,complete:true};
         const report=await query(env,`query($code:String!,$ids:[Int]){reportData{report(code:$code){${buckets.join(' ')}}}}`,{code,ids:[fight.id]});
+        const players=Object.create(null);
         const totals=buckets.map((_,index)=>{
           const entries=report['bucket'+index]?.data?.entries;
           if(!Array.isArray(entries))throw new Error('Warcraft Logs did not return a table for this interval.');
-          return entries.reduce((sum,row)=>row.type==='Pet'||row.type==='NPC'?sum:sum+(Number(row.total)||0),0);
+          let sum=0;
+          for(const row of entries){
+            if(row.type==='Pet'||row.type==='NPC')continue;
+            const amount=Number(row.total)||0;
+            const id=String(row.id??row.name);
+            players[id]??=Array(buckets.length).fill(0);
+            players[id][index]+=amount;
+            sum+=amount;
+          }
+          return sum;
         });
-        return {totals,width,complete:true};
+        return {totals,players,width,complete:true};
       });
       return reply({timeline});
     }

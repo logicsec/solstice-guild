@@ -1,5 +1,6 @@
 export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
   let revision=0;
+  let reportView='Overview';
   const fmt = value=>value == null ? '—' : Math.round(value).toLocaleString();
   const clock = seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
   const style = raidElement('style');
@@ -32,12 +33,38 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
     const context=canvas.getContext('2d');
     const output=raidElement('output');
     const scrub=raidElement('input');
-    scrub.type='range';scrub.min='0';scrub.max=String(totals.length-1);scrub.value='0';
+    scrub.type='range';scrub.min='0';scrub.max=String(seconds);scrub.step='.1';scrub.value='0';
     scrub.setAttribute('aria-label','Explore timeline intervals');
     const label={dps:'DPS',hps:'HPS',dtps:'Damage taken / sec'}[metric];
     canvas.setAttribute('role','img');
     canvas.setAttribute('aria-label',label+' throughout the pull, with pink lines marking deaths');
-    function paint(index){
+    const play=raidElement('button','Play');
+    play.type='button';
+    const controls=raidElement('div',null,'log-playback');
+    controls.append(play,scrub);
+    let frame, started;
+    function pause(){
+      cancelAnimationFrame(frame);
+      frame=null;
+      play.textContent='Play';
+    }
+    function tick(now){
+      if(!panel.isConnected||panel.hidden||!canvas.isConnected){pause();return;}
+      const time=Math.min(seconds,(now-started)/1000);
+      scrub.value=String(time);
+      paint(time);
+      if(time>=seconds)pause();
+      else frame=requestAnimationFrame(tick);
+    }
+    play.addEventListener('click',()=>{
+      if(frame){pause();return;}
+      if(Number(scrub.value)>=seconds-.1)scrub.value='0';
+      started=performance.now()-Number(scrub.value)*1000;
+      play.textContent='Pause';
+      frame=requestAnimationFrame(tick);
+    });
+    function paint(time){
+      const index=Math.min(totals.length-1,Math.floor(time/scale));
       context.clearRect(0,0,840,252);
       context.font='13px sans-serif';
       for(let step=0;step<=4;step++){
@@ -57,17 +84,19 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
       context.fillStyle='#fa9ab2';
       for(const death of deaths)if(death.time>=0&&death.time<=seconds)context.fillRect(x(death.time),top,2,chartHeight);
       context.fillStyle='#ffffff30';context.fillRect(x(index*scale),top,x(Math.min(seconds,(index+1)*scale))-x(index*scale),chartHeight);
-      output.textContent=clock(index*scale)+'–'+clock(Math.min(seconds,(index+1)*scale))+' · '+fmt(rate(totals[index],index))+' '+label;
+      context.fillStyle=colors[metric];context.fillRect(x(time),top,2,chartHeight);
+      output.textContent=clock(time)+' / '+clock(seconds)+' · '+fmt(rate(totals[index],index))+' '+label;
     }
-    scrub.addEventListener('input',()=>paint(Number(scrub.value)));
+    scrub.addEventListener('input',()=>{if(frame)started=performance.now()-Number(scrub.value)*1000;paint(Number(scrub.value));});
     canvas.addEventListener('pointermove',event=>{
       if(event.pointerType==='touch')return;
       const position=event.offsetX/canvas.clientWidth*canvas.width;
-      scrub.value=String(Math.max(0,Math.min(totals.length-1,Math.floor((position-left)/chartWidth*seconds/scale))));
+      if(frame)return;
+      scrub.value=String(Math.max(0,Math.min(seconds,(position-left)/chartWidth*seconds)));
       paint(Number(scrub.value));
     });
     paint(0);
-    panel.append(canvas,scrub,output);
+    panel.append(canvas,controls,output);
     if(!complete)panel.append(raidElement('p','Partial timeline. The final intervals could not be loaded.','log-muted'));
   }
 
@@ -153,11 +182,24 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
           const players=[...a.players].sort((x,y)=>(y[metric.value]??0)-(x[metric.value]??0));const max=Math.max(...players.map(p=>p[metric.value]??0),1);
           players.forEach(p=>{const row=raidElement('div',null,'log-bar-row');const track=raidElement('div',null,'log-bar-track');const bar=raidElement('div',null,'log-bar-fill');bar.style.width=(100*(p[metric.value]??0)/max)+'%';track.append(bar);row.append(raidElement('span',p.name),track,raidElement('strong',fmt(p[metric.value])));ranks.append(row);});
         }metric.addEventListener('change',ranking);ranking();
+        let chart, showTimeline;
         if(preview){
-          const chart=raidElement('section',null,'log-panel log-chart');
+          chart=raidElement('section',null,'log-panel log-chart');
           detail.insertBefore(chart,grid);
           let chartRevision=0;
-          async function showTimeline(key){
+          const playerLabel=raidElement('label','Timeline player');
+          const playerSelect=raidElement('select');
+          const raidOption=raidElement('option','Entire raid');
+          raidOption.value='';
+          playerSelect.append(raidOption);
+          for(const player of a.players){
+            const option=raidElement('option',player.name);
+            option.value=player.id;
+            playerSelect.append(option);
+          }
+          playerLabel.append(playerSelect);
+          playerSelect.addEventListener('change',()=>showTimeline(metric.value));
+          showTimeline=async key=>{
             const revision=++chartRevision;
             chart.hidden=!['dps','hps','dtps'].includes(key)||!a.seconds;
             if(chart.hidden)return;
@@ -166,34 +208,89 @@ export async function renderRaidLogs(root,{event,organizer,roster,preview}) {
             try{
               const {timeline}=await preview.read(select.value,key);
               if(revision!==chartRevision||!chart.isConnected)return;
-              chart.replaceChildren(heading);
-              drawTimeline(chart,timeline,a.seconds,a.deaths,key);
+              chart.replaceChildren(heading,playerLabel);
+              const player=a.players.find(p=>p.id===playerSelect.value);
+              const totals=player?(Object.hasOwn(timeline.players??{},player.id)?timeline.players[player.id]:null):timeline.totals;
+              if(!totals){chart.append(raidElement('p','No timeline data for this player and metric.'));return;}
+              drawTimeline(chart,{...timeline,totals},a.seconds,player?a.deaths.filter(death=>death.name===player.name):a.deaths,key);
             }catch(error){
               if(revision===chartRevision&&chart.isConnected)chart.replaceChildren(heading,raidElement('p',error.message));
             }
-          }
+          };
           const metrics=raidElement('div',null,'log-metrics');
           metrics.setAttribute('role','group');
           metrics.setAttribute('aria-label','Performance metric');
           for(const [key,name] of [['dps','Damage Done'],['hps','Healing Done'],['dtps','Damage Taken'],['interrupts','Interrupts'],['dispels','Dispels'],['deaths','Deaths']]){
             const button=raidElement('button',name);
             button.type='button';
+            button.dataset.metric=key;
             button.setAttribute('aria-pressed',String(key==='dps'));
             button.addEventListener('click',()=>{
               for(const item of metrics.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));
               showTimeline(key);
               ranks.hidden=key==='deaths';
               deaths.hidden=key!=='deaths';
+              grid.hidden=reportView==='Timeline'&&key!=='deaths';
               if(key!=='deaths'){metric.value=key;ranking();}
             });
             metrics.append(button);
           }
           tools.replaceChildren(metrics);
           deaths.hidden=true;
-          showTimeline('dps');
+
         }
         deaths.append(raidElement('h4','Death Timeline'));const timeline=raidElement('div',null,'log-timeline');a.deaths.forEach((d,i)=>{const line=raidElement('p');line.append(raidElement('time',clock(d.time)),raidElement('span',(i===0?'First Death · ':'')+d.name));timeline.append(line);});if(!a.deaths.length)timeline.append(raidElement('p','No player deaths recorded.'));deaths.append(timeline);if(!a.deathsComplete)deaths.append(raidElement('p','Partial timeline: Warcraft Logs returned more death events than this view can display.','log-muted'));
         const panel=raidElement('section',null,'log-panel');panel.append(raidElement('h4','Player Performance'));const scroll=raidElement('div',null,'scroll');const table=raidElement('table',null,'log-player-table');const head=raidElement('thead');const tr=raidElement('tr');['Player','DPS','HPS','DTPS','Interrupts','Dispels','Deaths'].forEach(h=>tr.append(raidElement('th',h)));head.append(tr);table.append(head);const rows=raidElement('tbody');a.players.forEach(p=>{const row=raidElement('tr');const match=roster.find(r=>r.character.toLowerCase()===p.name.toLowerCase());const name=raidElement('td',p.name);if(match){name.title=match.class_name+' · '+match.role;}row.append(name);['dps','hps','dtps','interrupts','dispels','deaths'].forEach(k=>{const key={dps:'damage',hps:'healing',dtps:'taken'}[k]||k;row.append(raidElement('td',k==='deaths'?(a.deathsComplete?fmt(p[k]):'—'):a.tables[key]?fmt(p[k]):'—'));});rows.append(row);});table.append(rows);scroll.append(table);panel.append(scroll,raidElement('p','Rates use the full pull duration. Damage taken depends on role and assignments; it is not an avoidable-damage score. Pets are not listed separately. No percentile rankings are inferred.','log-muted'));detail.append(panel);
+        if(preview){
+          const tabs=raidElement('nav',null,'log-report-tabs log-metrics');
+          tabs.setAttribute('aria-label','Report views');
+          detail.prepend(tabs);
+          const notes=raidElement('section',null,'log-panel');
+          detail.append(notes);
+          const views=['Overview','Timeline','Replay','Roster','Mechanics','Deaths','Loot'];
+          for(const view of views){
+            const button=raidElement('button',view);
+            button.type='button';
+            button.addEventListener('click',()=>showView(view));
+            tabs.append(button);
+          }
+          function showView(view){
+            reportView=view;
+            for(const button of tabs.children)button.setAttribute('aria-pressed',String(button.textContent===view));
+            s.hidden=view!=='Overview';
+            tools.hidden=!['Overview','Timeline'].includes(view);
+            grid.hidden=!['Overview','Mechanics','Deaths'].includes(view);
+            panel.hidden=!['Overview','Roster'].includes(view);
+            ranks.hidden=!['Overview','Mechanics'].includes(view);
+            deaths.hidden=view!=='Deaths';
+            notes.hidden=!['Replay','Loot'].includes(view);
+            notes.replaceChildren();
+            if(view==='Replay'){
+              notes.append(raidElement('h4','Position Replay'),raidElement('p',data.sample?'The sample report contains no recorded player positions.':'Arena positions are available through the original report when recorded.'));
+              if(!data.sample){
+                const replay=raidElement('a','Open Warcraft Logs Replay');
+                replay.href=link.href+'#fight='+select.value+'&view=replay';
+                replay.target='_blank';replay.rel='noopener noreferrer';
+                notes.append(replay);
+              }
+            }
+            if(view==='Loot')notes.append(raidElement('h4','Loot'),raidElement('p','This Warcraft Logs integration has no recorded item drops or loot awards for this pull.'));
+            if(view==='Mechanics'){
+              ranks.replaceChildren(raidElement('h4','Interrupts & Dispels'));
+              for(const player of a.players.filter(p=>p.interrupts||p.dispels)){
+                ranks.append(raidElement('p',player.name+' · '+fmt(player.interrupts)+' interrupts · '+fmt(player.dispels)+' dispels'));
+              }
+              if(ranks.children.length===1)ranks.append(raidElement('p','No interrupts or dispels were returned for this pull.'));
+            }
+            if(view==='Overview')ranking();
+            if(tools.querySelector('[aria-label="Performance metric"]')){
+              for(const button of tools.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.metric===metric.value));
+            }
+            if(['Overview','Timeline'].includes(view))showTimeline(metric.value);
+            else showTimeline(null);
+          }
+          showView(reportView);
+        }
       }catch(e){if(ticket===selection)detail.replaceChildren(raidElement('p',e.message));}}
       if(!preview)select.addEventListener('change',inspect);await inspect();
     }catch(e){if(current===revision)message.textContent=e.message;}
