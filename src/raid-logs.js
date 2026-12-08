@@ -49,9 +49,14 @@ export async function raidLogs(env,raid,url,input,organizer,reply) {
       return reply({ok:true});
     }
     const link = await env.DB.prepare('SELECT report_code FROM raid_log_links WHERE raid_id = ?').bind(raid.id).first();
+    return await readLogReport(env,link?.report_code,url,reply);
+  } catch(error) { return reply({error:error.message || 'Unable to load raid logs.'},502); }
+}
+
+export async function readLogReport(env,code,url,reply) {
+  try {
     const configured = Boolean(env.WCL_CLIENT_ID && env.WCL_CLIENT_SECRET);
-    if (!link) return reply({configured,report:null});
-    const code = link.report_code;
+    if (!code) return reply({configured,report:null});
     if (!configured) return reply({configured,report:{code},setupRequired:true});
     const metadata = await cached(env.DB,'wcl:report:'+code,async()=>{
       const report = await query(env,`query($code:String!){reportData{report(code:$code){code title startTime endTime zone{name} fights{ id name encounterID startTime endTime kill fightPercentage inProgress }}}}`,{code});

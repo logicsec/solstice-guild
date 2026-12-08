@@ -18,6 +18,7 @@ import { craftingDirectory } from './crafting-directory.js';
 import { renderCraftingDirectory } from './crafting-directory-client.js';
 import { guildChatApi } from './guild-chat.js';
 import { renderGuildChat } from './guild-chat-client.js';
+import { betaLogs } from './beta-logs.js';
 import { raidLogs } from './raid-logs.js';
 import {updateRaidRoles,raidTeamChoices,addTeamSignups,changeTeamRsvp,renderTeamRsvps} from './team-raid-rsvp.js';
 import { saveRaidSignup } from './raid-signups.js';
@@ -3200,6 +3201,7 @@ export default {
     let session;
     try { session = await sessionFor(request, env); }
     catch { return new Response('Guild session storage is unavailable.', { status: 503 }); }
+    if (pathname==='/beta/logs' || pathname==='/beta/logs/' || pathname==='/api/beta/logs') return betaLogs(request,env,url,session);
     const eventPath = pathname.match(/^\/event\/([0-9a-f]{32})$/);
     if (eventPath) {
       if (!['GET', 'HEAD', 'POST'].includes(request.method)) {
