@@ -657,7 +657,7 @@ ${privacyScript}
 </form>
 <div id="raidDetail" hidden>
 <nav id="raidDetailTabs" class="raid-detail-tabs" aria-label="Raid management" hidden>
-<a id="raidOverviewTab">Overview</a><a id="raidPlannerTab">Group Planner</a><a id="raidTeamTab">Raid Team</a>
+<a id="raidOverviewTab">Overview</a><a id="raidPlannerTab">Group Planner</a><a id="raidTeamTab">Raid Team</a><a id="raidLogsTab">Raid Logs</a>
 </nav>
 <div id="raidDetailOverview">
 <div class="raid-card"><h3>Invite link</h3><div class="raid-actions"><input id="raidLink" readonly aria-label="Invite link"><button id="copyRaid" type="button">Copy link</button></div></div>
@@ -682,6 +682,7 @@ ${privacyScript}
 </aside></div>
 </div>
 <section id="raidDetailTeam" class="raid-card" aria-labelledby="raidTeamTab" hidden></section>
+<section id="raidDetailLogs" aria-labelledby="raidLogsTab" hidden></section>
 <section id="raidDetailPlanner" aria-labelledby="raidPlannerTab" hidden>
 <div id="raidEventPlanner"></div>
 </section>
@@ -2546,6 +2547,7 @@ function reviewCharacter(event, player, organizer, saveReview = update => change
 }
 
 ${renderTeamRsvps.toString()}
+let loadDetailLogs;
 function renderRaid(data) {
   const { event, organizer, roster, mine } = data;
   byId('raidTitle').textContent = event.title;
@@ -2658,6 +2660,15 @@ function renderRaid(data) {
   byId('raidPlannerTab').href = overviewUrl.href;
   overviewUrl.searchParams.set('tab','team');
   byId('raidTeamTab').href=overviewUrl.href;
+  overviewUrl.searchParams.set('tab','logs');
+  byId('raidLogsTab').href=overviewUrl.href;
+  const logsPanel=byId('raidDetailLogs');
+  logsPanel.replaceChildren();
+  loadDetailLogs=organizer ? () => {
+    const content=raidElement('div');
+    logsPanel.append(content);
+    renderRaidLogs(content,data);
+  } : null;
   if(organizer)renderTeamRsvps(byId('raidDetailTeam'),event,data.teamChoices||[]);
   byId('raidGroupSummary').hidden = organizer;
   if (organizer) {
@@ -2691,15 +2702,19 @@ function renderRaid(data) {
 }
 
 function selectRaidDetailTab(tab) {
-  const selected=['team','groups'].includes(tab)?tab:'overview';
-  for(const [value,linkId,panelId] of [['overview','raidOverviewTab','raidDetailOverview'],['groups','raidPlannerTab','raidDetailPlanner'],['team','raidTeamTab','raidDetailTeam']]){
+  const selected=['team','groups','logs'].includes(tab)?tab:'overview';
+  for(const [value,linkId,panelId] of [['overview','raidOverviewTab','raidDetailOverview'],['groups','raidPlannerTab','raidDetailPlanner'],['team','raidTeamTab','raidDetailTeam'],['logs','raidLogsTab','raidDetailLogs']]){
     const active=value===selected;
     byId(panelId).hidden=!active;
     if(active)byId(linkId).setAttribute('aria-current','page');
     else byId(linkId).removeAttribute('aria-current');
   }
+  if(selected==='logs' && loadDetailLogs){
+    loadDetailLogs();
+    loadDetailLogs=null;
+  }
 }
-for (const [id, tab] of [['raidOverviewTab','overview'],['raidPlannerTab','groups'],['raidTeamTab','team']]) {
+for (const [id, tab] of [['raidOverviewTab','overview'],['raidPlannerTab','groups'],['raidTeamTab','team'],['raidLogsTab','logs']]) {
   byId(id).addEventListener('click',event=>{
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
