@@ -75,7 +75,7 @@ export function renderTeamRsvps(panel,event,choices){
     fields.append(badge);
     const signed=Boolean(character.status&&character.status!=='Declined');
     const blocked=!character.status&&Boolean(character.otherCharacter);
-    if(character.status||blocked)fields.append(raidElement('small',character.status||'RSVP on '+character.otherCharacter));
+    if((character.status&&character.status!=='Going')||blocked)fields.append(raidElement('small',character.status||'RSVP on '+character.otherCharacter));
     const label=signed?'Remove RSVP':'RSVP';
     const action=raidElement('button',label,signed?'raid-control-danger':'raid-primary');
     action.type='button';
