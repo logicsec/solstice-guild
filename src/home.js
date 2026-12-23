@@ -36,7 +36,7 @@ export function shell(title, body, { session, editor, next = '/?tool=raid', raid
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
     Menu
   </button>
-  <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : '<a class="journal-link" href="/#chronicle">Chronicle</a>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
+  <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : '<a href="/soft-reserve">Soft Reserves</a><a class="journal-link" href="/#chronicle">Chronicle</a>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
   ${session ? '<a class="button discord" href="' + escape(hall) + '">Guild Hall</a>' : '<a class="button discord" href="' + escape(loginLink(next)) + '">Sign in with Discord</a>'}</nav></header>
   ${body}
   ${raidView ? '' : `<footer><a class="brand" href="/">${solsticeLockup}</a><span>World of Warcraft: Forever · US Normal Alliance</span>${legalLinks}</footer>`}

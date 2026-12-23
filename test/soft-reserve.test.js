@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createHash } from 'node:crypto';
+import { openSqlite } from '../src/sqlite.js';
+import app from '../src/index.js';
+import { gargulAwards } from '../src/gargul.js';
+import { reserveItems } from '../src/reserve-items.js';
+
+const origin = 'https://solsticeguild.net';
+const base = '/api/soft-reserve';
+const create = {action:'create',title:'Friday run',limit:2,instance:'onyxias-lair',blind:true};
+
+function setup(t) {
+  const DB = openSqlite(':memory:');
+  const env = {DB,DISCORD_CLIENT_ID:'10',DISCORD_CLIENT_SECRET:'test',DISCORD_GUILD_ID:'20'};
+  t.after(()=>DB.close());
+  const signIn = token => {
+    DB.prepare('INSERT INTO discord_sessions(token_hash,discord_id,display_name,expires_at) VALUES(?,?,?,?)')
+      .bind(createHash('sha256').update(token).digest('hex'),token[0],token[0],Date.now()+60000).run();
+    return '__Host-solstice-session='+token;
+  };
+  const call = (path,body,cookie='',site=origin)=>app.fetch(new Request(origin+path,{
+    headers:{Origin:site,Cookie:cookie,'Content-Type':'application/json'},
+    method:body?'POST':'GET',body:body && JSON.stringify(body)
+  }),env);
+  return {DB,call,owner:signIn('a'.repeat(64)),other:signIn('b'.repeat(64))};
+}
+
+test('public navigation, private drafts, organizer checks and isolated raid lists',async t=>{
+  const {call,owner,other} = setup(t);
+  assert.match(await (await call('/')).text(),/href="\/soft-reserve">Soft Reserves/);
+  assert.match(await (await call('/soft-reserve')).text(),/soft-reserve.js/);
+  assert.equal((await call(base,create)).status,401);
+  assert.equal((await call(base,create,owner,'https://elsewhere.example')).status,403);
+  assert.equal((await call(base,{...create,instance:'not-a-raid'},owner)).status,400);
+  for (const [instance,items] of Object.entries(reserveItems)) {
+    assert.ok(items.length>30);
+    assert.equal(new Set(items.map(row=>row[0])).size,items.length);
+    const {id} = await (await call(base,{...create,instance},owner)).json();
+    assert.match(id,/^[a-f0-9]{32}$/);
+    const path = base+'/'+id;
+    assert.equal((await call(path)).status,404);
+    assert.equal((await call(path,null,other)).status,404);
+    const hr = [items[0][0]];
+    assert.equal((await call(path,{action:'draft',revision:0,items:hr},owner)).status,200);
+    assert.deepEqual((await (await call(path,null,owner)).json()).hard,hr);
+    assert.equal((await call(path,{action:'open',revision:0,items:[]},owner)).status,409);
+    assert.equal((await call(path,{action:'open',revision:1,items:hr},owner)).status,200);
+    const sheet = await (await call(path)).json();
+    assert.deepEqual(sheet.items,items);
+    assert.equal(sheet.owner,false);
+    assert.equal((await call(path,{action:'lock',revision:2},other)).status,403);
+    assert.equal((await call(path,{action:'draft',revision:2,items:[]},owner)).status,409);
+  }
+  assert.equal((await (await call(base,null,owner)).json()).sheets.length,3);
+  assert.deepEqual((await (await call(base)).json()).sheets,[]);
+});
+
+test('anonymous picks require a private edit capability and respect HR, limits, hidden picks and locks',async t=>{
+  const {call,owner} = setup(t);
+  const {id} = await (await call(base,create,owner)).json();
+  const sr = (body,auth) => call(base+'/'+id,body,auth);
+  const read = async auth => (await sr(null,auth)).json();
+  const [a,b,c,d] = reserveItems[create.instance].map(row=>row[0]);
+  assert.equal((await sr({action:'open',items:[a],revision:0},owner)).status,200);
+  const entry = {action:'save',name:'Astra Mortis',items:[b,c],revision:0};
+  for (const items of [[a],[b,c,d],[b,b],[],[reserveItems['barrow-deeps'][0][0]]])
+    assert.equal((await sr({...entry,items})).status,400);
+  const saved = await sr(entry);
+  assert.equal(saved.status,200);
+  const cookie = saved.headers.get('Set-Cookie').split(';')[0];
+  assert.match(saved.headers.get('Set-Cookie'),/HttpOnly/);
+  assert.equal((await sr({...entry,name:'astra mortis'})).status,409);
+  assert.equal((await sr({...entry,revision:1,items:[d]})).status,409);
+  assert.equal((await sr({action:'edit-link'})).status,403);
+  assert.deepEqual((await read()).players,[{name:entry.name,mine:false,picks:null}]);
+  assert.deepEqual((await read(owner)).players[0].picks,[b,c]);
+  assert.equal((await read(cookie)).players[0].mine,true);
+  const {secret} = await (await sr({action:'edit-link'},cookie)).json();
+  assert.equal((await sr({action:'resume',secret:'1'.repeat(64)})).status,403);
+  assert.equal((await sr({action:'resume',secret})).headers.get('Set-Cookie').split(';')[0],cookie);
+  const edit = {...entry,revision:1,items:[d]};
+  assert.equal((await sr(edit,cookie)).status,200);
+  assert.equal((await sr(edit,cookie)).status,409);
+  assert.equal((await sr({action:'lock',revision:1})).status,403);
+  assert.equal((await sr({action:'lock',revision:1},owner)).status,200);
+  assert.deepEqual((await read()).players[0].picks,[d]);
+  assert.equal((await sr({...entry,name:'Magey'})).status,409);
+  assert.equal((await sr({...entry,revision:2},cookie)).status,409);
+  const remove = {action:'remove',name:entry.name,revision:2};
+  assert.equal((await sr(remove,owner)).status,409);
+  assert.equal((await sr({action:'reopen',revision:2},owner)).status,200);
+  assert.equal((await sr(remove)).status,409);
+  assert.equal((await sr(remove,cookie)).status,200);
+  assert.equal((await sr({action:'resume',secret})).status,403);
+});
+
+test('Gargul awards stay private and re-imports do not duplicate drops',async t=>{
+  const {DB,call,owner,other} = setup(t);
+  const {id} = await (await call(base,create,owner)).json();
+  const sr = (body,auth) => call(base+'/'+id,body,auth);
+  await sr({action:'open',items:[],revision:0},owner);
+  const text = 'dateTime,character,itemID,offspec,id\r\n2026-12-01,"Astra-Realm",17067,false,abc\r\n2026-12-01,Astra-Realm,17067,false,def';
+  const save = {action:'import',text};
+  const rows = () => DB.prepare('SELECT * FROM sr_awards WHERE sheet=?').bind(id).all().results;
+  assert.equal((await sr(save,other)).status,403);
+  assert.equal((await sr({...save,action:'preview'},owner)).status,200);
+  assert.equal((await sr({...save,text:text+'\ninvalid'},owner)).status,400);
+  assert.equal(rows().length,0);
+  assert.deepEqual(await (await sr(save,owner)).json(),{saved:2,skipped:0});
+  assert.deepEqual(await (await sr(save,owner)).json(),{saved:0,skipped:2});
+  assert.equal(rows().length,2);
+  assert.equal(rows()[0].recipient,'Astra-Realm');
+  assert.equal(rows()[0].item_id,17067);
+  assert.doesNotMatch(await (await sr()).text(),/Astra-Realm/);
+  const json = JSON.stringify([{awardedTo:'Astra-Realm',itemID:17067,OS:false,timestamp:1796090000,checksum:'abc'}]);
+  assert.deepEqual(await (await sr({...save,text:json},owner)).json(),{saved:0,skipped:1});
+  assert.equal(gargulAwards('17068;2026-12-21 21:10:00;Mágé')[0][2],'Mágé');
+  assert.throws(()=>gargulAwards('[]'));
+  assert.throws(()=>gargulAwards('dateTime,character,itemID\n2026-12-01,Bad,invalid'));
+});
