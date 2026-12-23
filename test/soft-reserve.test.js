@@ -299,3 +299,23 @@ test('older sheets have no inferred raid date and can receive one via a guest or
   assert.equal((await call(path,{action:'reschedule',revision:1,raidDate:'2027-01-01'},manager)).status,200);
   assert.equal((await (await call(path)).json()).raidDate,'2027-01-01');
 });
+
+test('automatic titles use the raid name and ISO day with no spaces around the separator',async t=>{
+  const {call,owner} = setup(t);
+  const data = {...create,instance:'barrow-deeps',raidDate:'2026-12-22'};
+  const initial = 'Barrow Deeps-2026-12-22';
+  for (const title of [undefined,'  ','Friday guild run',initial]) {
+    const result = await call(base,{...data,title},owner);
+    assert.equal(result.status,201);
+    const {id} = await result.json();
+    const path = base+'/'+id;
+    const read = async()=> (await call(path,null,owner)).json();
+    assert.equal((await read()).title,title?.trim() || initial);
+    const next = {action:'reschedule',revision:0,raidDate:'2027-01-02'};
+    const expected = title?.trim() || 'Barrow Deeps-2027-01-02';
+    assert.equal((await (await call(path,next,owner)).json()).title,expected);
+    assert.equal((await read()).title,expected);
+    const {sheets} = await (await call(base,null,owner)).json();
+    assert.equal(sheets.find(row=>row.id===id).title,expected);
+  }
+});
