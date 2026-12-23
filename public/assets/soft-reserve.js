@@ -170,7 +170,10 @@ function playerPanel() {
     <div class="line"><h2>Hard reserves</h2><strong id="sr-hard-count"></strong></div>
     <p>Select <strong>${icon('shield')} HR</strong> beside a drop to set it aside. ${draft ? 'You can also open the sheet without any hard reserves.' : 'Items with player picks cannot be hard-reserved.'}</p>
     <div id="sr-picks"></div>
-    ${draft ? `<button id="sr-draft">${icon('save')}Save draft</button><button class="primary" id="sr-save">${icon('unlock')}Open sheet</button>${managementActions()}` :
+    ${draft ? `<div class="draft-actions">
+      <button id="sr-draft">${icon('save')}Save draft</button>
+      <button id="sr-save">${icon('unlock')}Open sheet</button>
+    </div>${managementActions()}` :
       `<button class="primary" id="sr-save">${icon('save')}Save hard reserves</button><button id="sr-cancel-hard">Cancel</button>`}
     </section>`;
   return `<section class="panel editor-box"><div class="line"><h2>Your reserves</h2><strong id="sr-count"></strong></div>
@@ -224,8 +227,10 @@ function renderSheet(data, editHard = false) {
     <section class="catalog panel"><div class="line"><h2>${hardMode ? 'Choose hard reserves' : 'Raid loot'}</h2><span id="sr-results"></span></div>
     <div class="filters"><label>${icon('search')}<input type="search" id="sr-query" aria-label="Search raid loot" placeholder="Search item, boss, stat, class, player or ID"></label>
     <select id="sr-filter" aria-label="Filter raid loot"><option value="all">All items</option><option value="hard">Hard reserves</option>
+      ${sheet.catalog==='atlasloot' ? '<option value="tokens">Tier tokens</option>' : ''}
       ${!draft && !concealed ? '<option value="taken">Reserved</option><option value="contested">Contested</option><option value="free">Unreserved</option>' : ''}</select></div>
-    <div id="sr-list"></div></section></div>`;
+    <div id="sr-list"></div>
+    <p class="loot-source">${sheet.catalog==='atlasloot' ? 'AtlasLoot Forever Edition · 1.0.4' : 'Original ForeverMyBIS list · Saved reserves preserved'}</p></section></div>`;
   if (!draft) {
     $('sr-url').onclick = event => event.target.select();
     $('sr-share').onclick = () => run(()=>copy(shared,'Raid link copied.'));
@@ -308,7 +313,7 @@ function itemTooltip(row) {
     if (key === 'armor') { lines.unshift(amount+' Armor'); continue; }
     const label = statLabels[key] || titleCase(key.replace(/ res$/,' resistance'));
     const collection = ['stamina','agility','strength','intellect','spirit'].includes(key) ? lines : bonuses;
-    collection.push('+'+amount+' '+label);
+    collection.push((amount.startsWith('-')?'':'+')+amount+' '+label);
   }
   const detail = text => '<p>'+escape(text)+'</p>';
   return `<strong class="q${q}">${escape(name)}</strong>
@@ -319,7 +324,9 @@ function itemTooltip(row) {
     ${dps ? detail('('+dps+' damage per second)') : ''}
     ${lines.map(detail).join('')}
     ${classes ? detail('Classes: '+titleCase(classes).split(' ').join(', ')) : ''}
-    ${detail('Requires Level '+details.required)}
+    ${details.required ? detail('Requires Level '+details.required) : ''}
+    ${details.skill ? detail('Requires '+details.skill) : ''}
+    ${details.rewards ? '<p class="tip-gold">Exchange for</p>'+details.rewards.map(detail).join('') : ''}
     <div class="tip-bonuses">${bonuses.map(detail).join('')}${details.effects ? detail('Effect: '+details.effects) : ''}</div>
     ${details.set ? '<p class="tip-gold">'+escape(details.set)+'</p>' : ''}
     <div class="tip-source">${escape(sheet.raid)} · ${escape(boss)} · #${id}</div>`;
@@ -402,7 +409,7 @@ function drawLoot(filterOnly = false) {
   const filter = $('sr-filter').value;
   const hits = indexed.filter(({row,search,people,hard}) => {
     const hr = hardMode ? selected.has(row[0]) : hard;
-    return (filter==='all' || (filter==='hard' && hr) || (filter==='taken' && people.length) ||
+    return (filter==='all' || (filter==='tokens' && row[10].rewards) || (filter==='hard' && hr) || (filter==='taken' && people.length) ||
       (filter==='contested' && people.length>1) || (filter==='free' && !people.length && !hr)) &&
       query.every(term=>search.includes(term));
   });

@@ -1,6 +1,9 @@
+import { atlasLoot } from './atlas-loot.js';
+import { atlasDetails } from './atlas-details.js';
+
 // WoW Forever, build 1.60.1.71542. Adapted from ForeverMyBIS. See THIRD_PARTY_NOTICES.md (CC BY-SA 4.0).
 // ID, item, source, slot, type, level, quality, icon, restricted classes, stats, tooltip details
-export const reserveItems = {
+export const legacyReserveItems = {
   'onyxias-lair': [
     [17067,"Ancient Cornerstone Grimoire","Onyxia","held-in-off-hand","",70,4,"inv_misc_book_07","","21 spell power, 8 stamina, 14 intellect, 7 spirit",{"required":60,"binding":"Binds when picked up","effects":"Summon Skeleton"}],
     [279047,"Black Court Bindings","Onyxia","wrist","cloth",75,4,"inv_bracer_cloth_raidwarlockhyjalc60_d_01","","10 stamina, 33 fire damage, 10 hit, 50 armor",{"required":60,"binding":"Binds when picked up"}],
@@ -437,3 +440,30 @@ export const reserveItems = {
     [278224,"Yjn'raathma, Sword of the Still Wind","Tracker Stillwind","one-hand","sword",70,4,"inv_sword_1h_raidhyjalc60_d_01","","7 agility, 6 stamina, 11 hit, 51.6 dps, 2.6 speed",{"required":60,"binding":"Binds when picked up","damage":"93 – 175"}],
   ],
 };
+
+// AtlasLoot determines membership and bosses. Keep tooltip enrichment separate
+// so a missing stat can never turn a reward or crafted piece into a raid drop.
+const itemFacts = new Map(Object.values(legacyReserveItems).flat().map(row=>[row[0],row]));
+function atlasRow([id,name,boss,kind,quality,tokenClasses,rewardIds]) {
+  const old = itemFacts.get(id);
+  const facts = old ? [old[5],...old.slice(7)] : atlasDetails[id];
+  if (!facts) throw new Error('Missing item metadata for '+id);
+  const [level,texture,classes,stats,details] = facts;
+  const category = kind || (name.endsWith(' Shard') ? 'Shard' : 'Book');
+  const [slot,type=''] = category.toLowerCase().split(', ');
+  const tooltip = {...details};
+  if (rewardIds) {
+    tooltip.rewards = rewardIds.map(reward=>itemFacts.get(reward)[1]);
+    tooltip.rewardIds = rewardIds;
+    tooltip.setNames = [...new Set(rewardIds.map(reward=>itemFacts.get(reward)[10].set).filter(Boolean))];
+  }
+  if (id === 21106 || id === 21108) name += ' · '+details.effects;
+  if (id === 280603) {
+    tooltip.alias = name;
+    name = 'Mossmane Groverunner';
+  }
+  if (boss === 'The Wild King') tooltip.bossAlias = 'Valdrus Blackthorne';
+  return [id,name,boss,slot,type,level,quality,texture,tokenClasses || classes,stats,tooltip];
+}
+export const reserveItems = Object.fromEntries(Object.entries(atlasLoot).map(([raid,drops])=>
+  [raid,drops.map(atlasRow).sort((a,b)=>a[1].localeCompare(b[1],'en'))]));

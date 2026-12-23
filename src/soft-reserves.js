@@ -1,6 +1,6 @@
 import { sameOriginWrite } from './auth.js';
 import { raidInstances, raidInstance } from './raid-loot.js';
-import { reserveItems } from './reserve-items.js';
+import { legacyReserveItems, reserveItems } from './reserve-items.js';
 import { gargulAwards } from './gargul.js';
 import { shell } from './home.js';
 
@@ -15,17 +15,17 @@ async function digest(token) {
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('');
 }
 const random = () => crypto.randomUUID().replaceAll('-','');
-const validItems = (items, instance, limit) => Array.isArray(items) && items.length <= limit &&
-  new Set(items).size === items.length && items.every(id => reserveItems[instance].some(row => row[0] === id));
+const validItems = (items, catalog, limit) => Array.isArray(items) && items.length <= limit &&
+  new Set(items).size === items.length && items.every(id => catalog.some(row => row[0] === id));
 
 export async function softReserves(request, env, url, session, api, id) {
   const db = env.DB, user = session?.discord_id;
   const read = request.method === 'GET' || request.method === 'HEAD';
   if (!read && (!api || request.method !== 'POST')) return error('Method not allowed.',405);
   if (!api) {
-    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=5">' +
+    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=6">' +
       '<main id="sr"><p role="status">Loading soft reserves…</p></main>' +
-      '<script type="module" src="/assets/soft-reserve.js?v=5"></script>';
+      '<script type="module" src="/assets/soft-reserve.js?v=6"></script>';
     return new Response(request.method === 'HEAD' ? null : shell('Soft Reserves', body, {session,next:url.pathname}),
       {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
   }
@@ -80,6 +80,7 @@ export async function softReserves(request, env, url, session, api, id) {
   }
   const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Secure-sr=([a-f0-9]{64})(?:;|$)/)?.[1];
   const hash = token && await digest(token);
+  const catalog = (sheet.catalog === 'forevermybis' ? legacyReserveItems : reserveItems)[sheet.instance];
   const hard = JSON.parse(sheet.hard);
   if (read) {
     const {results} = await db.prepare('SELECT * FROM sr_players WHERE sheet=? ORDER BY name_key').bind(id).all();
@@ -93,7 +94,7 @@ export async function softReserves(request, env, url, session, api, id) {
     return reply({title:sheet.title, instance:sheet.instance, raid:raidInstance(sheet.instance).name,
       state:sheet.state, limit:sheet.pick_limit, blind:Boolean(sheet.blind), owner, revision:sheet.revision,
       ...(owner ? {replaceManagerLink:!hasLink && Boolean(sheet.manager_hash)} : {}),
-      hard, players, items:reserveItems[sheet.instance]});
+      hard, players, catalog:sheet.catalog, items:catalog});
   }
 
   const {action,items,revision} = input;
@@ -108,7 +109,7 @@ export async function softReserves(request, env, url, session, api, id) {
       return error('You have already saved picks. Refresh to edit them.',409);
     const name = typeof input.name === 'string' && input.name.trim().normalize('NFC').replace(/\s+/g,' ');
     if (!name || !/^\p{L}{2,12}(?: \p{L}{2,18})?(?:-[\p{L}’' ]{1,30})?$/u.test(name)) return error('Enter your character name, optionally followed by -Realm.');
-    if (!validItems(items,sheet.instance,sheet.pick_limit) || !items.length || items.some(item => hard.includes(item)))
+    if (!validItems(items,catalog,sheet.pick_limit) || !items.length || items.some(item => hard.includes(item)))
       return error('Choose distinct, available items from this raid within the pick limit.');
     const key = name.toLowerCase(), picks = JSON.stringify(items);
     const secret = random()+random();
@@ -150,7 +151,7 @@ export async function softReserves(request, env, url, session, api, id) {
     return result.meta.changes ? reply({ok:true}) : error('Sheet changed. Refresh before deleting.',409);
   }
   if (action === 'hard') {
-    if (!validItems(items,sheet.instance,reserveItems[sheet.instance].length-1))
+    if (!validItems(items,catalog,catalog.length-1))
       return error('Choose items from this raid and leave at least one item available.');
     const hard = JSON.stringify(items);
     // Check for conflicting picks in the same statement, including recently submitted SRs.
@@ -163,7 +164,7 @@ export async function softReserves(request, env, url, session, api, id) {
   const transition = {draft:['draft','draft'],open:['draft','open'],lock:['open','locked'],reopen:['locked','open']};
   if (!Object.hasOwn(transition,action)) return error('Unknown action.');
   const [from,to] = transition[action];
-  if (from === 'draft' && !validItems(items,sheet.instance,reserveItems[sheet.instance].length-1))
+  if (from === 'draft' && !validItems(items,catalog,catalog.length-1))
     return error('Check the hard reserves and leave at least one item open.');
   const result = await db.prepare(`UPDATE sr_sheets SET state=?,hard=?,revision=revision+1
     WHERE id=? AND owner=? AND state=? AND revision=? AND deleted_at IS NULL`)

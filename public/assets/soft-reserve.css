@@ -72,6 +72,15 @@ body:has(> #sr) > .site-header {
 #sr .workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,32%); gap:20px; align-items:start }
 #sr aside { grid-column:2; grid-row:1; min-width:0 }
 #sr .editor-box,#sr-picks { display:grid; gap:12px }
+#sr .draft-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+#sr .draft-actions button, #sr .draft-actions button:enabled:hover {
+  min-width:0; padding-inline:6px; gap:5px; font-weight:700;
+  background:var(--action); border-color:var(--action); color:#141a1b;
+}
+#sr .draft-actions #sr-draft { --action:#62d59c }
+#sr .draft-actions #sr-save { --action:#ffcf54 }
+#sr .draft-actions button:enabled:hover { filter:brightness(1.1) }
+#sr .loot-source { margin-top:12px; font-size:12px }
 #sr .editor-box p,#sr .controls p,#sr .raider p { font-size:14px }
 #sr-picks { gap:6px; max-height:240px; overflow:auto }
 #sr-picks button { text-align:left; justify-content:space-between }
