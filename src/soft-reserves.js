@@ -3,6 +3,8 @@ import { raidInstances, raidInstance } from './raid-loot.js';
 import { legacyReserveItems, reserveItems } from './reserve-items.js';
 import { gargulAwards } from './gargul.js';
 import { shell } from './home.js';
+import { findForeverCharacter } from './armory.js';
+import { suggestGuildCharacters } from './raid-teams-api.js';
 
 const headers = { 'Cache-Control':'private, no-store', 'Referrer-Policy':'no-referrer', 'X-Robots-Tag':'noindex' };
 const reply = (data, status = 200, extra = {}) => Response.json(data, {status,headers:{...headers,...extra}});
@@ -24,14 +26,28 @@ function validRaidDate(value) {
 const validItems = (items, catalog, limit) => Array.isArray(items) && items.length <= limit &&
   new Set(items).size === items.length && items.every(id => catalog.some(row => row[0] === id));
 
+async function reserveCharacter(env, value) {
+  if (typeof value !== 'string' || value.length > 128)
+    return {error:'Enter your character’s first and last name.',status:400};
+  const unavailable = {error:'US Forever Armory is temporarily unavailable. Please try again.',status:503};
+  if (!env.BLIZZARD_CLIENT_ID || !env.BLIZZARD_CLIENT_SECRET) return unavailable;
+  const result = await findForeverCharacter(env,value.normalize('NFC'));
+  if (result.status === 404) return {error:'Character not found on US Forever. Check the first and last name.',status:404};
+  if (!result.character) return result;
+  const {name,className,slug} = result.character;
+  const fullName = name.normalize('NFC').trim().replace(/\s+/g,' ');
+  if (fullName.toLowerCase().replace(' ','-') !== slug) return unavailable;
+  return {character:{name:fullName,className}};
+}
+
 export async function softReserves(request, env, url, session, api, id) {
   const db = env.DB, user = session?.discord_id;
   const read = request.method === 'GET' || request.method === 'HEAD';
   if (!read && (!api || request.method !== 'POST')) return error('Method not allowed.',405);
   if (!api) {
-    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=10">' +
+    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=11">' +
       '<main id="sr"><p role="status">Loading soft reserves…</p></main>' +
-      '<script type="module" src="/assets/soft-reserve.js?v=10"></script>';
+      '<script type="module" src="/assets/soft-reserve.js?v=11"></script>';
     return new Response(request.method === 'HEAD' ? null : shell('Soft Reserves', body, {session,next:url.pathname}),
       {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
   }
@@ -97,7 +113,7 @@ export async function softReserves(request, env, url, session, api, id) {
     const visible = !sheet.blind || sheet.state === 'locked' || owner;
     const players = results.map(row => {
       const mine = row.secret_hash === hash;
-      return {name:row.character, mine, picks:visible || mine ? JSON.parse(row.picks) : null,
+      return {name:row.character, className:row.forever_class, mine, picks:visible || mine ? JSON.parse(row.picks) : null,
         ...((mine || owner) ? {revision:row.revision} : {})};
     });
     return reply({title:sheet.title, instance:sheet.instance, raid:raidInstance(sheet.instance).name, raidDate:sheet.raid_date,
@@ -107,6 +123,12 @@ export async function softReserves(request, env, url, session, api, id) {
   }
 
   const {action,items,revision} = input;
+  if (['suggest','lookup','save'].includes(action) && sheet.state !== 'open') return error('Reserves are closed.',409);
+  if (action === 'suggest') return reply({characters:await suggestGuildCharacters(env,input.name)});
+  if (action === 'lookup') {
+    const result = await reserveCharacter(env,input.name);
+    return result.error ? error(result.error,result.status) : reply(result);
+  }
   if (action === 'resume' || action === 'edit-link') {
     const secret = action === 'resume' ? input.secret : token;
     if (!validSecret(secret) || !await db.prepare('SELECT 1 FROM sr_players WHERE sheet=? AND secret_hash=?')
@@ -116,21 +138,29 @@ export async function softReserves(request, env, url, session, api, id) {
   if (action === 'save') {
     if (revision === 0 && hash && await db.prepare('SELECT 1 FROM sr_players WHERE sheet=? AND secret_hash=?').bind(id,hash).first())
       return error('You have already saved picks. Refresh to edit them.',409);
-    const name = typeof input.name === 'string' && input.name.trim().normalize('NFC').replace(/\s+/g,' ');
-    if (!name || !/^\p{L}{2,12}(?: \p{L}{2,18})?(?:-[\p{L}’' ]{1,30})?$/u.test(name)) return error('Enter your character name, optionally followed by -Realm.');
     if (!validItems(items,catalog,sheet.pick_limit) || !items.length || items.some(item => hard.includes(item)))
       return error('Choose distinct, available items from this raid within the pick limit.');
+    const current = revision !== 0 && hash && Number.isSafeInteger(revision) &&
+      await db.prepare('SELECT character AS name,forever_class AS className FROM sr_players WHERE sheet=? AND secret_hash=? AND revision=?')
+        .bind(id,hash,revision).first();
+    if (revision !== 0 && (!current || (current.className && current.name !== input.name)))
+      return error('Entry changed. Refresh or use your private edit link.',409);
+    // Verify new claims and legacy free-text entries independently of the client search.
+    const resultProfile = current?.className ? {character:current} : await reserveCharacter(env,input.name);
+    if (resultProfile.error) return error(resultProfile.error,resultProfile.status);
+    const {name,className} = resultProfile.character;
     const key = name.toLowerCase(), picks = JSON.stringify(items);
     const secret = random()+random();
     // The sheet revision prevents a concurrent HR edit from invalidating this selection.
     const result = revision === 0 ?
-      await db.prepare(`INSERT OR IGNORE INTO sr_players(sheet,name_key,character,secret_hash,picks)
-        SELECT id,?,?,?,? FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open' AND revision=?
+      await db.prepare(`INSERT OR IGNORE INTO sr_players(sheet,name_key,character,forever_class,secret_hash,picks)
+        SELECT id,?,?,?,?,? FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open' AND revision=?
         AND (SELECT COUNT(*) FROM sr_players WHERE sheet=?) < 100`)
-        .bind(key,name,await digest(secret),picks,id,sheet.revision,id).run() :
-      hash && Number.isSafeInteger(revision) && await db.prepare(`UPDATE sr_players SET picks=?,revision=revision+1
-        WHERE sheet=? AND name_key=? AND secret_hash=? AND revision=?
-        AND EXISTS (SELECT 1 FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open' AND revision=?)`).bind(picks,id,key,hash,revision,id,sheet.revision).run();
+        .bind(key,name,className,await digest(secret),picks,id,sheet.revision,id).run() :
+      await db.prepare(`UPDATE OR IGNORE sr_players SET name_key=?,character=?,forever_class=?,picks=?,revision=revision+1
+        WHERE sheet=? AND secret_hash=? AND revision=?
+        AND EXISTS (SELECT 1 FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open' AND revision=?)`)
+        .bind(key,name,className,picks,id,hash,revision,id,sheet.revision).run();
     if (!result?.meta.changes) return error('Sheet locked, full, or character already claimed. Refresh or use your private edit link.',409);
     return reply({ok:true},200,revision === 0 ? cookie(id,secret) : {});
   }

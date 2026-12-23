@@ -5,7 +5,7 @@ import { articleMarkup, startArticleEditor } from './article-editor.js';
 import { eventAttendanceStatuses, flyerCharacterRoles, flyerRsvpIsOpen, flyerWaitlistCharacters, joinFlyerWaitlist, publicEventAttendance, publicEventDetails, saveFlyerRsvp } from './guild-events.js';
 import { raidInstance } from './raid-loot.js';
 import { compositionBuffs } from './raid-composition.js';
-import { guildRoster, publicGuildRoster } from './raid-teams-api.js';
+import { guildRoster, suggestGuildCharacters } from './raid-teams-api.js';
 import { raidReserves } from './reserves.js';
 import { sameOriginWrite } from './auth.js';
 
@@ -167,16 +167,7 @@ export async function publicEventPage(request, env, url, flyerId, session, raidR
       status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' },
     });
     if (!event || !flyerRsvpIsOpen(event)) return reply([], 404);
-    const query = url.searchParams.get('suggest').trim().toLowerCase();
-    if (query.length < 2 || query.length > 61 || !/^[\p{L} -]+$/u.test(query)) return reply([]);
-    const words = query.split(/[ -]+/).filter(Boolean);
-    if (!words.length) return reply([]);
-    const roster = await publicGuildRoster(env);
-    const matches = roster.characters.filter(({ name }) => {
-      const nameParts = name.toLowerCase().split(/[ -]+/);
-      return words.every(word => nameParts.some(part => part.startsWith(word)));
-    });
-    return reply(matches.slice(0, 8).map(({ name, className }) => ({ name, className })));
+    return reply(await suggestGuildCharacters(env, url.searchParams.get('suggest')));
   }
   if (!event) return respond('Event unavailable',
     '<main class="article-page"><h1>Event unavailable</h1><p>This event may have been deleted or cancelled.</p><a class="text-link" href="/">Back to Solstice</a></main>', 404);
