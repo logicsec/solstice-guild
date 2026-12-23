@@ -198,3 +198,17 @@ test('signed-in creators can replace a lost organizer link and invalidate the ol
   assert.equal((await call(path,null,updated.headers.get('Set-Cookie').split(';')[0])).status,200);
   assert.equal((await call(path,null,owner)).status,200);
 });
+
+test('raid catalog has concrete icon references and local tooltip details for each item',()=>{
+  for (const rows of Object.values(reserveItems)) {
+    for (const [id,name,,,,,,texture,,,details] of rows) {
+      assert.match(texture,/^[a-z0-9_]+$/,name);
+      assert.doesNotMatch(texture,/questionmark|placeholder/i,name);
+      assert.ok(details.required > 0,name);
+      assert.match(details.binding,/^Binds when /,name);
+      if (id === 278607) assert.equal(texture,'inv_shoulder_05');
+      if (id === 278992) assert.equal(texture,'inv_shield_1h_raidbarrowc60_d_01');
+      if (id === 278555) assert.equal(details.damage,'97 – 181');
+    }
+  }
+});

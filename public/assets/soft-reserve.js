@@ -181,6 +181,7 @@ async function discardChanges() {
 }
 
 function renderSheet(data, editHard = false) {
+  hideTooltip();
   sheet = data;
   mine = sheet.players.find(p=>p.mine);
   draft = sheet.state === 'draft';
@@ -193,7 +194,7 @@ function renderSheet(data, editHard = false) {
     const id = row[0], people = sheet.players.filter(p=>p.picks?.includes(id)).map(p=>p.name);
     const hard = sheet.hard.includes(id);
     const tags = hard ? 'HR hard reserved' : people.length > 1 ? 'contested reserved' : people.length ? 'reserved' : 'available';
-    return {row,hard,people,search:normalize([...row,quality[row[6]],sheet.raid,tags,...people].join(' '))};
+    return {row,hard,people,search:normalize([...row.slice(0,10),...Object.values(row[10]),quality[row[6]],sheet.raid,tags,...people].join(' '))};
   });
   $('sr-view').innerHTML = `<header class="sr-heading" style="background-image:linear-gradient(90deg,#1e1f27 30%,#1e1f2755),url('/assets/raid-${sheet.instance}.webp')">
     <div><small>${escape(sheet.raid)} · <b class="${sheet.state}">${sheet.state}</b></small>
@@ -273,7 +274,116 @@ function drawPicks() {
   drawLoot();
 }
 
+// Keep one tooltip outside the scrolling loot list. It uses catalog data only.
+let activeItem = null, pinnedItem = null;
+const titleCase = text => text.replace(/\b[a-z]/g, c=>c.toUpperCase());
+const statLabels = {crit:'Critical Strike Rating',hit:'Hit Rating',haste:'Haste Rating',
+  dodge:'Dodge Rating',parry:'Parry Rating',block:'Block Rating',defense:'Defense Rating',
+  'spell pen':'Spell Penetration',mp5:'Mana per 5 sec',hp5:'Health per 5 sec'};
+
+function itemTooltip(row) {
+  const [id,name,boss,slot,type,level,q,,classes,stats,details] = row;
+  const lines = [], bonuses = [];
+  let speed, dps;
+  for (const stat of stats.split(', ').filter(Boolean)) {
+    const [amount,...words] = stat.split(' ');
+    const key = words.join(' ');
+    if (key === 'speed') { speed = amount; continue; }
+    if (key === 'dps') { dps = amount; continue; }
+    if (key === 'unique') { lines.unshift('Unique'); continue; }
+    if (key === 'armor') { lines.unshift(amount+' Armor'); continue; }
+    const label = statLabels[key] || titleCase(key.replace(/ res$/,' resistance'));
+    const collection = ['stamina','agility','strength','intellect','spirit'].includes(key) ? lines : bonuses;
+    collection.push('+'+amount+' '+label);
+  }
+  const detail = text => '<p>'+escape(text)+'</p>';
+  return `<strong class="q${q}">${escape(name)}</strong>
+    <p class="tip-gold">Item Level ${level} · ${quality[q]}</p>
+    ${detail(details.binding)}
+    <div class="tip-pair"><span>${escape(titleCase(slot))}</span><span>${type !== slot ? escape(titleCase(type)) : ''}</span></div>
+    ${details.damage || speed ? `<div class="tip-pair"><span>${details.damage ? escape(details.damage)+' Damage' : ''}</span><span>${speed ? 'Speed '+escape(speed) : ''}</span></div>` : ''}
+    ${dps ? detail('('+dps+' damage per second)') : ''}
+    ${lines.map(detail).join('')}
+    ${classes ? detail('Classes: '+titleCase(classes).split(' ').join(', ')) : ''}
+    ${detail('Requires Level '+details.required)}
+    <div class="tip-bonuses">${bonuses.map(detail).join('')}${details.effects ? detail('Effect: '+details.effects) : ''}</div>
+    ${details.set ? '<p class="tip-gold">'+escape(details.set)+'</p>' : ''}
+    <div class="tip-source">${escape(sheet.raid)} · ${escape(boss)} · #${id}</div>`;
+}
+
+function hideTooltip() {
+  if (!activeItem) return;
+  activeItem.removeAttribute('aria-describedby');
+  activeItem = pinnedItem = null;
+  $('sr-tip').hidden = true;
+}
+
+function showTooltip(target) {
+  if (target === activeItem) return;
+  hideTooltip();
+  const tip = $('sr-tip');
+  const row = byId.get(Number(target.dataset.item));
+  if (!row) return;
+  activeItem = target;
+  target.setAttribute('aria-describedby',tip.id);
+  tip.innerHTML = itemTooltip(row);
+  tip.hidden = false;
+  const rect = target.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const beside = rect.right + 12 + w <= innerWidth - 8;
+  const x = beside ? rect.right + 12 : rect.left - w - 12;
+  const y = beside || x >= 8 ? rect.top : rect.top >= h + 14 ? rect.top - h - 6 : rect.bottom + 6;
+  tip.style.left = Math.max(8,Math.min(x,innerWidth-w-8))+'px';
+  tip.style.top = Math.max(8,Math.min(y,innerHeight-h-8))+'px';
+}
+
+root.addEventListener('pointerover', event => {
+  const item = event.target.closest('[data-item]');
+  if (item && event.pointerType !== 'touch' && !pinnedItem) showTooltip(item);
+});
+root.addEventListener('pointerout', event => {
+  if (!pinnedItem && activeItem?.contains(event.target) && !activeItem.contains(event.relatedTarget)) hideTooltip();
+});
+root.addEventListener('focusin', event => {
+  const item = event.target.closest('[data-item]');
+  if (item) showTooltip(item);
+});
+root.addEventListener('focusout', event => {
+  if (activeItem === event.target) hideTooltip();
+});
+root.addEventListener('click', event => {
+  const item = event.target.closest('button[data-item]');
+  if (!item) return;
+  if (pinnedItem === item) return hideTooltip();
+  showTooltip(item);
+  pinnedItem = item;
+});
+document.addEventListener('pointerdown', event => {
+  if (activeItem && !activeItem.contains(event.target)) hideTooltip();
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape') hideTooltip(); });
+document.addEventListener('scroll', hideTooltip, true);
+window.addEventListener('resize', hideTooltip);
+
+// Try alternate CDN sizes before a local slot badge. Never display a broken image.
+const iconSizes = ['large','medium','small'];
+const iconState = new Map();
+function iconImage(id, texture) {
+  const size = iconSizes[iconState.get(id) || 0];
+  if (!size) return '';
+  return `<img loading="lazy" alt="" width="40" height="40" referrerpolicy="no-referrer"
+    src="https://wow.zamimg.com/images/wow/icons/${size}/${encodeURIComponent(texture)}.jpg">`;
+}
+root.addEventListener('error', event => {
+  const img = event.target;
+  if (!img.matches?.('.sr-icon img') || !img.isConnected) return;
+  const button = img.closest('[data-item]');
+  const id = Number(button.dataset.item);
+  iconState.set(id,(iconState.get(id) || 0)+1);
+  img.outerHTML = iconImage(id,byId.get(id)[7]);
+},true);
+
 function drawLoot(filterOnly = false) {
+  hideTooltip();
   const query = normalize($('sr-query').value).split(/\s+/);
   const filter = $('sr-filter').value;
   const hits = indexed.filter(({row,search,people,hard}) => {
@@ -293,19 +403,21 @@ function drawLoot(filterOnly = false) {
   }
   const matching = new Set(hits.map(entry=>entry.row[0]));
   $('sr-list').innerHTML = indexed.map(({row,people,hard}) => {
-    const [id,name,boss,slot,type,level,q,image,classes,stats] = row;
+    const [id,name,boss,slot,type,level,q,image,classes] = row;
     const picked = selected.has(id);
-    const info = [slot,type,classes,level && 'iLvl '+level,'#'+id].filter(Boolean).join(' · ');
+    const info = [titleCase(slot),type!==slot && titleCase(type),titleCase(classes),level && 'iLvl '+level,'#'+id].filter(Boolean).join(' · ');
     const badge = hardMode ?
       (people.length ? '<span class="claimed">Has SR</span>' :
         `<button data-pick="${id}" aria-pressed="${picked}" aria-label="${picked?'Remove hard reserve for ':'Hard reserve '}${escape(name)}">${picked?icon('check'):icon('plus')}HR</button>`)
       : hard ? '<strong class="hr">HR</strong>' : locked ? '' :
       `<button data-pick="${id}" aria-pressed="${picked}" aria-label="${picked?'Remove ':'Reserve '}${escape(name)}"
         ${!picked && selected.size>=sheet.limit ? 'disabled' : ''}>${picked?icon('check'):icon('plus')}SR</button>`;
-    return `<article class="drop" data-drop="${id}" ${matching.has(id)?'':'hidden'}><img loading="lazy" alt="" width="40" height="40" referrerpolicy="no-referrer" src="https://wow.zamimg.com/images/wow/icons/medium/${encodeURIComponent(image)}.jpg">
-      <div><a class="q${q}" target="_blank" rel="noreferrer" href="https://www.wowhead.com/forever/item=${id}">${escape(name)}</a>
+    return `<article class="drop" data-drop="${id}" ${matching.has(id)?'':'hidden'}>
+      <button type="button" class="sr-icon q${q}" data-item="${id}" aria-label="Item details for ${escape(name)}">
+        <span aria-hidden="true">${escape((type || slot).slice(0,3).toUpperCase())}</span>${iconImage(id,image)}
+      </button>
+      <div><a class="q${q}" data-item="${id}" target="_blank" rel="noreferrer" href="https://www.wowhead.com/forever/item=${id}">${escape(name)}</a>
       <p>${escape(boss)} · ${escape(info)}</p>
-      ${stats?'<small>'+escape(stats)+'</small>':''}
       ${people.length ? '<p class="claimed">'+(people.length>1?'Contested · ':'')+escape(people.join(', '))+'</p>' : ''}</div>${badge}</article>`;
   }).join('') + '<p class="empty" id="sr-empty">No matching drops. Try another search or filter.</p>';
   $('sr-empty').hidden = hits.length > 0;
@@ -327,7 +439,7 @@ async function load(message = '') {
   notice(message);
 }
 
-root.innerHTML = '<div id="sr-status" role="status" hidden></div><div id="sr-view"></div>';
+root.innerHTML = '<div id="sr-status" role="status" hidden></div><div id="sr-view"></div><div id="sr-tip" role="tooltip" hidden></div>';
 run(async () => {
   const edit = location.hash.match(/^#(edit|manage)=([a-f0-9]{64})$/);
   if (edit) {
