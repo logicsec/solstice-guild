@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { openSqlite } from '../src/sqlite.js';
 import app from '../src/index.js';
 import { gargulAwards } from '../src/gargul.js';
@@ -516,4 +517,30 @@ test('integrated Guild Hall refuses unlinked names and private guest organizer c
  assert.equal((await call(path+'?guildHall=1',{action:'lock',revision:1},owner+'; '+manager)).status,403);
  assert.equal((await call(path+'?guildHall=1',{action:'save',revision:0,name:'Astra Mortis',items:[reserveItems[create.instance][0][0]]},owner)).status,403);
  assert.equal((await call(path,{action:'lock',revision:1},manager)).status,200);
+});
+
+
+test('one-time reset retires old drafts and public sheets but preserves loot and new sheets',async t=>{
+ const {DB,call,owner}=setup(t);
+ const cutoff=1798030373000;
+ const {id:old}=await(await call(base,create,owner)).json();
+ const {id:guest}=await(await call(base,create)).json();
+ const {id:fresh}=await(await call(base,create,owner)).json();
+ await call(base+'/'+old,{action:'open',revision:0,items:[]},owner);
+ assert.equal((await call(base+'/'+old,{action:'import',text:'17067;2026-12-22;Astra Mortis'},owner)).status,200);
+ assert.equal((await call(base+'/'+old,{action:'save',name:'Astra Mortis',revision:0,items:[reserveItems[create.instance][0][0]]})).status,200);
+ for(const id of [old,guest])DB.prepare('UPDATE sr_sheets SET created=? WHERE id=?').bind(cutoff,id).run();
+ DB.prepare('UPDATE sr_sheets SET created=? WHERE id=?').bind(cutoff+1,fresh).run();
+ const sql=readFileSync(new URL('../migrations/0040_retire_existing_reserve_sheets.sql',import.meta.url),'utf8');
+ DB.prepare(sql).bind().run();
+ assert.equal((await call(base+'/'+old,null,owner)).status,404);
+ const hall=await(await call('/api/guild-soft-reserves',null,owner)).json();
+ assert.deepEqual(hall.sheets.map(s=>s.id),[fresh]);
+ assert.equal(hall.loot.length,1);
+ assert.equal(DB.prepare('SELECT COUNT(*) AS count FROM sr_players WHERE sheet=?').bind(old).first().count,1);
+ assert.equal(DB.prepare('SELECT COUNT(*) AS count FROM sr_awards WHERE sheet=?').bind(old).first().count,1);
+ const revision=DB.prepare('SELECT revision FROM sr_sheets WHERE id=?').bind(old).first().revision;
+ DB.prepare(sql).bind().run();
+ assert.equal(DB.prepare('SELECT revision FROM sr_sheets WHERE id=?').bind(old).first().revision,revision);
+ assert.equal((await call(base+'/'+fresh,null,owner)).status,200);
 });
