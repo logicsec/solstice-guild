@@ -446,15 +446,15 @@ function renderSheet(data, editHard = false) {
       <input readonly id="sr-url" value="${escape(shared)}" spellcheck="false">
       <button id="sr-share">${icon('clipboard-list')} Copy raid link</button>
     </div>`}
-    <div class="workspace"><aside>${hardMode ? '' : organizer()}${playerPanel()}
-    ${hardMode ? '' : '<section class="panel"><div class="line"><h2>Raiders</h2><button id="sr-refresh" aria-label="Refresh sheet">'+icon('refresh')+'</button></div><div id="sr-roster"></div></section>'}</aside>
-    <section class="catalog panel"><div class="line"><h2>${hardMode ? 'Choose hard reserves' : 'Raid loot'}</h2><span id="sr-results"></span></div>
+    <div class="workspace"><aside>${hardMode ? '' : organizer()}${playerPanel()}</aside>
+    <div class="sr-content"><section class="catalog panel"><div class="line"><h2>${hardMode ? 'Choose hard reserves' : 'Raid loot'}</h2><span id="sr-results"></span></div>
     <div class="filters"><label>${icon('search')}<input type="search" id="sr-query" aria-label="Search raid loot" placeholder="Search item, boss, stat, class, player or ID"></label>
     <select id="sr-filter" aria-label="Filter raid loot"><option value="all">All items</option><option value="hard">Hard reserves</option>
       ${sheet.catalog==='atlasloot' ? '<option value="tokens">Tier tokens</option>' : ''}
       ${!draft && !concealed ? '<option value="taken">Reserved</option><option value="contested">Contested</option><option value="free">Unreserved</option>' : ''}</select></div>
     <div id="sr-list"></div>
-    <p class="loot-source">${sheet.catalog==='atlasloot' ? 'AtlasLoot Forever Edition · 1.0.4' : 'Original ForeverMyBIS list · Saved reserves preserved'}</p></section></div>`;
+    <p class="loot-source">${sheet.catalog==='atlasloot' ? 'AtlasLoot Forever Edition · 1.0.4' : 'Original ForeverMyBIS list · Saved reserves preserved'}</p></section>
+    ${hardMode ? '' : '<section class="roster-panel panel"><div class="line"><h2>Raiders</h2><button id="sr-refresh" aria-label="Refresh sheet">'+icon('refresh')+'</button></div><div id="sr-roster"></div></section>'}</div></div>`;
   if (!draft) {
     $('sr-url').onclick = event => event.target.select();
     $('sr-share').onclick = () => run(()=>copy(shared,'Raid link copied.'));
