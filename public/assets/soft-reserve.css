@@ -86,12 +86,12 @@
 #sr .filters select { width:auto }
 #sr .drop { padding:14px 0; border-bottom:1px solid var(--edge); font-size:14px }
 #sr .drop div { flex:1 }
-#sr .drop img { border-radius:6px; background:#13141b }
+
 #sr .drop a { font-size:16px; font-weight:650 }
 #sr .drop a:hover { text-decoration:underline }
-#sr .drop .q4 { color:#c799ff }
-#sr .drop .q3 { color:#77bbff }
-#sr .drop .q2 { color:#79e9a8 }
+#sr .q4 { color:#c799ff }
+#sr .q3 { color:#77bbff }
+#sr .q2 { color:#79e9a8 }
 #sr .drop small { font-size:13px; color:#9ba6b7 }
 #sr .empty { padding:24px 0 }
 #sr-list { max-height:72vh; overflow:auto; padding-right:8px; scrollbar-color:#484957 transparent }
@@ -124,7 +124,7 @@
   #sr :is(input:not([type=checkbox],[type=radio]),textarea,select) { font-size:16px }
   #sr .drop { gap:8px; align-items:start }
   #sr .drop button { padding:8px }
-  #sr .drop img { width:30px; height:30px }
+
   #sr .drop :is(p,small) { font-size:12px }
   #sr-list { padding-right:0 }
 }
@@ -145,3 +145,26 @@
 #sr .sr-management { display:grid; gap:8px; border-top:1px solid var(--edge); padding-top:14px }
 #sr .controls .sr-management { margin-top:14px }
 #sr .sr-management p { font-size:13px }
+#sr .drop button.sr-icon {
+  position:relative; overflow:hidden; padding:0; width:42px; height:42px; min-height:0;
+  border:1px solid currentColor; background:#12141e; border-radius:7px;
+  font:700 11px/1 var(--site-font); cursor:help;
+}
+#sr .sr-icon img { position:absolute; inset:0; width:100%; height:100%; background:#12141e }
+#sr .drop button.sr-icon:hover { border-color:white }
+#sr .q5 { color:#ffab52 }
+#sr-tip {
+  position:fixed; z-index:2000; pointer-events:none; margin:0; padding:13px 15px; width:min(318px,100vw - 16px);
+  max-height:calc(100dvh - 16px); overflow:hidden; background:#0b0e1bf7; color:#f2f3ff;
+  border:1px solid #747e98; border-radius:8px; box-shadow:0 8px 26px #0009;
+  font:500 14px/1.38 var(--site-font); text-shadow:0 1px 2px #000;
+}
+#sr-tip strong { display:block; font-size:16px; line-height:1.25; margin-bottom:4px }
+#sr-tip .tip-gold { color:#ffd76a }
+#sr-tip .tip-pair { display:flex; justify-content:space-between; gap:8px }
+#sr-tip .tip-bonuses { color:#62ef88 }
+#sr-tip .tip-source { border-top:1px solid #414457; margin-top:9px; padding-top:8px; color:#bec7da; font-size:12px }
+@media(max-width:620px) {
+  #sr .drop button.sr-icon { width:36px; height:36px }
+  #sr-tip { font-size:13px }
+}

@@ -116,3 +116,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ```
+
+### Soft reserve icons and tooltip fields
+
+Missing icon references were matched by item ID using Wowhead Forever
+(https://www.wowhead.com/forever/) and Zephras (https://zephras.com/forever/).
+Item artwork belongs to Blizzard Entertainment and loads from Wowhead's image CDN.
+Binding, level requirements, weapon damage, set names and effect labels use
+WoWSims Forever asset data (https://github.com/wowsims/forever/blob/main/assets/database/db.json,
+blob 49934582ae17773298ae0d03449f55033822fa2f). The WoWSims MIT notice above applies.
