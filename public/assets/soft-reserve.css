@@ -1,3 +1,7 @@
+body:has(> #sr) > .site-header {
+  background:transparent;
+  border-bottom-color:transparent;
+}
 #sr {
   --ink:#f6f7fb; --muted:#aab8c5; --accent:var(--theme-primary,#f9bf59);
   --edge:#343541; --panel:#1e1f27; --field:#17181e;
