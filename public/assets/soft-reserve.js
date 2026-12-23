@@ -40,41 +40,34 @@ async function copy(value, message) {
 }
 
 function landing({raids,signedIn,sheets}) {
-  const cards = Object.entries(raids).map(([id,raid], i) => `
-    <label class="raid-choice" style="background-image:linear-gradient(0deg,#111219fa,transparent 100%),url('/assets/raid-${id}.webp')">
-      ${signedIn ? `<input type="radio" name="raid" value="${id}" ${i ? '' : 'checked'}>` : ''}
-      <span><strong>${escape(raid.name)}</strong><small>${raid.size} players</small></span>
-    </label>`).join('');
-  $('sr-view').innerHTML = `<div class="sr-heading"><div><small>World of Warcraft · Forever</small>
-    <h1>Soft Reserves</h1><p>Joining a raid? Open the organizer’s link and enter your character name. No login required.</p></div></div>
-    <form class="line panel" id="sr-join">
-      <label>Raid link<input type="text" id="sr-invite" placeholder="Paste a Solstice sheet link" required></label>
-      <button>Open raid ${icon('arrow-right')}</button>
-    </form>
+  root.classList.add('sr-landing');
+  const cards = Object.entries(raids).map(([id,raid], i) => {
+    const tag = signedIn ? 'label' : 'div';
+    return `<${tag} class="raid-choice" style="background-image:linear-gradient(0deg,#0b0d16f5,#0b0d1670 55%,#0b0d160a),url('/assets/raid-${id}.webp')">
+      ${signedIn ? `<input type="radio" name="raid" value="${id}" ${i ? '' : 'checked'}><span class="raid-check">${icon('check')}</span>` : ''}
+      <span class="raid-caption"><strong>${escape(raid.name)}</strong><small>${icon('users')} ${raid.size} players</small></span>
+    </${tag}>`;
+  }).join('');
+  $('sr-view').innerHTML = `<header class="sr-heading"><div><small>World of Warcraft · Forever</small>
+    <h1>Soft Reserves</h1>${signedIn ? '' : '<p>Joining a raid? Open the organizer’s link to reserve items without signing in.</p>'}</div></header>
     <form id="sr-create" class="panel">
-      <h2>Organize a raid</h2>
-      <div class="raid-choices">${cards}</div>
-      ${signedIn ? `<div class="create-fields"><label>Sheet name<input id="sr-title" required maxlength="80" placeholder="Friday guild run"></label>
-      <label>Picks per player<select id="sr-limit">${[1,2,3,4,5].map(n=>'<option '+(n===2?'selected':'')+'>'+n+'</option>').join('')}</select></label>
-      <label class="check"><input type="checkbox" id="sr-blind"> Hide picks until lock</label></div>` : ''}
-      <div class="line"><p>Set hard reserves in your private draft before sharing.</p>
+      <h2 id="sr-raid-label">${signedIn ? 'Choose a raid' : 'Supported raids'}</h2>
+      <div class="raid-choices" ${signedIn ? 'role="radiogroup" aria-labelledby="sr-raid-label"' : ''}>${cards}</div>
+      ${signedIn ? `<div class="create-fields">
+        <label>Sheet name<input id="sr-title" required maxlength="80" placeholder="Friday guild run"></label>
+        <label>Picks per player<select id="sr-limit">${[1,2,3,4,5].map(n=>'<option '+(n===2?'selected':'')+'>'+n+'</option>').join('')}</select></label>
+        <label>Pick visibility<select id="sr-blind"><option value="visible">Visible to everyone</option><option value="hidden">Hidden until lock</option></select></label>
+      </div>` : ''}
+      <div class="line create-actions"><p>${signedIn ? 'You can set hard reserves in your draft before sharing.' : 'Sign in with Discord to create and manage a raid sheet.'}</p>
       ${signedIn ? '<button class="primary">Create draft '+icon('arrow-right')+'</button>' :
         '<a class="primary" id="sr-login" href="/auth/discord?next=%2Fsoft-reserve">'+icon('brand-discord')+' Sign in to organize</a>'}</div>
     </form>
     ${sheets.length ? '<section class="panel"><h2>My sheets</h2>'+sheets.map(s=>`<a class="line sheet-row" href="/soft-reserve/${s.id}"><strong>${escape(s.title)}</strong><span>${escape(raids[s.instance].name)} · ${new Date(s.created).toLocaleDateString()} · ${s.state}</span>${icon('chevron-right')}</a>`).join('')+'</section>' : ''}`;
-  $('sr-join').onsubmit = event => {
-    event.preventDefault();
-    let url;
-    try { url = new URL($('sr-invite').value.trim(), location.origin); } catch {}
-    if (url?.origin !== location.origin || !/^\/soft-reserve\/[a-f0-9]{32}\/?$/.test(url.pathname))
-      return notice('Paste the full Solstice raid link from your organizer.', true);
-    location.assign(url.pathname + url.hash);
-  };
   $('sr-create').onsubmit = event => {
     event.preventDefault();
     if (signedIn) run(async () => {
       const {id} = await api({action:'create', title:$('sr-title').value, instance:new FormData(event.target).get('raid'),
-        limit:Number($('sr-limit').value), blind:$('sr-blind').checked});
+        limit:Number($('sr-limit').value), blind:$('sr-blind').value === 'hidden'});
       location.assign('/soft-reserve/'+id);
     });
   };
