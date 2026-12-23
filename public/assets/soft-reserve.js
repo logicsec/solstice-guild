@@ -4,7 +4,17 @@ const $ = id => document.getElementById(id);
 const root = $('sr');
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const icon = name => `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#${name}"></use></svg>`;
+const actionPaths = {
+  bookmark:'M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4z',
+  save:'M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M7 3v6h8V3 M7 21v-7h10v7',
+  lock:'M7 10V7a5 5 0 0 1 10 0v3 M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z M12 15v2',
+  unlock:'M7 10V7a5 5 0 0 1 10 0 M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z M12 15v2',
+};
+function icon(name) {
+  const shape = actionPaths[name] ? `<path d="${actionPaths[name]}"/>` :
+    `<use href="/assets/tabler-icons.svg?v=theme-3#${name}"></use>`;
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
+}
 const path = location.pathname.replace(/\/$/, '');
 const shared = location.origin + path;
 const quality = ['Poor','Common','Uncommon','Rare','Epic','Legendary'];
@@ -81,7 +91,7 @@ function managerLink() {
 function organizer() {
   if (!sheet.owner || draft) return '';
   return `<div class="panel controls"><div class="line"><strong>${icon('shield')} Organizer</strong>
-    <button id="sr-lock" class="primary">${locked ? 'Reopen reserves' : 'Lock reserves'}</button></div>
+    <button id="sr-lock" class="primary">${icon(locked?'unlock':'lock')}${locked ? 'Reopen reserves' : 'Lock reserves'}</button></div>
     ${locked ? '' : '<button id="sr-edit-hard">'+icon('shield-check')+' Edit hard reserves</button>'}
     <details><summary>Import Gargul awards</summary>
       <p>Use /gl export and choose That’s My BIS or JSON. Select this raid’s date, then upload or paste the export. Awards stay private.</p>
@@ -140,7 +150,7 @@ function bindOrganizer() {
     if (text !== csv.value) return;
     preview.innerHTML = '<div class="preview">'+awards.map(({item,who,date}) =>
       `<p>${escape(byId.get(item)?.[1] || 'Other drop #'+item)} → ${escape(who)} · ${escape(date)}</p>`).join('')+
-      '</div><button class="primary" id="sr-import">Save '+awards.length+' awards</button>';
+      '</div><button class="primary" id="sr-import">'+icon('save')+'Save '+awards.length+' awards</button>';
     $('sr-import').onclick = () => run(async () => {
       const {saved,skipped} = await api({action:'import',text});
       preview.textContent = saved+' saved · '+skipped+' already imported';
@@ -154,14 +164,14 @@ function playerPanel() {
   if (locked) return '';
   if (hardMode) return `<section class="panel editor-box">
     <div class="line"><h2>Hard reserves</h2><strong id="sr-hard-count"></strong></div>
-    <p>Select <strong>+ HR</strong> beside a drop to set it aside. ${draft ? 'You can also open the sheet without any hard reserves.' : 'Items with player picks cannot be hard-reserved.'}</p>
+    <p>Select <strong>${icon('shield')} HR</strong> beside a drop to set it aside. ${draft ? 'You can also open the sheet without any hard reserves.' : 'Items with player picks cannot be hard-reserved.'}</p>
     <div id="sr-picks"></div>
-    ${draft ? '<button id="sr-draft">Save draft</button><button class="primary" id="sr-save">Open sheet</button>'+managerLink()+deleteButton :
-      '<button class="primary" id="sr-save">Save hard reserves</button><button id="sr-cancel-hard">Cancel</button>'}
+    ${draft ? `<button id="sr-draft">${icon('save')}Save draft</button><button class="primary" id="sr-save">${icon('unlock')}Open sheet</button>${managerLink()}${deleteButton}` :
+      `<button class="primary" id="sr-save">${icon('save')}Save hard reserves</button><button id="sr-cancel-hard">Cancel</button>`}
     </section>`;
   return `<section class="panel editor-box"><div class="line"><h2>Your reserves</h2><strong id="sr-count"></strong></div>
     <label>Character name<input id="sr-name" maxlength="61" autocomplete="off" placeholder="First Last or Name-Realm" value="${escape(mine?.name)}" ${mine?'readonly':''}></label>
-    <div id="sr-picks"></div><button class="primary" id="sr-save">${mine?'Update':'Save'} reserves</button>
+    <div id="sr-picks"></div><button class="primary" id="sr-save">${icon('save')}${mine?'Update':'Save'} reserves</button>
     ${mine ? '<button id="sr-private">Copy private edit link</button><p>Keep this link for another device. Anyone with it can change your picks.</p>' :
       '<p>No login required. Save on this device, then copy your private edit link.</p>'}</section>`;
 }
@@ -408,10 +418,10 @@ function drawLoot(filterOnly = false) {
     const info = [titleCase(slot),type!==slot && titleCase(type),titleCase(classes),level && 'iLvl '+level,'#'+id].filter(Boolean).join(' · ');
     const badge = hardMode ?
       (people.length ? '<span class="claimed">Has SR</span>' :
-        `<button data-pick="${id}" aria-pressed="${picked}" aria-label="${picked?'Remove hard reserve for ':'Hard reserve '}${escape(name)}">${picked?icon('check'):icon('plus')}HR</button>`)
-      : hard ? '<strong class="hr">HR</strong>' : locked ? '' :
+        `<button data-pick="${id}" aria-pressed="${picked}" aria-label="${picked?'Remove hard reserve for ':'Hard reserve '}${escape(name)}">${icon(picked?'check':'shield')}HR</button>`)
+      : hard ? `<strong class="hr">${icon('shield')} HR</strong>` : locked ? '' :
       `<button data-pick="${id}" aria-pressed="${picked}" aria-label="${picked?'Remove ':'Reserve '}${escape(name)}"
-        ${!picked && selected.size>=sheet.limit ? 'disabled' : ''}>${picked?icon('check'):icon('plus')}SR</button>`;
+        ${!picked && selected.size>=sheet.limit ? 'disabled' : ''}>${icon(picked?'check':'bookmark')}SR</button>`;
     return `<article class="drop" data-drop="${id}" ${matching.has(id)?'':'hidden'}>
       <button type="button" class="sr-icon q${q}" data-item="${id}" aria-label="Item details for ${escape(name)}">
         <span aria-hidden="true">${escape((type || slot).slice(0,3).toUpperCase())}</span>${iconImage(id,image)}
