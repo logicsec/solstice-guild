@@ -19,9 +19,13 @@ function setup(t) {
   t.mock.method(globalThis,'fetch',async url=>{
     if (url === 'https://oauth.battle.net/token') return Response.json({access_token:'test',expires_in:3600});
     profiles.push(url);
+    if (url.includes('/astra-mortis/specializations?')) return Response.json({specialization_groups:[
+      {is_active:true,specializations:[{specialization_name:'Arcane',spent_points:31},{specialization_name:'Frost',spent_points:20}]}
+    ]});
+    if (url.includes('/specializations?')) return new Response(null,{status:503});
     const slug = new URL(url).pathname.split('/').pop();
     if (slug === 'server-down') return new Response(null,{status:503});
-    if (slug === 'astra-mortis') return Response.json({name:'Astra',surname:'Mortis',character_class:{name:'Mage'},id:123});
+    if (slug === 'astra-mortis') return Response.json({name:'Astra',surname:'Mortis',character_class:{name:'Mage'},id:123,level:60,guild:{name:'Private Guild'},realm:{name:'Private Realm'}});
     if (slug === 'guest-player') return Response.json({name:'Guest',surname:'Player',character_class:{name:'Priest'}});
     return new Response(null,{status:404});
   });
@@ -119,7 +123,7 @@ test('anonymous Armory searches and saves use only US Forever and preserve publi
   assert.equal((await sr(lookup)).status,404);
   assert.equal((await sr(suggest,owner)).status,409);
   await sr({action:'open',items:[],revision:0},owner);
-  const member = {name:'Astra Mortis',className:'Mage'};
+  const member = {name:'Astra Mortis',className:'Mage',level:60};
   DB.prepare('INSERT INTO guild_roster_snapshots(guild_slug,payload,updated_at) VALUES(?,?,?)')
     .bind('solstice',JSON.stringify({characters:[{...member,rank:1,key:'private'}]}),Date.now()).run();
   assert.deepEqual(await (await sr(suggest)).json(),{characters:[member]});
@@ -130,7 +134,7 @@ test('anonymous Armory searches and saves use only US Forever and preserve publi
     assert.equal((await sr({...entry,name})).status,status);
   }
   assert.deepEqual((await (await sr()).json()).players,[]);
-  const guest = {name:'Guest Player',className:'Priest'};
+  const guest = {name:'Guest Player',className:'Priest',level:null,spec:'',role:''};
   assert.deepEqual(await (await sr(lookup)).json(),{character:guest});
   const saved = await sr(entry);
   assert.equal(saved.status,200);
@@ -142,8 +146,32 @@ test('anonymous Armory searches and saves use only US Forever and preserve publi
   assert.equal((await sr({action:'lock',revision:1},owner)).status,200);
   assert.equal((await sr(lookup)).status,409);
   assert.equal((await sr(suggest)).status,409);
-  assert.deepEqual(profiles,['not-found','server-down','guest-player','guest-player','guest-player'].map(slug=>
+  assert.deepEqual(profiles,['not-found','server-down','guest-player','guest-player/specializations','guest-player','guest-player'].map(slug=>
     'https://us.api.blizzard.com/profile/wow/character/'+slug+'?namespace=profile-forever-us&locale=en_US'));
+});
+
+test('existing and locked sheets show only public level, class and active build for verified raiders', async t=>{
+  const {DB,call,owner,profiles} = setup(t);
+  const {id} = await (await call(base,create,owner)).json();
+  const sr = (body,auth) => call(base+'/'+id,body,auth);
+  const query = {action:'profiles',names:['Astra Mortis','Guest Player','Unknown Raider']};
+  assert.doesNotMatch(await (await call('/soft-reserve/'+id)).text(),/US Normal/);
+  assert.equal((await sr(query)).status,404);
+  await sr({action:'open',items:[],revision:0},owner);
+  const items = [reserveItems[create.instance][0][0]];
+  const character = {name:'Astra Mortis',className:'Mage',level:60,spec:'Arcane',role:'Ranged DPS'};
+  assert.equal((await sr({action:'save',revision:0,items,name:character.name,spec:'Fire'})).status,200);
+  DB.prepare('INSERT INTO sr_players(sheet,name_key,character,secret_hash,picks) VALUES(?,?,?,?,?)')
+    .bind(id,'guest player','Guest Player','legacy',JSON.stringify(items)).run();
+  assert.equal((await sr({action:'lock',revision:1},owner)).status,200);
+  assert.equal((await sr({...query,names:Array(7).fill('Guest Player')})).status,400);
+  assert.deepEqual(await (await sr(query)).json(),{characters:[character]});
+  const count = profiles.length;
+  assert.deepEqual(await (await sr(query)).json(),{characters:[character]});
+  assert.deepEqual((await (await sr()).json()).players[0],{...character,mine:false,picks:items});
+  assert.equal(profiles.length,count);
+  assert.ok(profiles.some(url=>url.includes('astra-mortis/specializations?namespace=profile-forever-us')));
+  assert.ok(profiles.every(url=>url.includes('astra-mortis')));
 });
 
 test('legacy reservations can confirm a full Forever name without overwriting an existing claim', async t=>{

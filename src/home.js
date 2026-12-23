@@ -29,7 +29,7 @@ export function canEditArticles(env, session) {
   return Boolean(session && (env.CMS_ADMIN_DISCORD_IDS ?? '').split(',').map(id => id.trim()).includes(session.discord_id));
 }
 
-export function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid' } = {}) {
+export function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true } = {}) {
   return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-public-raid-group-cards"><link rel="stylesheet" href="/assets/theme.css?v=solstice-theme-7a2b2d615201" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-theme-7a2b2d615201&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
@@ -39,7 +39,7 @@ export function shell(title, body, { session, editor, next = '/?tool=raid', raid
   <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : '<a href="/soft-reserve">Soft Reserves</a><a class="journal-link" href="/#chronicle">Chronicle</a>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
   ${session ? '<a class="button discord" href="' + escape(hall) + '">Guild Hall</a>' : '<a class="button discord" href="' + escape(loginLink(next)) + '">Sign in with Discord</a>'}</nav></header>
   ${body}
-  ${raidView ? '' : `<footer><a class="brand" href="/">${solsticeLockup}</a><span>World of Warcraft: Forever · US Normal Alliance</span>${legalLinks}</footer>`}
+  ${raidView ? '' : `<footer><a class="brand" href="/">${solsticeLockup}</a><span>World of Warcraft: Forever · ${showRealm?'US Normal ':''}Alliance</span>${legalLinks}</footer>`}
   <script>
     (() => {
       const navigation = document.getElementById('site-navigation');
