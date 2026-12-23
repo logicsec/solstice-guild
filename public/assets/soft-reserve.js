@@ -21,11 +21,13 @@ function icon(name) {
 }
 const path = location.pathname.replace(/\/$/, '');
 const shared = location.origin + path;
+const requestedCharacter = new URLSearchParams(location.search).get('character');
+const historyOnly = new URLSearchParams(location.search).get('history') === '1';
 const quality = ['Poor','Common','Uncommon','Rare','Epic','Legendary'];
 let sheet, mine, draft, hardMode, locked, concealed, selected, byId, indexed, busy = false;
 
 async function api(body) {
-  const res = await fetch('/api' + path, body ? {
+  const res = await fetch('/api' + path + (requestedCharacter?'?character='+encodeURIComponent(requestedCharacter):''), body ? {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
   } : {});
   const data = await res.json().catch(() => ({}));
@@ -132,7 +134,7 @@ function landing({raids,signedIn,sheets}) {
         <label>Raid date<input type="date" id="sr-date" required value="${guildToday()}"></label>
         <label>Picks per player<select id="sr-limit">${[1,2,3,4,5].map(n=>'<option '+(n===2?'selected':'')+'>'+n+'</option>').join('')}</select></label>
       </div>
-      <div class="line create-actions"><p>${signedIn ? 'Your draft will appear in My sheets.' : 'No login required. Save your private organizer link after creating the draft.'}</p>
+      <div class="line create-actions"><p>${signedIn ? 'Your draft will appear in My sheets. Guild members can see its title and status.' : 'No login required. Save your private organizer link. Guild members can see draft titles and status, not contents.'}</p>
         <button class="primary">Create draft ${icon('arrow-right')}</button></div>
     </form>
     ${sheets.length ? sheetList(raids,sheets) : ''}`;
@@ -173,21 +175,25 @@ function managementActions() {
 }
 
 function organizer() {
-  if (!sheet.owner || draft) return '';
+  if (!sheet.owner || draft || historyOnly) return '';
   return `<div class="panel controls"><div class="line"><strong>${icon('shield')} Organizer</strong>
-    <button id="sr-lock" class="primary">${icon(locked?'unlock':'lock')}${locked ? 'Reopen reserves' : 'Lock reserves'}</button></div>
+    ${sheet.past ? '<span>Past raid · read-only reserves</span>' : `<button id="sr-lock" class="primary">${icon(locked?'unlock':'lock')}${locked ? 'Reopen reserves' : 'Lock reserves'}</button>`}</div>
     ${locked ? '' : '<button id="sr-edit-hard">'+icon('shield-check')+' Edit hard reserves</button>'}
     <details><summary>Import Gargul awards</summary>
       <p>Use /gl export and choose That’s My BIS or JSON. Select this raid’s date, then upload or paste the export. Awards stay private.</p>
       <input type="file" id="sr-file" aria-label="Gargul export" accept=".csv,.txt,.tsv,.json">
       <textarea id="sr-export" rows="4" maxlength="100000" aria-label="Gargul awards" placeholder="dateTime,character,itemID,offspec,id"></textarea>
       <button id="sr-preview">Preview awards</button><div id="sr-preview-list"></div>
-    </details>${managementActions()}</div>`;
+    </details>
+    <details id="sr-awards-details"><summary>Received loot · link to guild characters</summary>
+      <p>Imported awards are matched by exact character name when possible. Review or assign unmatched awards here.</p>
+      <button type="button" id="sr-awards-refresh">${icon('refresh')} Refresh awards</button>
+      <div id="sr-saved-awards"></div></details>${managementActions()}</div>`;
 }
 
 function sheetDate() {
   return `${icon('calendar-event')}${raidDay(sheet.raidDate,'full')}
-    ${sheet.owner ? `<button type="button" id="sr-edit-date">${sheet.raidDate?'Edit date':'Set date'}</button>` : ''}`;
+    ${sheet.owner && !historyOnly ? `<button type="button" id="sr-edit-date">${sheet.raidDate?'Edit date':'Set date'}</button>` : ''}`;
 }
 
 function bindOrganizer() {
@@ -233,8 +239,7 @@ function bindOrganizer() {
     renderSheet(data,true);
     $('sr-query').focus();
   });
-  if (!$('sr-lock')) return;
-  $('sr-lock').onclick = () => run(async () => {
+  if ($('sr-lock')) $('sr-lock').onclick = () => run(async () => {
     const ok = await showSolsticeDialog({title:locked?'Reopen reserves?':'Lock reserves?',
       message:locked?'Raiders can add or change their picks again.':'Everyone can still view the sheet. No one can change reserves until you reopen them.',
       confirmLabel:locked?'Reopen reserves':'Lock reserves'});
@@ -242,6 +247,23 @@ function bindOrganizer() {
     await api({action:locked?'reopen':'lock',revision:sheet.revision});
     await load();
   });
+  if (!$('sr-export')) return;
+  const loadAwards = () => run(async () => {
+    const {awards,characters}=await api({action:'awards'});
+    const target=$('sr-saved-awards');
+    target.innerHTML=awards.map((award,i)=>`<div class="sr-award-row">
+      <div><strong>${escape(byId.get(award.item_id)?.[1] || 'Item #'+award.item_id)}</strong><small>${escape(award.recipient)} · ${escape(award.awarded_at)}</small></div>
+      <select data-award-index="${i}" aria-label="Guild character for ${escape(award.recipient)}">
+      <option value="">Unlinked</option>
+      ${characters.map(c=>`<option value="${escape(c.slug)}" ${award.character_slug===c.slug?'selected':''}>${escape(c.name)}</option>`).join('')}</select></div>`).join('')||'<p>No imported loot yet.</p>';
+    for(const select of target.querySelectorAll('[data-award-index]')) select.onchange=()=>run(async()=>{
+      const award=awards[Number(select.dataset.awardIndex)];
+      try {await api({action:'link-award',awardKey:award.award_key,slug:select.value||null});award.character_slug=select.value||null;notice('Loot character saved.');}
+      catch(e){select.value=award.character_slug||'';throw e;}
+    });
+  });
+  $('sr-awards-refresh').onclick=loadAwards;
+  $('sr-awards-details').ontoggle=()=>{if($('sr-awards-details').open)loadAwards();};
   const csv = $('sr-export'), preview = $('sr-preview-list');
   csv.oninput = () => preview.replaceChildren();
   $('sr-file').onchange = event => run(async () => {
@@ -265,6 +287,7 @@ function bindOrganizer() {
       preview.textContent = saved+' saved · '+skipped+' already imported';
       csv.value = '';
       $('sr-file').value = '';
+      $('sr-awards-details').open=true;
     });
   });
 }
@@ -403,7 +426,7 @@ function playerPanel() {
   return `<section class="panel editor-box"><div class="line"><h2>Your reserves</h2><strong id="sr-count"></strong></div>
     ${characterField()}
     <div id="sr-picks"></div><button class="primary" id="sr-save">${icon('save')}${mine?'Update':'Save'} reserves</button>
-    ${mine ? '<button id="sr-private">Copy private edit link</button><p>Keep this link for another device. Anyone with it can change your picks.</p>' :
+     ${mine ? (sheet.privateEditLink ? '<button id="sr-private">Copy private edit link</button><p>Keep this link for another device. Anyone with it can change your picks.</p>' : '<p>Sign in with your Guild Hall account to edit this reservation on another device.</p>') :
       '<p>No login required. Save on this device, then copy your private edit link.</p>'}</section>`;
 }
 
@@ -463,8 +486,8 @@ function renderSheet(data, editHard = false) {
   mine = sheet.players.find(p=>p.mine);
   draft = sheet.state === 'draft';
   hardMode = draft || editHard;
-  locked = sheet.state === 'locked';
-  concealed = sheet.blind && !locked && !sheet.owner;
+  locked = sheet.state === 'locked' || Boolean(sheet.past) || historyOnly;
+  concealed = sheet.blind && sheet.state !== 'locked' && !sheet.owner;
   selected = new Set(hardMode ? sheet.hard : mine?.picks || []);
   byId = new Map(sheet.items.map(row=>[row[0],row]));
   indexed = sheet.items.map(row => {
@@ -477,7 +500,7 @@ function renderSheet(data, editHard = false) {
     <div><small>${escape(sheet.raid)} · <b class="${sheet.state}">${sheet.state}</b></small>
     <h1 id="sr-sheet-title">${escape(sheet.title)}</h1>
     <div id="sr-date-line">${sheetDate()}</div>
-    <p>${sheet.limit} SR per player · ${sheet.players.length} raiders · ${sheet.hard.length} HR${sheet.blind && !locked ? ' · Hidden until lock' : ''}</p></div>
+    <p>${sheet.limit} SR per player · ${sheet.players.length} raiders · ${sheet.hard.length} HR${sheet.blind && sheet.state!=='locked' ? ' · Hidden until lock' : ''}${sheet.past?' · Past · view only':''}</p></div>
     </header>
     ${draft ? '' : `<div class="share-bar">
       <label for="sr-url">Raid link</label>
@@ -524,7 +547,7 @@ function renderSheet(data, editHard = false) {
   });
   if (draft) $('sr-draft').onclick = () => run(async () => {
     await api({action:'draft',items:[...selected],revision:sheet.revision});
-    await load('Draft saved. It stays private until you publish it.');
+    await load('Draft saved. Its contents stay private until you publish it.');
   });
   if (editHard) $('sr-cancel-hard').onclick = () => renderSheet(data);
   if (!locked) $('sr-save').onclick = () => run(async () => {
@@ -535,7 +558,7 @@ function renderSheet(data, editHard = false) {
     } else if (draft) {
       if (!await showSolsticeDialog({
         title:'Publish this sheet?',
-        message:`You have ${items.length} hard reserve${items.length===1?'':'s'}. Anyone with the raid link will be able to make picks.`,
+        message:`You have ${items.length} hard reserve${items.length===1?'':'s'}. Anyone with the raid link will be able to make picks until the raid date passes.`,
         confirmLabel:'Publish'
       })) return;
       await api({action:'open',items,revision:sheet.revision});

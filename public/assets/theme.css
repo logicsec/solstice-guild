@@ -904,3 +904,36 @@ body:has(> footer a[href="/terms"])::after,
 }
 html:has(footer a[href="/terms"]) { scroll-padding-bottom: var(--legal-footer-height, 64px); }
 body.character-page-active #raidPanel > .raid-content > #guildTermsFooter { display: flex !important; }
+
+/* Guild Hall reserve history uses the existing muted Solstice theme. */
+.guild-sr-panel { margin-bottom:16px; min-width:0 }
+.guild-sr-heading { display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:space-between; margin-bottom:12px }
+.guild-sr-heading > div { flex:1 1 320px }
+.guild-sr-panel h3 { margin:0 0 4px; color:var(--theme-heading-color) }
+.guild-sr-panel p,.guild-sr-status { color:var(--theme-secondary-color); font-size:13px }
+.guild-sr-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:14px 0 }
+.guild-sr-filters input[type=search] { flex:1 1 220px; min-width:0 }
+.guild-sr-filters select { min-width:0; max-width:100%; padding-right:28px }
+.guild-sr-mine { font-size:13px; white-space:nowrap; display:flex; align-items:center; gap:6px }
+.guild-sr-row { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.2fr); align-items:center; gap:10px; padding:11px 10px; border-top:1px solid var(--theme-border-color) }
+.guild-sr-row strong { color:var(--theme-heading-color); font-size:14px }
+.guild-sr-row small { display:block; font-size:12px; color:var(--theme-secondary-color) }
+.guild-sr-badges,.guild-sr-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+.guild-sr-actions { justify-content:flex-end }
+.guild-sr-badge { display:inline-flex; border-radius:5px; padding:3px 8px; font-size:11px; font-weight:650; background:var(--theme-tertiary-bg); color:var(--theme-body-color) }
+.guild-sr-badge.open { background:var(--theme-success-bg-subtle); color:var(--theme-success-text-emphasis) }
+.guild-sr-badge.locked { background:var(--theme-danger-bg-subtle); color:var(--theme-danger-text-emphasis) }
+.guild-sr-badge.draft { background:var(--theme-primary-bg-subtle); color:var(--theme-primary-text-emphasis) }
+.guild-sr-action { color:var(--theme-link-color); font-size:12px; padding:5px 8px; border:1px solid var(--theme-border-color); border-radius:5px; text-decoration:none }
+.guild-sr-action:hover { border-color:var(--theme-primary-border-subtle) }
+.guild-sr-my-picks { grid-column:1/-1; display:grid; gap:5px; padding:6px 8px; background:var(--theme-tertiary-bg); border-radius:5px }
+.guild-sr-my-picks > div { display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+.guild-sr-item { display:inline-flex; align-items:center; gap:5px; padding:3px 6px; border-radius:4px; background:var(--theme-tertiary-bg); font-size:12px }
+.guild-sr-item img { border-radius:3px; flex:none; border:1px solid var(--theme-border-color) }
+.guild-sr-item.q4 { color:#c799ff }.guild-sr-item.q3 { color:#77bbff }.guild-sr-item.q5 { color:#ffab52 }
+@media(max-width:700px) { .guild-sr-row { grid-template-columns:1fr; gap:6px } .guild-sr-actions { justify-content:flex-start } }
+
+.guild-sr-detail-items { max-height:45vh; overflow:auto; overscroll-behavior:contain }
+.guild-sr-detail > .raid-card { margin-bottom:16px }
+.guild-sr-detail [aria-pressed=true] { color:var(--theme-success-text-emphasis); border-color:var(--theme-success-border-subtle) }
+.guild-sr-detail textarea,.guild-sr-detail input[type=file] { display:block; width:100%; margin:8px 0 }

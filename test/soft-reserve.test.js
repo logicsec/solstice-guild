@@ -8,7 +8,7 @@ import { legacyReserveItems, reserveItems } from '../src/reserve-items.js';
 
 const origin = 'https://solsticeguild.net';
 const base = '/api/soft-reserve';
-const create = {action:'create',title:'Friday run',raidDate:'2026-12-25',limit:2,instance:'onyxias-lair'};
+const create = {action:'create',title:'Friday run',raidDate:'2099-12-25',limit:2,instance:'onyxias-lair'};
 
 function setup(t) {
   const DB = openSqlite(':memory:');
@@ -442,4 +442,78 @@ test('automatic titles use the raid name and ISO day with no spaces around the s
     const {sheets} = await (await call(base,null,owner)).json();
     assert.equal(sheets.find(row=>row.id===id).title,expected);
   }
+});
+
+test('Guild Hall lists guest and account sheets with draft metadata only and protects private capabilities',async t=>{
+ const {call,owner,other}=setup(t);
+ const guest=await call(base,{...create,title:'Guest draft'});
+ const {id:guestId}=await guest.json();
+ const manager=guest.headers.get('Set-Cookie').split(';')[0];
+ const owned=await call(base,{...create,title:'Guild sheet'},owner);
+ const {id:ownedId}=await owned.json();
+ assert.equal((await call(base+'/'+ownedId,{action:'open',revision:0,items:[]},owner)).status,200);
+ assert.equal((await call('/api/guild-soft-reserves')).status,401);
+ assert.match(await(await call('/?tool=raid&view=softReserves',null,owner)).text(),/data-raid-view="softReserves"/);
+ const hall=await (await call('/api/guild-soft-reserves',null,other)).json();
+ assert.equal(hall.sheets.length,2);
+ const draft=hall.sheets.find(s=>s.id===guestId);
+ assert.equal(draft.state,'draft');assert.equal(draft.guest,true);
+ assert.equal(draft.organizer,false);assert.deepEqual(draft.players,[]);
+ assert.ok(!JSON.stringify(hall).includes(manager.split('=')[1]));
+ assert.equal((await call(base+'/'+guestId,null,other)).status,404);
+ assert.equal((await call(base+'/'+guestId,{action:'open',revision:0,items:[]},manager)).status,200);
+ assert.equal((await (await call('/api/guild-soft-reserves',null,other)).json()).sheets.find(s=>s.id===guestId).state,'open');
+});
+test('account-linked reserves require the owner for edits; guest private edit links remain valid',async t=>{
+ const {DB,call,owner,other}=setup(t);
+ DB.prepare('INSERT INTO armory_links(slug,member,role,name,class_name,spec) VALUES(?,?,?,?,?,?)').bind('astra-mortis','a','Ranged DPS','Astra Mortis','Mage','Arcane').run();
+ const {id}=await (await call(base,create,owner)).json(),path=base+'/'+id;
+ await call(path,{action:'open',revision:0,items:[]},owner);
+ const [a,b]=reserveItems[create.instance].map(r=>r[0]);
+ const saved=await call(path,{action:'save',revision:0,name:'Astra Mortis',items:[a]},owner);
+ assert.equal(saved.status,200);
+ const cookie=saved.headers.get('Set-Cookie').split(';')[0];
+ const read=await(await call(path+'?character=astra-mortis',null,owner)).json();
+ assert.equal(read.players[0].mine,true);assert.equal(read.accountLinked,true);assert.equal(read.privateEditLink,false);
+ assert.equal((await call(path,{action:'save',revision:1,name:'Astra Mortis',items:[b]},other)).status,409);
+ assert.equal((await call(path+'?guildHall=1',{action:'save',revision:1,name:'Astra Mortis',items:[b]},other+'; '+cookie)).status,409);
+ assert.equal((await call(path+'?guildHall=1',{action:'save',revision:1,name:'Astra Mortis',items:[b]},cookie)).status,401);
+ assert.equal((await call(path,{action:'save',revision:1,name:'Astra Mortis',items:[b]},owner)).status,200);
+ assert.equal((await call(path,{action:'save',revision:2,name:'Astra Mortis',items:[a]},cookie)).status,200);
+ assert.equal((await(await call('/api/guild-soft-reserves',null,owner)).json()).sheets[0].players[0].editable,true);
+ assert.equal((await(await call('/api/guild-soft-reserves',null,other)).json()).sheets[0].players[0].editable,false);
+ await call(path,{action:'reschedule',revision:1,raidDate:'2000-01-01'},owner);
+ assert.equal((await call(path,{action:'save',revision:3,name:'Astra Mortis',items:[b]},owner)).status,409);
+ assert.equal((await call(path,{action:'remove',revision:3,name:'Astra Mortis'},cookie)).status,409);
+ const past=(await(await call('/api/guild-soft-reserves',null,owner)).json()).sheets[0];
+ assert.equal(past.past,true);assert.equal(past.players[0].editable,false);
+});
+test('received awards link to guild characters without exposing unmatched imports to other members',async t=>{
+ const {DB,call,owner,other}=setup(t);
+ DB.prepare('INSERT INTO armory_links(slug,member,role,name,class_name,spec) VALUES(?,?,?,?,?,?)').bind('astra-mortis','b','Ranged DPS','Astra Mortis','Mage','Arcane').run();
+ const {id}=await(await call(base,create,owner)).json(),path=base+'/'+id;
+ await call(path,{action:'open',revision:0,items:[]},owner);
+ const imported=await call(path,{action:'import',text:'17067;2026-12-22;Astra Mortis\n17068;2026-12-22;Unknown Player'},owner);
+ assert.equal(imported.status,200);
+ const organizer=await(await call(path,{action:'awards'},owner)).json();
+ assert.equal(organizer.awards.length,2);assert.equal(organizer.awards.find(a=>a.recipient==='Astra Mortis').character_slug,'astra-mortis');
+ const unmapped=organizer.awards.find(a=>a.recipient==='Unknown Player');
+ assert.equal(unmapped.character_slug,null);
+ const hall=await(await call('/api/guild-soft-reserves',null,other)).json();
+ assert.equal(hall.loot.length,1);assert.equal(hall.loot[0].character,'Astra Mortis');
+ assert.equal((await call(path,{action:'link-award',awardKey:unmapped.award_key,slug:'astra-mortis'},other)).status,403);
+ assert.equal((await call(path,{action:'link-award',awardKey:unmapped.award_key,slug:'astra-mortis'},owner)).status,200);
+ assert.equal((await (await call('/api/guild-soft-reserves',null,other)).json()).loot.length,2);
+});
+
+test('integrated Guild Hall refuses unlinked names and private guest organizer capabilities',async t=>{
+ const {call,owner,other}=setup(t);
+ const guest=await call(base,create);
+ const {id}=await guest.json(),path=base+'/'+id;
+ const manager=guest.headers.get('Set-Cookie').split(';')[0];
+ assert.equal((await call(path+'?guildHall=1',null,other+'; '+manager)).status,404);
+ assert.equal((await call(path,{action:'open',revision:0,items:[]},manager)).status,200);
+ assert.equal((await call(path+'?guildHall=1',{action:'lock',revision:1},owner+'; '+manager)).status,403);
+ assert.equal((await call(path+'?guildHall=1',{action:'save',revision:0,name:'Astra Mortis',items:[reserveItems[create.instance][0][0]]},owner)).status,403);
+ assert.equal((await call(path,{action:'lock',revision:1},manager)).status,200);
 });

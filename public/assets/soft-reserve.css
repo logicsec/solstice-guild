@@ -284,3 +284,7 @@ body:has(> #sr) > .site-header {
 @media (forced-colors:active) {
   #sr select:not([multiple]) { appearance:auto; -webkit-appearance:auto; background-image:none; padding-inline-end:12px }
 }
+
+#sr .sr-award-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--edge) }
+#sr .sr-award-row small { display:block; color:var(--muted); font-size:12px }
+#sr .sr-award-row select { font-size:12px; min-height:32px }
