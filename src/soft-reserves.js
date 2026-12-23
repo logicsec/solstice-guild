@@ -5,6 +5,7 @@ import { gargulAwards } from './gargul.js';
 import { shell } from './home.js';
 import { findForeverCharacter, publicRosterProfile, rosterTalentBuilds } from './armory.js';
 import { suggestGuildCharacters } from './raid-teams-api.js';
+import { reservePast, linkedReserveMember, reserveCharacterDirectory, characterSlug } from './guild-soft-reserves.js';
 
 const headers = { 'Cache-Control':'private, no-store', 'Referrer-Policy':'no-referrer', 'X-Robots-Tag':'noindex' };
 const reply = (data, status = 200, extra = {}) => Response.json(data, {status,headers:{...headers,...extra}});
@@ -67,12 +68,14 @@ function raiderDetails(env, {name,className,level}, cachedOnly = false) {
 
 export async function softReserves(request, env, url, session, api, id) {
   const db = env.DB, user = session?.discord_id;
+  const guildMode = api && url.searchParams.get('guildHall')==='1';
+  if (guildMode && !user) return error('Sign in with Discord to continue.',401);
   const read = request.method === 'GET' || request.method === 'HEAD';
   if (!read && (!api || request.method !== 'POST')) return error('Method not allowed.',405);
   if (!api) {
-    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=15">' +
+    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=16">' +
       '<main id="sr"><p role="status">Loading soft reserves…</p></main>' +
-      '<script type="module" src="/assets/soft-reserve.js?v=14"></script>';
+      '<script type="module" src="/assets/soft-reserve.js?v=15"></script>';
     return new Response(request.method === 'HEAD' ? null : shell('Soft Reserves', body, {session,next:url.pathname,showRealm:false}),
       {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
   }
@@ -109,12 +112,13 @@ export async function softReserves(request, env, url, session, api, id) {
   if (!sheet) return unavailable();
   // Never grant ownership from an ID, character name or a player edit link.
   if (input?.action === 'manage') {
+    if(guildMode)return error('Open the private organizer link separately.',403);
     if (!validSecret(input.secret) || await digest(input.secret) !== sheet.manager_hash)
       return error('Invalid organizer link.',403);
     return reply({ok:true},200,cookie(id,input.secret,'__Secure-sr-manager'));
   }
   const manager = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Secure-sr-manager=([a-f0-9]{64})(?:;|$)/)?.[1];
-  const hasLink = Boolean(manager && await digest(manager) === sheet.manager_hash);
+  const hasLink = Boolean(!guildMode && manager && await digest(manager) === sheet.manager_hash);
   const owner = sheet.owner === user || hasLink;
   if (sheet.state === 'draft' && !owner) return unavailable();
   if (input?.action === 'manager-link') {
@@ -129,21 +133,26 @@ export async function softReserves(request, env, url, session, api, id) {
     return reply({secret},200,cookie(id,secret,'__Secure-sr-manager'));
   }
   const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Secure-sr=([a-f0-9]{64})(?:;|$)/)?.[1];
-  const hash = token && await digest(token);
+  const hash = !guildMode && token && await digest(token);
+  const past = reservePast(sheet);
   const catalog = (sheet.catalog === 'forevermybis' ? legacyReserveItems : reserveItems)[sheet.instance];
   const hard = JSON.parse(sheet.hard);
   if (read) {
     const {results} = await db.prepare('SELECT * FROM sr_players WHERE sheet=? ORDER BY name_key').bind(id).all();
     // Honor the privacy of any earlier sheets created before visible picks became standard.
     const visible = !sheet.blind || sheet.state === 'locked' || owner;
+    const requested = url.searchParams.get('character');
+    const accountRow = user && results.find(row=>row.member===user && (!requested || characterSlug(row.character)===requested));
+    const cookieRow = hash && results.find(row=>row.secret_hash===hash);
+    const active = requested ? accountRow : cookieRow || accountRow;
     const players = results.map(row => {
-      const mine = row.secret_hash === hash;
+      const mine = row===active;
       const character = {name:row.character,className:row.forever_class};
-      return {...character, ...(character.className && raiderDetails(env,character,true)), mine, picks:visible || mine ? JSON.parse(row.picks) : null,
+      return {...character, ...(character.className && raiderDetails(env,character,true)), mine, picks:visible || mine || (user && row.member===user) ? JSON.parse(row.picks) : null,
         ...((mine || owner) ? {revision:row.revision} : {})};
     });
     return reply({title:sheet.title, instance:sheet.instance, raid:raidInstance(sheet.instance).name, raidDate:sheet.raid_date,
-      state:sheet.state, limit:sheet.pick_limit, blind:Boolean(sheet.blind), owner, revision:sheet.revision,
+      state:sheet.state, past, privateEditLink:Boolean(active && active.secret_hash===hash), accountLinked:Boolean(active && user && active.member===user), limit:sheet.pick_limit, blind:Boolean(sheet.blind), owner, revision:sheet.revision,
       ...(owner ? {replaceManagerLink:!hasLink && Boolean(sheet.manager_hash)} : {}),
       hard, players, catalog:sheet.catalog, items:catalog});
   }
@@ -158,7 +167,7 @@ export async function softReserves(request, env, url, session, api, id) {
       .bind(id,JSON.stringify(input.names)).all();
     return reply({characters:await Promise.all(results.map(async player=>({...player,...await raiderDetails(env,player)})))});
   }
-  if (['suggest','lookup','save'].includes(action) && sheet.state !== 'open') return error('Reserves are closed.',409);
+  if (['suggest','lookup','save','remove'].includes(action) && (sheet.state !== 'open' || past)) return error('Reserves are closed or the raid date has passed.',409);
   if (action === 'suggest') return reply({characters:await suggestGuildCharacters(env,input.name,{includeLevel:true})});
   if (action === 'lookup') {
     const result = await reserveCharacter(env,input.name);
@@ -166,6 +175,7 @@ export async function softReserves(request, env, url, session, api, id) {
     return reply({character:{...result.character,...await raiderDetails(env,result.character)}});
   }
   if (action === 'resume' || action === 'edit-link') {
+    if(guildMode)return error('Open the private edit link separately.',403);
     const secret = action === 'resume' ? input.secret : token;
     if (!validSecret(secret) || !await db.prepare('SELECT 1 FROM sr_players WHERE sheet=? AND secret_hash=?')
       .bind(id,await digest(secret)).first()) return error('This edit link is invalid or expired.',403);
@@ -176,9 +186,11 @@ export async function softReserves(request, env, url, session, api, id) {
       return error('You have already saved picks. Refresh to edit them.',409);
     if (!validItems(items,catalog,sheet.pick_limit) || !items.length || items.some(item => hard.includes(item)))
       return error('Choose distinct, available items from this raid within the pick limit.');
-    const current = revision !== 0 && hash && Number.isSafeInteger(revision) &&
-      await db.prepare('SELECT character AS name,forever_class AS className FROM sr_players WHERE sheet=? AND secret_hash=? AND revision=?')
-        .bind(id,hash,revision).first();
+    const current = revision !== 0 && Number.isSafeInteger(revision) &&
+      await db.prepare(`SELECT character AS name,forever_class AS className,secret_hash,member,name_key FROM sr_players
+        WHERE sheet=? AND revision=? AND (secret_hash=? OR (member=? AND name_key=?))
+        ORDER BY CASE WHEN member=? AND name_key=? THEN 0 ELSE 1 END LIMIT 1`)
+        .bind(id,revision,hash||'',user||'',String(input.name??'').toLowerCase(),user||'',String(input.name??'').toLowerCase()).first();
     if (revision !== 0 && (!current || (current.className && current.name !== input.name)))
       return error('Entry changed. Refresh or use your private edit link.',409);
     // Verify new claims and legacy free-text entries independently of the client search.
@@ -186,36 +198,54 @@ export async function softReserves(request, env, url, session, api, id) {
     if (resultProfile.error) return error(resultProfile.error,resultProfile.status);
     const {name,className} = resultProfile.character;
     const key = name.toLowerCase(), picks = JSON.stringify(items);
+    const linkedMember=await linkedReserveMember(db,user,name);
+    if(guildMode && revision===0 && !linkedMember)return error('Link this character in Guild Hall before reserving.',403);
     const secret = random()+random();
     // The sheet revision prevents a concurrent HR edit from invalidating this selection.
     const result = revision === 0 ?
-      await db.prepare(`INSERT OR IGNORE INTO sr_players(sheet,name_key,character,forever_class,secret_hash,picks)
-        SELECT id,?,?,?,?,? FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open' AND revision=?
+      await db.prepare(`INSERT OR IGNORE INTO sr_players(sheet,name_key,character,forever_class,secret_hash,picks,member)
+        SELECT id,?,?,?,?,?,? FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open' AND revision=?
         AND (SELECT COUNT(*) FROM sr_players WHERE sheet=?) < 100`)
-        .bind(key,name,className,await digest(secret),picks,id,sheet.revision,id).run() :
-      await db.prepare(`UPDATE OR IGNORE sr_players SET name_key=?,character=?,forever_class=?,picks=?,revision=revision+1
+        .bind(key,name,className,await digest(secret),picks,linkedMember,id,sheet.revision,id).run() :
+      await db.prepare(`UPDATE OR IGNORE sr_players SET name_key=?,character=?,forever_class=?,picks=?,member=COALESCE(member,?),revision=revision+1
         WHERE sheet=? AND secret_hash=? AND revision=?
         AND EXISTS (SELECT 1 FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open' AND revision=?)`)
-        .bind(key,name,className,picks,id,hash,revision,id,sheet.revision).run();
+        .bind(key,name,className,picks,linkedMember,id,current.secret_hash,revision,id,sheet.revision).run();
     if (!result?.meta.changes) return error('Sheet locked, full, or character already claimed. Refresh or use your private edit link.',409);
     return reply({ok:true},200,revision === 0 ? cookie(id,secret) : {});
   }
   if (action === 'remove') {
     if (!Number.isSafeInteger(revision) || typeof input.name !== 'string') return error('Choose a player.');
     const result = await db.prepare(`DELETE FROM sr_players WHERE sheet=? AND character=? AND revision=?
-      AND (secret_hash=? OR ?=1) AND EXISTS (SELECT 1 FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open')`)
-      .bind(id,input.name,revision,hash || '',Number(owner),id).run();
+      AND (secret_hash=? OR member=? OR ?=1) AND EXISTS (SELECT 1 FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open')`)
+      .bind(id,input.name,revision,hash || '',user || '',Number(owner),id).run();
     return result.meta.changes ? reply({ok:true}) : error('Entry unavailable, changed or locked.',409);
   }
   if (!owner) return error('Only the organizer can do that.',403);
+  if (action === 'awards') {
+    const [{results:awards},characters] = await Promise.all([
+      db.prepare('SELECT award_key,item_id,recipient,awarded_at,offspec,character_slug FROM sr_awards WHERE sheet=? ORDER BY awarded_at DESC').bind(id).all(),
+      reserveCharacterDirectory(db)
+    ]);
+    return reply({awards,characters});
+  }
+  if (action === 'link-award') {
+    const characters=await reserveCharacterDirectory(db);
+    const slug=input.slug===null?null:characters.find(c=>c.slug===input.slug)?.slug;
+    if(typeof input.awardKey!=='string'||input.awardKey.length>500||slug===undefined)return error('Choose a recorded award and a guild character.');
+    const result=await db.prepare('UPDATE sr_awards SET character_slug=? WHERE sheet=? AND award_key=?').bind(slug,id,input.awardKey).run();
+    return result.meta.changes?reply({ok:true}):error('Award not found.',404);
+  }
   if (action === 'import' || action === 'preview') {
     let awards;
     try { awards = gargulAwards(input.text); } catch (e) { return error(e.message); }
     if (action === 'preview') return reply({awards:awards.map(([,item,who,date])=>({item,who,date}))});
+    const directory=new Set((await reserveCharacterDirectory(db)).map(c=>c.slug));
+    awards=awards.map(row=>[...row,directory.has(characterSlug(row[2]))?characterSlug(row[2]):null]);
     // One atomic statement keeps failed imports from partially recording loot.
-    const result = await db.prepare(`INSERT OR IGNORE INTO sr_awards(sheet,award_key,item_id,recipient,awarded_at,offspec,imported_at)
+    const result = await db.prepare(`INSERT OR IGNORE INTO sr_awards(sheet,award_key,item_id,recipient,awarded_at,offspec,character_slug,imported_at)
       SELECT ?,json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),
-        json_extract(value,'$[3]'),json_extract(value,'$[4]'),? FROM json_each(?)
+        json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),? FROM json_each(?)
         WHERE EXISTS (SELECT 1 FROM sr_sheets WHERE id=? AND deleted_at IS NULL)`).bind(id,Date.now(),JSON.stringify(awards),id).run();
     return reply({saved:result.meta.changes,skipped:awards.length-result.meta.changes});
   }
@@ -235,6 +265,7 @@ export async function softReserves(request, env, url, session, api, id) {
     return result.meta.changes ? reply({ok:true}) : error('Sheet changed. Refresh before deleting.',409);
   }
   if (action === 'hard') {
+    if (past) return error('Past reserves are read-only.',409);
     if (!validItems(items,catalog,catalog.length-1))
       return error('Choose items from this raid and leave at least one item available.');
     const hard = JSON.stringify(items);
