@@ -15,6 +15,7 @@ async function digest(token) {
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('');
 }
 const random = () => crypto.randomUUID().replaceAll('-','');
+const defaultTitle = (instance,date) => raidInstance(instance).name+'-'+date;
 function validRaidDate(value) {
   if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
   const day = new Date(value);
@@ -30,7 +31,7 @@ export async function softReserves(request, env, url, session, api, id) {
   if (!api) {
     const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=10">' +
       '<main id="sr"><p role="status">Loading soft reserves…</p></main>' +
-      '<script type="module" src="/assets/soft-reserve.js?v=8"></script>';
+      '<script type="module" src="/assets/soft-reserve.js?v=9"></script>';
     return new Response(request.method === 'HEAD' ? null : shell('Soft Reserves', body, {session,next:url.pathname}),
       {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
   }
@@ -50,13 +51,15 @@ export async function softReserves(request, env, url, session, api, id) {
       return reply({signedIn:Boolean(user),sheets,raids:raidInstances});
     }
     const {instance, limit, raidDate} = input;
-    const title = typeof input.title === 'string' && input.title.trim();
-    if (input.action !== 'create' || !title || title.length > 80 || typeof instance !== 'string' || !raidInstance(instance) ||
+    const {title:requestedTitle = ''} = input;
+    if (input.action !== 'create' || typeof requestedTitle !== 'string' || requestedTitle.trim().length > 80 || typeof instance !== 'string' || !raidInstance(instance) ||
         !Number.isInteger(limit) || limit < 1 || limit > 5 || (input.blind !== undefined && input.blind !== false)) return error('Check the raid settings.');
     if (!validRaidDate(raidDate)) return error('Choose a valid raid date.');
+    const customTitle = requestedTitle.trim();
+    const title = customTitle || defaultTitle(instance,raidDate);
     const key = random(), manager = random()+random();
-    await db.prepare('INSERT INTO sr_sheets(id,owner,title,instance,pick_limit,blind,created,manager_hash,raid_date) VALUES(?,?,?,?,?,?,?,?,?)')
-      .bind(key,user || 'guest:'+random(),title,instance,limit,0,Date.now(),await digest(manager),raidDate).run();
+    await db.prepare('INSERT INTO sr_sheets(id,owner,title,instance,pick_limit,blind,created,manager_hash,raid_date,auto_title) VALUES(?,?,?,?,?,?,?,?,?,?)')
+      .bind(key,user || 'guest:'+random(),title,instance,limit,0,Date.now(),await digest(manager),raidDate,Number(!customTitle)).run();
     return reply({id:key},201,cookie(key,manager,'__Secure-sr-manager'));
   }
 
@@ -153,10 +156,11 @@ export async function softReserves(request, env, url, session, api, id) {
   if (!Number.isSafeInteger(revision)) return error('Refresh the sheet.',409);
   if (action === 'reschedule') {
     if (!validRaidDate(input.raidDate)) return error('Choose a valid raid date.');
-    const result = await db.prepare(`UPDATE sr_sheets SET raid_date=?,revision=revision+1
+    const title = sheet.auto_title ? defaultTitle(sheet.instance,input.raidDate) : sheet.title;
+    const result = await db.prepare(`UPDATE sr_sheets SET raid_date=?,title=?,revision=revision+1
       WHERE id=? AND owner=? AND revision=? AND deleted_at IS NULL`)
-      .bind(input.raidDate,id,sheet.owner,revision).run();
-    return result.meta.changes ? reply({raidDate:input.raidDate,revision:revision+1}) :
+      .bind(input.raidDate,title,id,sheet.owner,revision).run();
+    return result.meta.changes ? reply({title,raidDate:input.raidDate,revision:revision+1}) :
       error('Sheet changed. Refresh before changing the date.',409);
   }
   if (action === 'delete') {

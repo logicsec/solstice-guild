@@ -125,7 +125,7 @@ function landing({raids,signedIn,sheets}) {
       <h2 id="sr-raid-label">Choose a raid</h2>
       <div class="raid-choices" role="radiogroup" aria-labelledby="sr-raid-label">${cards}</div>
       <div class="create-fields">
-        <label>Sheet name<input id="sr-title" required maxlength="80" placeholder="Friday guild run"></label>
+        <label>Sheet name<input id="sr-title" maxlength="80" placeholder="Use raid name and date"></label>
         <label>Raid date<input type="date" id="sr-date" required value="${guildToday()}"></label>
         <label>Picks per player<select id="sr-limit">${[1,2,3,4,5].map(n=>'<option '+(n===2?'selected':'')+'>'+n+'</option>').join('')}</select></label>
       </div>
@@ -134,11 +134,24 @@ function landing({raids,signedIn,sheets}) {
     </form>
     ${sheets.length ? sheetList(raids,sheets) : ''}`;
   if (sheets.length) bindSheetFilters(sheets);
-  $('sr-create').onsubmit = event => {
+  const form = $('sr-create'), title = $('sr-title'), date = $('sr-date');
+  let suggested = '';
+  function syncTitle() {
+    const useDefault = !title.value.trim() || title.value === suggested;
+    const instance = new FormData(form).get('raid');
+    suggested = date.value ? raids[instance].name+'-'+date.value : '';
+    if (useDefault) title.value = suggested;
+    return instance;
+  }
+  form.querySelector('.raid-choices').onchange = syncTitle;
+  date.oninput = date.onchange = syncTitle;
+  syncTitle();
+  form.onsubmit = event => {
     event.preventDefault();
+    const instance = syncTitle();
     run(async () => {
-      const {id} = await api({action:'create', title:$('sr-title').value, instance:new FormData(event.target).get('raid'),
-        raidDate:$('sr-date').value, limit:Number($('sr-limit').value)});
+      const {id} = await api({action:'create', title:title.value === suggested ? undefined : title.value,
+        instance, raidDate:date.value, limit:Number($('sr-limit').value)});
       location.assign('/soft-reserve/'+id);
     });
   };
@@ -188,6 +201,8 @@ function bindOrganizer() {
       // Preserve unsaved picks, filters and the Gargul preview.
       sheet.raidDate = updated.raidDate;
       sheet.revision = updated.revision;
+      sheet.title = updated.title;
+      $('sr-sheet-title').textContent = sheet.title;
       $('sr-date-line').innerHTML = sheetDate();
       $('sr-edit-date').focus({preventScroll:true});
       notice('Raid date saved.');
@@ -302,7 +317,7 @@ function renderSheet(data, editHard = false) {
   });
   $('sr-view').innerHTML = `<header class="sr-heading" style="background-image:linear-gradient(90deg,#1e1f27 30%,#1e1f2755),url('/assets/raid-${sheet.instance}.webp')">
     <div><small>${escape(sheet.raid)} · <b class="${sheet.state}">${sheet.state}</b></small>
-    <h1>${escape(sheet.title)}</h1>
+    <h1 id="sr-sheet-title">${escape(sheet.title)}</h1>
     <div id="sr-date-line">${sheetDate()}</div>
     <p>${sheet.limit} SR per player · ${sheet.players.length} raiders · ${sheet.hard.length} HR${sheet.blind && !locked ? ' · Hidden until lock' : ''}</p></div>
     </header>
