@@ -6,6 +6,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const actionPaths = {
   bookmark:'M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4z',
+  trash:'M3 6h18 M9 6V3h6v3 M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14 M10 10v7 M14 10v7',
   save:'M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M7 3v6h8V3 M7 21v-7h10v7',
   lock:'M7 10V7a5 5 0 0 1 10 0v3 M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z M12 15v2',
   unlock:'M7 10V7a5 5 0 0 1 10 0 M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z M12 15v2',
@@ -79,12 +80,15 @@ function landing({raids,signedIn,sheets}) {
   };
 }
 
-const deleteButton = '<button class="sr-delete" id="sr-delete">Delete sheet</button>';
+const managerLabel = () => icon('shield') + (sheet.replaceManagerLink ? 'Replace' : 'Copy') + ' private link';
 
-function managerLink() {
+function managementActions() {
   return `<div class="sr-management">
-    <button id="sr-manager">${icon('shield')} ${sheet.replaceManagerLink?'Replace':'Copy'} private organizer link</button>
-    <p>Save this privately. Anyone with it can manage or delete this sheet.</p>
+    <div class="sr-management-actions">
+      <button type="button" id="sr-manager" aria-describedby="sr-link-help">${managerLabel()}</button>
+      <button type="button" id="sr-delete" aria-label="Delete sheet">${icon('trash')}Delete</button>
+    </div>
+    <p id="sr-link-help">Keep the organizer link private. Anyone with it can manage or delete this sheet.</p>
   </div>`;
 }
 
@@ -98,7 +102,7 @@ function organizer() {
       <input type="file" id="sr-file" aria-label="Gargul export" accept=".csv,.txt,.tsv,.json">
       <textarea id="sr-export" rows="4" maxlength="100000" aria-label="Gargul awards" placeholder="dateTime,character,itemID,offspec,id"></textarea>
       <button id="sr-preview">Preview awards</button><div id="sr-preview-list"></div>
-    </details>${managerLink()}${deleteButton}</div>`;
+    </details>${managementActions()}</div>`;
 }
 
 function bindOrganizer() {
@@ -108,7 +112,7 @@ function bindOrganizer() {
         confirmLabel:'Replace link',danger:true})) return;
     const {secret} = await api({action:'manager-link',replace:sheet.replaceManagerLink});
     sheet.replaceManagerLink = false;
-    $('sr-manager').innerHTML = icon('shield')+' Copy private organizer link';
+    $('sr-manager').innerHTML = managerLabel();
     await copy(shared+'#manage='+secret,'Private organizer link copied. Keep it safe and share only the raid link.');
   });
   if ($('sr-delete')) $('sr-delete').onclick = () => run(async () => {
@@ -166,7 +170,7 @@ function playerPanel() {
     <div class="line"><h2>Hard reserves</h2><strong id="sr-hard-count"></strong></div>
     <p>Select <strong>${icon('shield')} HR</strong> beside a drop to set it aside. ${draft ? 'You can also open the sheet without any hard reserves.' : 'Items with player picks cannot be hard-reserved.'}</p>
     <div id="sr-picks"></div>
-    ${draft ? `<button id="sr-draft">${icon('save')}Save draft</button><button class="primary" id="sr-save">${icon('unlock')}Open sheet</button>${managerLink()}${deleteButton}` :
+    ${draft ? `<button id="sr-draft">${icon('save')}Save draft</button><button class="primary" id="sr-save">${icon('unlock')}Open sheet</button>${managementActions()}` :
       `<button class="primary" id="sr-save">${icon('save')}Save hard reserves</button><button id="sr-cancel-hard">Cancel</button>`}
     </section>`;
   return `<section class="panel editor-box"><div class="line"><h2>Your reserves</h2><strong id="sr-count"></strong></div>
