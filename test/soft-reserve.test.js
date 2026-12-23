@@ -278,6 +278,37 @@ test('anonymous organizer links grant only per-sheet access, independently of pl
   assert.equal((await sr({action:'manage',secret:link.secret})).status,404);
 });
 
+test('logout clears all browser cookie paths without revoking private organizer and player links',async t=>{
+  const {call,owner} = setup(t);
+  const draft=await call(base,create,owner);
+  const {id}=await draft.json(), manager=draft.headers.get('Set-Cookie').split(';')[0];
+  const sr=(body,auth)=>call(base+'/'+id,body,auth);
+  const {secret:organizerLink}=await (await sr({action:'manager-link'},manager)).json();
+  assert.equal((await sr({action:'open',revision:0,items:[]},manager)).status,200);
+  const item=reserveItems[create.instance][0][0];
+  const saved=await sr({action:'save',revision:0,name:'Astra Mortis',items:[item]},manager);
+  const editCookie=saved.headers.get('Set-Cookie').split(';')[0];
+  const {secret:editLink}=await (await sr({action:'edit-link'},editCookie)).json();
+  const logout=await call('/auth/logout',{action:'logout'},owner);
+  assert.equal(logout.status,303);
+  assert.equal(logout.headers.get('Clear-Site-Data'),'"cookies"');
+  assert.ok(logout.headers.getSetCookie().every(c=>c.includes('Max-Age=0')));
+  // Simulate the browser clearing every path. The server-side Discord session
+  // is revoked and public visitors have no organizer privileges.
+  assert.equal((await (await sr(null,owner)).json()).owner,false);
+  const publicSheet=await (await sr()).json();
+  assert.equal(publicSheet.owner,false);
+  assert.equal(publicSheet.players[0].mine,false);
+  assert.equal((await sr({action:'delete',revision:1})).status,403);
+  // Explicitly opening either saved private link restores its own capabilities.
+  const restoredManager=await sr({action:'manage',secret:organizerLink});
+  assert.equal(restoredManager.status,200);
+  const restoredEdit=await sr({action:'resume',secret:editLink});
+  assert.equal(restoredEdit.status,200);
+  assert.equal((await (await sr(null,restoredManager.headers.get('Set-Cookie').split(';')[0])).json()).owner,true);
+  assert.equal((await (await sr(null,restoredEdit.headers.get('Set-Cookie').split(';')[0])).json()).players[0].mine,true);
+});
+
 test('signed-in creators can replace a lost organizer link and invalidate the old one',async t=>{
   const {call,owner,other} = setup(t);
   const result = await call(base,create,owner);
