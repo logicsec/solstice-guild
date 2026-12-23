@@ -15,6 +15,11 @@ async function digest(token) {
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('');
 }
 const random = () => crypto.randomUUID().replaceAll('-','');
+function validRaidDate(value) {
+  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
+  const day = new Date(value);
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0,10) === value;
+}
 const validItems = (items, catalog, limit) => Array.isArray(items) && items.length <= limit &&
   new Set(items).size === items.length && items.every(id => catalog.some(row => row[0] === id));
 
@@ -23,9 +28,9 @@ export async function softReserves(request, env, url, session, api, id) {
   const read = request.method === 'GET' || request.method === 'HEAD';
   if (!read && (!api || request.method !== 'POST')) return error('Method not allowed.',405);
   if (!api) {
-    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=9">' +
+    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=10">' +
       '<main id="sr"><p role="status">Loading soft reserves…</p></main>' +
-      '<script type="module" src="/assets/soft-reserve.js?v=7"></script>';
+      '<script type="module" src="/assets/soft-reserve.js?v=8"></script>';
     return new Response(request.method === 'HEAD' ? null : shell('Soft Reserves', body, {session,next:url.pathname}),
       {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
   }
@@ -40,17 +45,18 @@ export async function softReserves(request, env, url, session, api, id) {
   }
   if (!id) {
     if (read) {
-      const sheets = user ? (await db.prepare('SELECT id,title,instance,state,created FROM sr_sheets WHERE owner=? AND deleted_at IS NULL ORDER BY created DESC')
+      const sheets = user ? (await db.prepare('SELECT id,title,instance,state,created,raid_date AS raidDate FROM sr_sheets WHERE owner=? AND deleted_at IS NULL ORDER BY created DESC')
         .bind(user).all()).results : [];
       return reply({signedIn:Boolean(user),sheets,raids:raidInstances});
     }
-    const {instance, limit} = input;
+    const {instance, limit, raidDate} = input;
     const title = typeof input.title === 'string' && input.title.trim();
     if (input.action !== 'create' || !title || title.length > 80 || typeof instance !== 'string' || !raidInstance(instance) ||
         !Number.isInteger(limit) || limit < 1 || limit > 5 || (input.blind !== undefined && input.blind !== false)) return error('Check the raid settings.');
+    if (!validRaidDate(raidDate)) return error('Choose a valid raid date.');
     const key = random(), manager = random()+random();
-    await db.prepare('INSERT INTO sr_sheets(id,owner,title,instance,pick_limit,blind,created,manager_hash) VALUES(?,?,?,?,?,?,?,?)')
-      .bind(key,user || 'guest:'+random(),title,instance,limit,0,Date.now(),await digest(manager)).run();
+    await db.prepare('INSERT INTO sr_sheets(id,owner,title,instance,pick_limit,blind,created,manager_hash,raid_date) VALUES(?,?,?,?,?,?,?,?,?)')
+      .bind(key,user || 'guest:'+random(),title,instance,limit,0,Date.now(),await digest(manager),raidDate).run();
     return reply({id:key},201,cookie(key,manager,'__Secure-sr-manager'));
   }
 
@@ -91,7 +97,7 @@ export async function softReserves(request, env, url, session, api, id) {
       return {name:row.character, mine, picks:visible || mine ? JSON.parse(row.picks) : null,
         ...((mine || owner) ? {revision:row.revision} : {})};
     });
-    return reply({title:sheet.title, instance:sheet.instance, raid:raidInstance(sheet.instance).name,
+    return reply({title:sheet.title, instance:sheet.instance, raid:raidInstance(sheet.instance).name, raidDate:sheet.raid_date,
       state:sheet.state, limit:sheet.pick_limit, blind:Boolean(sheet.blind), owner, revision:sheet.revision,
       ...(owner ? {replaceManagerLink:!hasLink && Boolean(sheet.manager_hash)} : {}),
       hard, players, catalog:sheet.catalog, items:catalog});
@@ -145,6 +151,14 @@ export async function softReserves(request, env, url, session, api, id) {
     return reply({saved:result.meta.changes,skipped:awards.length-result.meta.changes});
   }
   if (!Number.isSafeInteger(revision)) return error('Refresh the sheet.',409);
+  if (action === 'reschedule') {
+    if (!validRaidDate(input.raidDate)) return error('Choose a valid raid date.');
+    const result = await db.prepare(`UPDATE sr_sheets SET raid_date=?,revision=revision+1
+      WHERE id=? AND owner=? AND revision=? AND deleted_at IS NULL`)
+      .bind(input.raidDate,id,sheet.owner,revision).run();
+    return result.meta.changes ? reply({raidDate:input.raidDate,revision:revision+1}) :
+      error('Sheet changed. Refresh before changing the date.',409);
+  }
   if (action === 'delete') {
     const result = await db.prepare(`UPDATE sr_sheets SET deleted_at=?,revision=revision+1
       WHERE id=? AND owner=? AND revision=? AND deleted_at IS NULL`).bind(Date.now(),id,sheet.owner,revision).run();

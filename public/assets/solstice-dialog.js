@@ -25,10 +25,11 @@ export function showSolsticeDialog({
   }
 
   const inputs = new Map();
-  for (const {name,label,type='text'} of fields) {
+  for (const {name,label,type='text',value=''} of fields) {
     const field = make('label', label);
     const input = make('input');
     input.type = type;
+    input.value = value;
     input.autofocus = inputs.size === 0;
     inputs.set(name, input);
     field.append(input);
