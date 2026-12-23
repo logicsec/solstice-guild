@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { openSqlite } from '../src/sqlite.js';
 import app from '../src/index.js';
 import { gargulAwards } from '../src/gargul.js';
-import { reserveItems } from '../src/reserve-items.js';
+import { legacyReserveItems, reserveItems } from '../src/reserve-items.js';
 
 const origin = 'https://solsticeguild.net';
 const base = '/api/soft-reserve';
@@ -35,7 +35,7 @@ test('public navigation, private drafts, organizer checks and isolated raid list
   assert.equal((await call(base,create,owner,'https://elsewhere.example')).status,403);
   assert.equal((await call(base,{...create,instance:'not-a-raid'},owner)).status,400);
   for (const [instance,items] of Object.entries(reserveItems)) {
-    assert.ok(items.length>30);
+    assert.equal(items.length,{'hyjal-summit':232,'barrow-deeps':119,'onyxias-lair':25}[instance]);
     assert.equal(new Set(items.map(row=>row[0])).size,items.length);
     const {id} = await (await call(base,{...create,instance},owner)).json();
     assert.match(id,/^[a-f0-9]{32}$/);
@@ -48,6 +48,7 @@ test('public navigation, private drafts, organizer checks and isolated raid list
     assert.equal((await call(path,{action:'open',revision:0,items:[]},owner)).status,409);
     assert.equal((await call(path,{action:'open',revision:1,items:hr},owner)).status,200);
     const sheet = await (await call(path)).json();
+    assert.equal(sheet.catalog,'atlasloot');
     assert.deepEqual(sheet.items,items);
     assert.equal(sheet.owner,false);
     assert.equal((await call(path,{action:'lock',revision:2},other)).status,403);
@@ -200,15 +201,58 @@ test('signed-in creators can replace a lost organizer link and invalidate the ol
 });
 
 test('raid catalog has concrete icon references and local tooltip details for each item',()=>{
-  for (const rows of Object.values(reserveItems)) {
+  for (const rows of [...Object.values(reserveItems),...Object.values(legacyReserveItems)]) {
     for (const [id,name,,,,,,texture,,,details] of rows) {
       assert.match(texture,/^[a-z0-9_]+$/,name);
       assert.doesNotMatch(texture,/questionmark|placeholder/i,name);
-      assert.ok(details.required > 0,name);
+      if (details.required !== undefined) assert.ok(details.required > 0,name);
       assert.match(details.binding,/^Binds when /,name);
       if (id === 278607) assert.equal(texture,'inv_shoulder_05');
       if (id === 278992) assert.equal(texture,'inv_shield_1h_raidbarrowc60_d_01');
       if (id === 278555) assert.equal(details.damage,'97 – 181');
     }
   }
+});
+
+test('AtlasLoot lists the drop tokens instead of their 108 tier rewards',async t=>{
+  const all = Object.values(reserveItems).flat();
+  const tokens = all.filter(row=>row[3]==='tier token');
+  assert.equal(tokens.length,18);
+  const rewards = new Set(tokens.flatMap(row=>row[10].rewardIds));
+  assert.equal(rewards.size,108);
+  assert.ok(!all.some(row=>rewards.has(row[0])));
+  for (const token of tokens) {
+    assert.equal(token[8].split(' ').length,3);
+    assert.equal(token[10].rewards.length,6);
+  }
+  const helm = reserveItems[create.instance].find(row=>row[0]===279031);
+  assert.equal(helm[2],'Onyxia');
+  assert.match(helm[8],/mage/);
+  assert.ok(helm[10].rewardIds.includes(280455));
+  assert.equal(reserveItems['barrow-deeps'].find(row=>row[0]===279037)[2],'Sonya Darkhallow');
+  assert.equal(reserveItems['hyjal-summit'].find(row=>row[0]===279024)[2],'The Wild King');
+  const {call,owner} = setup(t);
+  const {id} = await (await call(base,create,owner)).json();
+  const path = base+'/'+id;
+  assert.equal((await call(path,{action:'open',items:[279032],revision:0},owner)).status,200);
+  const entry = {action:'save',name:'Astra',revision:0};
+  for (const item of [279032,280455,279024]) {
+    assert.equal((await call(path,{...entry,items:[item]})).status,400);
+  }
+  assert.equal((await call(path,{...entry,items:[279031]})).status,200);
+  assert.deepEqual((await (await call(path)).json()).players[0].picks,[279031]);
+});
+
+test('legacy sheets can still display and edit original tier gear',async t=>{
+  const {DB,call,owner} = setup(t);
+  const {id} = await (await call(base,create,owner)).json();
+  DB.prepare("UPDATE sr_sheets SET catalog='forevermybis' WHERE id=?").bind(id).run();
+  const path = base+'/'+id;
+  assert.equal((await call(path,{action:'open',revision:0,items:[280924]},owner)).status,200);
+  assert.equal((await call(path,{action:'save',name:'Astra',revision:0,items:[280455]})).status,200);
+  const sheet = await (await call(path)).json();
+  assert.deepEqual(sheet.items,legacyReserveItems[create.instance]);
+  assert.deepEqual(sheet.players[0].picks,[280455]);
+  assert.deepEqual(sheet.hard,[280924]);
+  assert.equal((await call(path,{action:'hard',revision:1,items:[279031]},owner)).status,400);
 });
