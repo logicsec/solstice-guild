@@ -36,35 +36,32 @@ async function run(fn) {
 }
 async function copy(value, message) {
   try { await navigator.clipboard.writeText(value); notice(message); }
-  catch { window.prompt(message.startsWith('Private') ? 'Private edit link — keep this safe' : 'Copy sheet link', value); }
+  catch { window.prompt(message.startsWith('Private') ? 'Private link — keep this safe' : 'Copy sheet link', value); }
 }
 
 function landing({raids,signedIn,sheets}) {
   root.classList.add('sr-landing');
-  const cards = Object.entries(raids).map(([id,raid], i) => {
-    const tag = signedIn ? 'label' : 'div';
-    return `<${tag} class="raid-choice" style="background-image:linear-gradient(0deg,#0b0d16f5,#0b0d1670 55%,#0b0d160a),url('/assets/raid-${id}.webp')">
-      ${signedIn ? `<input type="radio" name="raid" value="${id}" ${i ? '' : 'checked'}><span class="raid-check">${icon('check')}</span>` : ''}
+  const cards = Object.entries(raids).map(([id,raid], i) => `
+    <label class="raid-choice" style="background-image:linear-gradient(0deg,#0b0d16f5,#0b0d1670 55%,#0b0d160a),url('/assets/raid-${id}.webp')">
+      <input type="radio" name="raid" value="${id}" ${i ? '' : 'checked'}><span class="raid-check">${icon('check')}</span>
       <span class="raid-caption"><strong>${escape(raid.name)}</strong><small>${icon('users')} ${raid.size} players</small></span>
-    </${tag}>`;
-  }).join('');
+    </label>`).join('');
   $('sr-view').innerHTML = `<header class="sr-heading"><div><small>World of Warcraft · Forever</small>
-    <h1>Soft Reserves</h1>${signedIn ? '' : '<p>Joining a raid? Open the organizer’s link to reserve items without signing in.</p>'}</div></header>
+    <h1>Soft Reserves</h1></div></header>
     <form id="sr-create" class="panel">
-      <h2 id="sr-raid-label">${signedIn ? 'Choose a raid' : 'Supported raids'}</h2>
-      <div class="raid-choices" ${signedIn ? 'role="radiogroup" aria-labelledby="sr-raid-label"' : ''}>${cards}</div>
-      ${signedIn ? `<div class="create-fields">
+      <h2 id="sr-raid-label">Choose a raid</h2>
+      <div class="raid-choices" role="radiogroup" aria-labelledby="sr-raid-label">${cards}</div>
+      <div class="create-fields">
         <label>Sheet name<input id="sr-title" required maxlength="80" placeholder="Friday guild run"></label>
         <label>Picks per player<select id="sr-limit">${[1,2,3,4,5].map(n=>'<option '+(n===2?'selected':'')+'>'+n+'</option>').join('')}</select></label>
-      </div>` : ''}
-      <div class="line create-actions"><p>${signedIn ? 'You can set hard reserves in your draft before sharing.' : 'Sign in with Discord to create and manage a raid sheet.'}</p>
-      ${signedIn ? '<button class="primary">Create draft '+icon('arrow-right')+'</button>' :
-        '<a class="primary" id="sr-login" href="/auth/discord?next=%2Fsoft-reserve">'+icon('brand-discord')+' Sign in to organize</a>'}</div>
+      </div>
+      <div class="line create-actions"><p>${signedIn ? 'Your draft will appear in My sheets.' : 'No login required. Save your private organizer link after creating the draft.'}</p>
+        <button class="primary">Create draft ${icon('arrow-right')}</button></div>
     </form>
     ${sheets.length ? '<section class="panel"><h2>My sheets</h2>'+sheets.map(s=>`<a class="line sheet-row" href="/soft-reserve/${s.id}"><strong>${escape(s.title)}</strong><span>${escape(raids[s.instance].name)} · ${new Date(s.created).toLocaleDateString()} · ${s.state}</span>${icon('chevron-right')}</a>`).join('')+'</section>' : ''}`;
   $('sr-create').onsubmit = event => {
     event.preventDefault();
-    if (signedIn) run(async () => {
+    run(async () => {
       const {id} = await api({action:'create', title:$('sr-title').value, instance:new FormData(event.target).get('raid'),
         limit:Number($('sr-limit').value)});
       location.assign('/soft-reserve/'+id);
@@ -73,6 +70,13 @@ function landing({raids,signedIn,sheets}) {
 }
 
 const deleteButton = '<button class="sr-delete" id="sr-delete">Delete sheet</button>';
+
+function managerLink() {
+  return `<div class="sr-management">
+    <button id="sr-manager">${icon('shield')} ${sheet.replaceManagerLink?'Replace':'Copy'} private organizer link</button>
+    <p>Save this privately. Anyone with it can manage or delete this sheet.</p>
+  </div>`;
+}
 
 function organizer() {
   if (!sheet.owner || draft) return '';
@@ -84,13 +88,22 @@ function organizer() {
       <input type="file" id="sr-file" aria-label="Gargul export" accept=".csv,.txt,.tsv,.json">
       <textarea id="sr-export" rows="4" maxlength="100000" aria-label="Gargul awards" placeholder="dateTime,character,itemID,offspec,id"></textarea>
       <button id="sr-preview">Preview awards</button><div id="sr-preview-list"></div>
-    </details>${deleteButton}</div>`;
+    </details>${managerLink()}${deleteButton}</div>`;
 }
 
 function bindOrganizer() {
+  if ($('sr-manager')) $('sr-manager').onclick = () => run(async () => {
+    if (sheet.replaceManagerLink && !await showSolsticeDialog({title:'Replace the organizer link?',
+        message:'The old private link and its access on other devices will stop working. The public raid link will stay the same.',
+        confirmLabel:'Replace link',danger:true})) return;
+    const {secret} = await api({action:'manager-link',replace:sheet.replaceManagerLink});
+    sheet.replaceManagerLink = false;
+    $('sr-manager').innerHTML = icon('shield')+' Copy private organizer link';
+    await copy(shared+'#manage='+secret,'Private organizer link copied. Keep it safe and share only the raid link.');
+  });
   if ($('sr-delete')) $('sr-delete').onclick = () => run(async () => {
     if (!await showSolsticeDialog({title:'Delete “'+sheet.title+'”?',danger:true,confirmLabel:'Delete sheet',
-      message:'This removes the sheet from My sheets and disables all raid and edit links. Imported Gargul awards are kept.'})) return;
+      message:'This disables all links to the sheet and removes it from My sheets. Imported Gargul awards are kept.'})) return;
     await api({action:'delete',revision:sheet.revision});
     location.assign('/soft-reserve');
   });
@@ -143,7 +156,7 @@ function playerPanel() {
     <div class="line"><h2>Hard reserves</h2><strong id="sr-hard-count"></strong></div>
     <p>Select <strong>+ HR</strong> beside a drop to set it aside. ${draft ? 'You can also open the sheet without any hard reserves.' : 'Items with player picks cannot be hard-reserved.'}</p>
     <div id="sr-picks"></div>
-    ${draft ? '<button id="sr-draft">Save draft</button><button class="primary" id="sr-save">Open sheet</button>'+deleteButton :
+    ${draft ? '<button id="sr-draft">Save draft</button><button class="primary" id="sr-save">Open sheet</button>'+managerLink()+deleteButton :
       '<button class="primary" id="sr-save">Save hard reserves</button><button id="sr-cancel-hard">Cancel</button>'}
     </section>`;
   return `<section class="panel editor-box"><div class="line"><h2>Your reserves</h2><strong id="sr-count"></strong></div>
@@ -316,10 +329,10 @@ async function load(message = '') {
 
 root.innerHTML = '<div id="sr-status" role="status" hidden></div><div id="sr-view"></div>';
 run(async () => {
-  const edit = location.hash.match(/^#edit=([a-f0-9]{64})$/);
+  const edit = location.hash.match(/^#(edit|manage)=([a-f0-9]{64})$/);
   if (edit) {
     history.replaceState(null,'',path);
-    try { await api({action:'resume',secret:edit[1]}); }
+    try { await api({action:edit[1]==='manage'?'manage':'resume',secret:edit[2]}); }
     catch (e) { await load(); throw e; }
   }
   await load();

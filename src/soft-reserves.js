@@ -8,7 +8,7 @@ const headers = { 'Cache-Control':'private, no-store', 'Referrer-Policy':'no-ref
 const reply = (data, status = 200, extra = {}) => Response.json(data, {status,headers:{...headers,...extra}});
 const error = (message, status = 400) => reply({error:message}, status);
 const validSecret = token => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
-const cookie = (id, token) => ({'Set-Cookie':'__Secure-sr=' + token + '; Path=/api/soft-reserve/' + id +
+const cookie = (id, token, name = '__Secure-sr') => ({'Set-Cookie':name + '=' + token + '; Path=/api/soft-reserve/' + id +
   '; Secure; HttpOnly; SameSite=Strict; Max-Age=' + (token ? 2592000 : 0)});
 async function digest(token) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
@@ -44,20 +44,40 @@ export async function softReserves(request, env, url, session, api, id) {
         .bind(user).all()).results : [];
       return reply({signedIn:Boolean(user),sheets,raids:raidInstances});
     }
-    if (!user) return error('Sign in to organize a raid.',401);
     const {instance, limit} = input;
     const title = typeof input.title === 'string' && input.title.trim();
     if (input.action !== 'create' || !title || title.length > 80 || typeof instance !== 'string' || !raidInstance(instance) ||
         !Number.isInteger(limit) || limit < 1 || limit > 5 || (input.blind !== undefined && input.blind !== false)) return error('Check the raid settings.');
-    const key = random();
-    await db.prepare('INSERT INTO sr_sheets(id,owner,title,instance,pick_limit,blind,created) VALUES(?,?,?,?,?,?,?)')
-      .bind(key,user,title,instance,limit,0,Date.now()).run();
-    return reply({id:key},201);
+    const key = random(), manager = random()+random();
+    await db.prepare('INSERT INTO sr_sheets(id,owner,title,instance,pick_limit,blind,created,manager_hash) VALUES(?,?,?,?,?,?,?,?)')
+      .bind(key,user || 'guest:'+random(),title,instance,limit,0,Date.now(),await digest(manager)).run();
+    return reply({id:key},201,cookie(key,manager,'__Secure-sr-manager'));
   }
 
   const sheet = await db.prepare('SELECT * FROM sr_sheets WHERE id=? AND deleted_at IS NULL').bind(id).first();
-  if (!sheet || (sheet.state === 'draft' && sheet.owner !== user)) return error('Sheet unavailable. Check the link or ask the organizer to open it.',404);
-  const owner = sheet.owner === user;
+  const unavailable = () => error('Sheet unavailable. Check your link or use the private organizer link for a draft.',404);
+  if (!sheet) return unavailable();
+  // Never grant ownership from an ID, character name or a player edit link.
+  if (input?.action === 'manage') {
+    if (!validSecret(input.secret) || await digest(input.secret) !== sheet.manager_hash)
+      return error('Invalid organizer link.',403);
+    return reply({ok:true},200,cookie(id,input.secret,'__Secure-sr-manager'));
+  }
+  const manager = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Secure-sr-manager=([a-f0-9]{64})(?:;|$)/)?.[1];
+  const hasLink = Boolean(manager && await digest(manager) === sheet.manager_hash);
+  const owner = sheet.owner === user || hasLink;
+  if (sheet.state === 'draft' && !owner) return unavailable();
+  if (input?.action === 'manager-link') {
+    if (hasLink) return reply({secret:manager});
+    if (sheet.owner !== user) return error('Only the organizer can issue a link.',403);
+    if (sheet.manager_hash && input.replace !== true) return error('Confirm replacement of the previous organizer link.',409);
+    const secret = random()+random();
+    const result = await db.prepare(`UPDATE sr_sheets SET manager_hash=?
+      WHERE id=? AND owner=? AND deleted_at IS NULL AND manager_hash IS ?`)
+      .bind(await digest(secret),id,user,sheet.manager_hash).run();
+    if (!result.meta.changes) return error('The link changed. Refresh to continue.',409);
+    return reply({secret},200,cookie(id,secret,'__Secure-sr-manager'));
+  }
   const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Secure-sr=([a-f0-9]{64})(?:;|$)/)?.[1];
   const hash = token && await digest(token);
   const hard = JSON.parse(sheet.hard);
@@ -72,6 +92,7 @@ export async function softReserves(request, env, url, session, api, id) {
     });
     return reply({title:sheet.title, instance:sheet.instance, raid:raidInstance(sheet.instance).name,
       state:sheet.state, limit:sheet.pick_limit, blind:Boolean(sheet.blind), owner, revision:sheet.revision,
+      ...(owner ? {replaceManagerLink:!hasLink && Boolean(sheet.manager_hash)} : {}),
       hard, players, items:reserveItems[sheet.instance]});
   }
 
@@ -125,7 +146,7 @@ export async function softReserves(request, env, url, session, api, id) {
   if (!Number.isSafeInteger(revision)) return error('Refresh the sheet.',409);
   if (action === 'delete') {
     const result = await db.prepare(`UPDATE sr_sheets SET deleted_at=?,revision=revision+1
-      WHERE id=? AND owner=? AND revision=? AND deleted_at IS NULL`).bind(Date.now(),id,user,revision).run();
+      WHERE id=? AND owner=? AND revision=? AND deleted_at IS NULL`).bind(Date.now(),id,sheet.owner,revision).run();
     return result.meta.changes ? reply({ok:true}) : error('Sheet changed. Refresh before deleting.',409);
   }
   if (action === 'hard') {
@@ -136,7 +157,7 @@ export async function softReserves(request, env, url, session, api, id) {
     const result = await db.prepare(`UPDATE sr_sheets SET hard=?,revision=revision+1
       WHERE id=? AND owner=? AND state='open' AND revision=? AND deleted_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM sr_players p, json_each(p.picks) pick, json_each(?) hr
-        WHERE p.sheet=sr_sheets.id AND pick.value=hr.value)`).bind(hard,id,user,revision,hard).run();
+        WHERE p.sheet=sr_sheets.id AND pick.value=hr.value)`).bind(hard,id,sheet.owner,revision,hard).run();
     return result.meta.changes ? reply({ok:true}) : error('The sheet changed or a player reserved one of those items. Refresh and try again.',409);
   }
   const transition = {draft:['draft','draft'],open:['draft','open'],lock:['open','locked'],reopen:['locked','open']};
@@ -146,6 +167,6 @@ export async function softReserves(request, env, url, session, api, id) {
     return error('Check the hard reserves and leave at least one item open.');
   const result = await db.prepare(`UPDATE sr_sheets SET state=?,hard=?,revision=revision+1
     WHERE id=? AND owner=? AND state=? AND revision=? AND deleted_at IS NULL`)
-    .bind(to,from === 'draft' ? JSON.stringify(items) : sheet.hard,id,user,from,revision).run();
+    .bind(to,from === 'draft' ? JSON.stringify(items) : sheet.hard,id,sheet.owner,from,revision).run();
   return result.meta.changes ? reply({ok:true}) : error('Sheet changed. Refresh to continue.',409);
 }

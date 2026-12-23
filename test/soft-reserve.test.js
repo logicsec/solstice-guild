@@ -30,7 +30,7 @@ test('public navigation, private drafts, organizer checks and isolated raid list
   const {call,owner,other} = setup(t);
   assert.match(await (await call('/')).text(),/href="\/soft-reserve">Soft Reserves/);
   assert.match(await (await call('/soft-reserve')).text(),/soft-reserve.js/);
-  assert.equal((await call(base,create)).status,401);
+  assert.equal((await call(base,create)).status,201);
   assert.equal((await call(base,{...create,blind:true},owner)).status,400);
   assert.equal((await call(base,create,owner,'https://elsewhere.example')).status,403);
   assert.equal((await call(base,{...create,instance:'not-a-raid'},owner)).status,400);
@@ -150,4 +150,51 @@ test('organizers can edit open HRs without displacing existing picks, and retire
   assert.equal((await sr({action:'reopen',revision:4},owner)).status,404);
   assert.deepEqual((await (await call(base,null,owner)).json()).sheets,[]);
   assert.equal(DB.prepare('SELECT recipient FROM sr_awards WHERE sheet=?').bind(id).first().recipient,'Astra');
+});
+
+test('anonymous organizer links grant only per-sheet access, independently of player edit cookies',async t=>{
+  const {call,other} = setup(t);
+  const draft = await call(base,create);
+  const {id} = await draft.json();
+  const sr = (body,auth)=>call(base+'/'+id,body,auth);
+  const manager = draft.headers.get('Set-Cookie').split(';')[0];
+  assert.match(manager,/^__Secure-sr-manager=/);
+  assert.match(draft.headers.get('Set-Cookie'),/Secure; HttpOnly; SameSite=Strict/);
+  assert.equal((await sr()).status,404);
+  assert.equal((await sr(null,other)).status,404);
+  const link = await (await sr({action:'manager-link'},manager)).json();
+  assert.match(link.secret,/^[a-f0-9]{64}$/);
+  const second = await (await call(base,create)).json();
+  assert.equal((await call(base+'/'+second.id,{action:'manage',secret:link.secret})).status,403);
+  assert.equal((await call(base+'/'+second.id,null,manager)).status,404);
+  const resumed = await sr({action:'manage',secret:link.secret});
+  assert.equal(resumed.headers.get('Set-Cookie').split(';')[0],manager);
+  assert.equal((await sr({action:'open',revision:0,items:[]},manager)).status,200);
+  const publicSheet = await (await sr()).json();
+  assert.equal(publicSheet.owner,false);
+  assert.ok(!JSON.stringify(publicSheet).includes(link.secret));
+  assert.equal((await sr({action:'manager-link'})).status,403);
+  const pick = await sr({action:'save',revision:0,name:'Astra',items:[publicSheet.items[0][0]]},manager);
+  const player = pick.headers.get('Set-Cookie').split(';')[0];
+  assert.equal((await sr({action:'manage',secret:player.split('=')[1]})).status,403);
+  assert.equal((await sr({action:'manager-link'},player)).status,403);
+  assert.equal((await sr({action:'lock',revision:1},player)).status,403);
+  assert.equal((await sr({action:'lock',revision:1},player+'; '+manager)).status,200);
+  assert.equal((await sr({action:'delete',revision:2},manager)).status,200);
+  assert.equal((await sr({action:'manage',secret:link.secret})).status,404);
+});
+
+test('signed-in creators can replace a lost organizer link and invalidate the old one',async t=>{
+  const {call,owner,other} = setup(t);
+  const result = await call(base,create,owner);
+  const old = result.headers.get('Set-Cookie').split(';')[0];
+  const path = base+'/'+(await result.json()).id;
+  const replace = {action:'manager-link',replace:true};
+  assert.equal((await call(path,replace,other)).status,404);
+  assert.equal((await call(path,{action:'manager-link'},owner)).status,409);
+  const updated = await call(path,replace,owner);
+  assert.equal(updated.status,200);
+  assert.equal((await call(path,null,old)).status,404);
+  assert.equal((await call(path,null,updated.headers.get('Set-Cookie').split(';')[0])).status,200);
+  assert.equal((await call(path,null,owner)).status,200);
 });

@@ -90,9 +90,9 @@ The view shows completed boss pulls, confirmed kill/wipe outcomes, combat time, 
 
 ## Public Soft Reserves
 
-Open **Soft Reserves** in the main navigation. A guild member signs in with Discord to create a private draft, choose one to five picks, and set hard reserves. Picks are visible to everyone with the link. Save the draft or open it and copy the raid link. The creator can remove a mistaken entry while open, lock reserves, or reopen them.
+Open **Soft Reserves** in the main navigation. Anyone can create a private draft without signing in, choose one to five picks, and set hard reserves. Copy the private organizer link and store it safely. It grants full control of the sheet. Anonymous creators who lose that link and their browser cookie cannot recover access. Sheets created while signed in also appear in My sheets. Picks are visible to everyone with the link. Save the draft or open it and copy the raid link. The creator can remove a mistaken entry while open, lock reserves, or reopen them.
 
-In a draft, choose **+ HR** next to a drop. On an open sheet, use **Edit hard reserves**, adjust the list and select **Save hard reserves**. Items with existing soft reserves cannot be claimed. **Delete sheet** removes a sheet from the list and disables its public and private links. Migration 0034 records the deletion timestamp and preserves the underlying records, including imported awards.
+In a draft, choose **+ HR** next to a drop. On an open sheet, use **Edit hard reserves**, adjust the list and select **Save hard reserves**. Items with existing soft reserves cannot be claimed. **Delete sheet** removes a sheet from the list and disables its public and private links. Migration 0034 adds the organizer link hash, records the deletion timestamp and preserves the underlying records, including imported awards.
 
 Raiders need only the link and a character name. The first submission claims the name on this sheet. Keep the private edit link separate from the public raid link. A 30-day cookie provides editing access on this device. If both are lost, ask the organizer to remove the entry and reserve again. Anonymous claims cannot prove in-game identity. Refresh the roster to see new submissions. The standalone sheets are separate from guild RSVPs.
 
