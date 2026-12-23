@@ -50,6 +50,59 @@ async function copy(value, message) {
   catch { window.prompt(message.startsWith('Private') ? 'Private link — keep this safe' : 'Copy sheet link', value); }
 }
 
+function sheetList(raids, sheets) {
+  return `<section class="panel" aria-labelledby="sr-sheets-heading">
+    <div class="line"><h2 id="sr-sheets-heading">My sheets</h2><span id="sr-sheet-count" role="status"></span></div>
+    <div class="filters sheet-filters">
+      <label>${icon('search')}<input type="search" id="sr-sheet-query" aria-label="Search my sheets" placeholder="Search name, raid, date or status"></label>
+      <select id="sr-sheet-raid" aria-label="Filter sheets by raid">
+        <option value="">All raids</option>
+        ${Object.entries(raids).map(([key,raid])=>`<option value="${escape(key)}">${escape(raid.name)}</option>`).join('')}
+      </select>
+      <select id="sr-sheet-state" aria-label="Filter sheets by status">
+        <option value="">All statuses</option><option value="draft">Draft</option><option value="open">Open</option><option value="locked">Locked</option>
+      </select>
+      <button type="button" id="sr-sheet-reset">${icon('refresh')}Reset</button>
+    </div>
+    ${sheets.map(s=>`<a class="sheet-row" href="/soft-reserve/${s.id}">
+      <strong>${escape(s.title)}</strong><span>${escape(raids[s.instance].name)}</span>
+      <time>${new Date(s.created).toLocaleDateString()}</time>
+      <span class="sheet-state ${s.state}">${escape(s.state)}</span>${icon('chevron-right')}
+    </a>`).join('')}
+    <p class="empty" id="sr-sheet-empty" hidden>No matching sheets. Try another search or reset the filters.</p>
+  </section>`;
+}
+
+function bindSheetFilters(sheets) {
+  const query = $('sr-sheet-query'), raid = $('sr-sheet-raid'), state = $('sr-sheet-state'), reset = $('sr-sheet-reset');
+  const rows = Array.from(root.querySelectorAll('.sheet-row'), (node,i) => {
+    const sheet = sheets[i];
+    const created = new Date(sheet.created);
+    const date = created.toLocaleDateString(undefined,{dateStyle:'full'});
+    const fields = Array.from(node.children,cell=>cell.textContent);
+    return {node,sheet,search:normalize([...fields,date].join(' '))};
+  });
+  function filter() {
+    const terms = normalize(query.value).trim().split(/\s+/);
+    let count = 0;
+    for (const {node,sheet,search} of rows) {
+      node.hidden = (raid.value && sheet.instance !== raid.value) ||
+        (state.value && sheet.state !== state.value) || !terms.every(term=>search.includes(term));
+      if (!node.hidden) count++;
+    }
+    $('sr-sheet-count').textContent = count+' / '+rows.length;
+    $('sr-sheet-empty').hidden = count !== 0;
+    reset.disabled = !(query.value || raid.value || state.value);
+  }
+  query.oninput = raid.onchange = state.onchange = filter;
+  reset.onclick = () => {
+    query.value = raid.value = state.value = '';
+    filter();
+    query.focus();
+  };
+  filter();
+}
+
 function landing({raids,signedIn,sheets}) {
   root.classList.add('sr-landing');
   const cards = Object.entries(raids).map(([id,raid], i) => `
@@ -69,7 +122,8 @@ function landing({raids,signedIn,sheets}) {
       <div class="line create-actions"><p>${signedIn ? 'Your draft will appear in My sheets.' : 'No login required. Save your private organizer link after creating the draft.'}</p>
         <button class="primary">Create draft ${icon('arrow-right')}</button></div>
     </form>
-    ${sheets.length ? '<section class="panel"><h2>My sheets</h2>'+sheets.map(s=>`<a class="line sheet-row" href="/soft-reserve/${s.id}"><strong>${escape(s.title)}</strong><span>${escape(raids[s.instance].name)} · ${new Date(s.created).toLocaleDateString()} · ${s.state}</span>${icon('chevron-right')}</a>`).join('')+'</section>' : ''}`;
+    ${sheets.length ? sheetList(raids,sheets) : ''}`;
+  if (sheets.length) bindSheetFilters(sheets);
   $('sr-create').onsubmit = event => {
     event.preventDefault();
     run(async () => {
