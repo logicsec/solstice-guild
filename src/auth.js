@@ -74,7 +74,12 @@ export async function discordAuth(request, env, url) {
     if (/^[a-f0-9]{64}$/.test(token ?? '')) {
       await env.DB.prepare('DELETE FROM discord_sessions WHERE token_hash = ?').bind(await hash(token)).run();
     }
-    return redirect('/', [setCookie(sessionCookie, '', 0)]);
+    // Organizer and player capabilities use sheet-specific HttpOnly cookie
+    // paths, which are not included in a request to /auth/logout. A browser
+    // cookie clear removes every path without invalidating private edit links.
+    const response = redirect('/', [setCookie(sessionCookie, '', 0), setCookie(flowCookie, '', 0)]);
+    response.headers.set('Clear-Site-Data', '"cookies"');
+    return response;
   }
   if (request.method !== 'GET') return errorPage('Method not allowed.', 405);
   if (url.pathname === '/auth/discord') {
