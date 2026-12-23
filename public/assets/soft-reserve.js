@@ -5,6 +5,7 @@ const root = $('sr');
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const actionPaths = {
+  publish:'M12 16V3m-5 5 5-5 5 5 M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
   bookmark:'M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4z',
   trash:'M3 6h18 M9 6V3h6v3 M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14 M10 10v7 M14 10v7',
   save:'M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M7 3v6h8V3 M7 21v-7h10v7',
@@ -270,11 +271,11 @@ function playerPanel() {
   if (locked) return '';
   if (hardMode) return `<section class="panel editor-box">
     <div class="line"><h2>Hard reserves</h2><strong id="sr-hard-count"></strong></div>
-    <p>Select <strong>${icon('shield')} HR</strong> beside a drop to set it aside. ${draft ? 'You can also open the sheet without any hard reserves.' : 'Items with player picks cannot be hard-reserved.'}</p>
+    <p>Select <strong>${icon('shield')} HR</strong> beside a drop to set it aside. ${draft ? 'You can publish without any hard reserves.' : 'Items with player picks cannot be hard-reserved.'}</p>
     <div id="sr-picks"></div>
     ${draft ? `<div class="draft-actions">
       <button id="sr-draft">${icon('save')}Save draft</button>
-      <button id="sr-save">${icon('unlock')}Open sheet</button>
+      <button id="sr-save">${icon('publish')}Publish</button>
     </div>${managementActions()}` :
       `<button class="primary" id="sr-save">${icon('save')}Save hard reserves</button><button id="sr-cancel-hard">Cancel</button>`}
     </section>`;
@@ -356,7 +357,7 @@ function renderSheet(data, editHard = false) {
   });
   if (draft) $('sr-draft').onclick = () => run(async () => {
     await api({action:'draft',items:[...selected],revision:sheet.revision});
-    await load('Draft saved. Only you can see it until you open the sheet.');
+    await load('Draft saved. It stays private until you publish it.');
   });
   if (editHard) $('sr-cancel-hard').onclick = () => renderSheet(data);
   if (!locked) $('sr-save').onclick = () => run(async () => {
@@ -365,7 +366,11 @@ function renderSheet(data, editHard = false) {
       await api({action:'hard',items,revision:sheet.revision});
       await load('Hard reserves saved.');
     } else if (draft) {
-      if (!await showSolsticeDialog({title:'Open reservations?',message:items.length+' hard reserves. Anyone with the raid link can now make picks.',confirmLabel:'Open sheet'})) return;
+      if (!await showSolsticeDialog({
+        title:'Publish this sheet?',
+        message:`You have ${items.length} hard reserve${items.length===1?'':'s'}. Anyone with the raid link will be able to make picks.`,
+        confirmLabel:'Publish'
+      })) return;
       await api({action:'open',items,revision:sheet.revision});
       await load();
     } else {
