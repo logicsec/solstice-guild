@@ -13,6 +13,18 @@ const create = {action:'create',title:'Friday run',raidDate:'2026-12-25',limit:2
 function setup(t) {
   const DB = openSqlite(':memory:');
   const env = {DB,DISCORD_CLIENT_ID:'10',DISCORD_CLIENT_SECRET:'test',DISCORD_GUILD_ID:'20'};
+  env.BLIZZARD_CLIENT_ID = 'sr-test';
+  env.BLIZZARD_CLIENT_SECRET = 'test';
+  const profiles = [];
+  t.mock.method(globalThis,'fetch',async url=>{
+    if (url === 'https://oauth.battle.net/token') return Response.json({access_token:'test',expires_in:3600});
+    profiles.push(url);
+    const slug = new URL(url).pathname.split('/').pop();
+    if (slug === 'server-down') return new Response(null,{status:503});
+    if (slug === 'astra-mortis') return Response.json({name:'Astra',surname:'Mortis',character_class:{name:'Mage'},id:123});
+    if (slug === 'guest-player') return Response.json({name:'Guest',surname:'Player',character_class:{name:'Priest'}});
+    return new Response(null,{status:404});
+  });
   t.after(()=>DB.close());
   const signIn = token => {
     DB.prepare('INSERT INTO discord_sessions(token_hash,discord_id,display_name,expires_at) VALUES(?,?,?,?)')
@@ -23,7 +35,7 @@ function setup(t) {
     headers:{Origin:site,Cookie:cookie,'Content-Type':'application/json'},
     method:body?'POST':'GET',body:body && JSON.stringify(body)
   }),env);
-  return {DB,call,owner:signIn('a'.repeat(64)),other:signIn('b'.repeat(64))};
+  return {DB,call,profiles,owner:signIn('a'.repeat(64)),other:signIn('b'.repeat(64))};
 }
 
 test('public navigation, private drafts, organizer checks and isolated raid lists',async t=>{
@@ -75,7 +87,7 @@ test('anonymous picks require a private edit capability and respect HR, limits, 
   assert.equal((await sr({...entry,name:'astra mortis'})).status,409);
   assert.equal((await sr({...entry,revision:1,items:[d]})).status,409);
   assert.equal((await sr({action:'edit-link'})).status,403);
-  assert.deepEqual((await read()).players,[{name:entry.name,mine:false,picks:[b,c]}]);
+  assert.deepEqual((await read()).players,[{name:entry.name,className:'Mage',mine:false,picks:[b,c]}]);
   assert.deepEqual((await read(owner)).players[0].picks,[b,c]);
   assert.equal((await read(cookie)).players[0].mine,true);
   const {secret} = await (await sr({action:'edit-link'},cookie)).json();
@@ -95,6 +107,59 @@ test('anonymous picks require a private edit capability and respect HR, limits, 
   assert.equal((await sr(remove)).status,409);
   assert.equal((await sr(remove,cookie)).status,200);
   assert.equal((await sr({action:'resume',secret})).status,403);
+});
+
+test('anonymous Armory searches and saves use only US Forever and preserve public roster privacy', async t=>{
+  const {DB,call,profiles,owner} = setup(t);
+  const {id} = await (await call(base,create,owner)).json();
+  const sr = (body,auth) => call(base+'/'+id,body,auth);
+  const lookup = {action:'lookup',name:'guest player',region:'eu',namespace:'profile-us'};
+  const suggest = {action:'suggest',name:'mor as'};
+  const entry = {...lookup,action:'save',items:[reserveItems[create.instance][0][0]],revision:0,className:'Mage'};
+  assert.equal((await sr(lookup)).status,404);
+  assert.equal((await sr(suggest,owner)).status,409);
+  await sr({action:'open',items:[],revision:0},owner);
+  const member = {name:'Astra Mortis',className:'Mage'};
+  DB.prepare('INSERT INTO guild_roster_snapshots(guild_slug,payload,updated_at) VALUES(?,?,?)')
+    .bind('solstice',JSON.stringify({characters:[{...member,rank:1,key:'private'}]}),Date.now()).run();
+  assert.deepEqual(await (await sr(suggest)).json(),{characters:[member]});
+  assert.deepEqual(await (await sr({...suggest,name:'guest'})).json(),{characters:[]});
+  assert.equal((await sr({...lookup,name:'Astra'})).status,400);
+  assert.equal(profiles.length,0);
+  for (const [name,status] of [['Astra',400],['Not Found',404],['Server Down',503]]) {
+    assert.equal((await sr({...entry,name})).status,status);
+  }
+  assert.deepEqual((await (await sr()).json()).players,[]);
+  const guest = {name:'Guest Player',className:'Priest'};
+  assert.deepEqual(await (await sr(lookup)).json(),{character:guest});
+  const saved = await sr(entry);
+  assert.equal(saved.status,200);
+  const cookie = saved.headers.get('Set-Cookie').split(';')[0];
+  assert.deepEqual((await (await sr()).json()).players,[{...guest,mine:false,picks:entry.items}]);
+  assert.equal((await sr({...entry,name:'Guest-Player'})).status,409);
+  assert.equal((await sr({...entry,name:member.name,revision:1},cookie)).status,409);
+  assert.equal((await sr({...entry,name:guest.name,revision:1},cookie)).status,200);
+  assert.equal((await sr({action:'lock',revision:1},owner)).status,200);
+  assert.equal((await sr(lookup)).status,409);
+  assert.equal((await sr(suggest)).status,409);
+  assert.deepEqual(profiles,['not-found','server-down','guest-player','guest-player','guest-player'].map(slug=>
+    'https://us.api.blizzard.com/profile/wow/character/'+slug+'?namespace=profile-forever-us&locale=en_US'));
+});
+
+test('legacy reservations can confirm a full Forever name without overwriting an existing claim', async t=>{
+  const {DB,call,owner} = setup(t);
+  const {id} = await (await call(base,create,owner)).json();
+  const sr = (body,auth) => call(base+'/'+id,body,auth);
+  await sr({action:'open',items:[],revision:0},owner);
+  const items = [reserveItems[create.instance][0][0]], secret = 'e'.repeat(64);
+  DB.prepare('INSERT INTO sr_players(sheet,name_key,character,secret_hash,picks) VALUES(?,?,?,?,?)')
+    .bind(id,'astra','Astra',createHash('sha256').update(secret).digest('hex'),JSON.stringify(items)).run();
+  const edit = name=>sr({action:'save',revision:1,items,name},'__Secure-sr='+secret);
+  assert.equal((await edit('Astra')).status,400);
+  assert.equal((await sr({action:'save',name:'Guest Player',revision:0,items})).status,200);
+  assert.equal((await edit('Guest Player')).status,409);
+  assert.equal((await edit('Astra Mortis')).status,200);
+  assert.deepEqual((await (await sr()).json()).players.map(p=>p.name),['Astra Mortis','Guest Player']);
 });
 
 test('Gargul awards stay private and re-imports do not duplicate drops',async t=>{
@@ -128,7 +193,7 @@ test('organizers can edit open HRs without displacing existing picks, and retire
   const sr = (body,auth) => call(base+'/'+id,body,auth);
   const [a,b,c] = reserveItems[create.instance].map(x=>x[0]);
   await sr({action:'open',items:[a],revision:0},owner);
-  const pick = {action:'save',revision:0,name:'Astra',items:[b]};
+  const pick = {action:'save',revision:0,name:'Astra Mortis',items:[b]};
   const saved = await sr(pick);
   const cookie = saved.headers.get('Set-Cookie').split(';')[0];
   const hr = {action:'hard',revision:1,items:[c]};
@@ -175,7 +240,7 @@ test('anonymous organizer links grant only per-sheet access, independently of pl
   assert.equal(publicSheet.owner,false);
   assert.ok(!JSON.stringify(publicSheet).includes(link.secret));
   assert.equal((await sr({action:'manager-link'})).status,403);
-  const pick = await sr({action:'save',revision:0,name:'Astra',items:[publicSheet.items[0][0]]},manager);
+  const pick = await sr({action:'save',revision:0,name:'Astra Mortis',items:[publicSheet.items[0][0]]},manager);
   const player = pick.headers.get('Set-Cookie').split(';')[0];
   assert.equal((await sr({action:'manage',secret:player.split('=')[1]})).status,403);
   assert.equal((await sr({action:'manager-link'},player)).status,403);
@@ -235,7 +300,7 @@ test('AtlasLoot lists the drop tokens instead of their 108 tier rewards',async t
   const {id} = await (await call(base,create,owner)).json();
   const path = base+'/'+id;
   assert.equal((await call(path,{action:'open',items:[279032],revision:0},owner)).status,200);
-  const entry = {action:'save',name:'Astra',revision:0};
+  const entry = {action:'save',name:'Astra Mortis',revision:0};
   for (const item of [279032,280455,279024]) {
     assert.equal((await call(path,{...entry,items:[item]})).status,400);
   }
@@ -249,7 +314,7 @@ test('legacy sheets can still display and edit original tier gear',async t=>{
   DB.prepare("UPDATE sr_sheets SET catalog='forevermybis' WHERE id=?").bind(id).run();
   const path = base+'/'+id;
   assert.equal((await call(path,{action:'open',revision:0,items:[280924]},owner)).status,200);
-  assert.equal((await call(path,{action:'save',name:'Astra',revision:0,items:[280455]})).status,200);
+  assert.equal((await call(path,{action:'save',name:'Astra Mortis',revision:0,items:[280455]})).status,200);
   const sheet = await (await call(path)).json();
   assert.deepEqual(sheet.items,legacyReserveItems[create.instance]);
   assert.deepEqual(sheet.players[0].picks,[280455]);
@@ -272,7 +337,7 @@ test('raid dates are real calendar days and only organizers can reschedule witho
   const sheets = (await (await call(base,null,owner)).json()).sheets;
   assert.equal(sheets[0].raidDate,schedule.raidDate);
   assert.equal((await call(path,{action:'open',revision:1,items:[279032]},owner)).status,200);
-  const save = await call(path,{action:'save',name:'Astra',revision:0,items:[279031]});
+  const save = await call(path,{action:'save',name:'Astra Mortis',revision:0,items:[279031]});
   const player = save.headers.get('Set-Cookie').split(';')[0];
   for (const auth of ['',other,player]) {
     assert.equal((await call(path,{...schedule,revision:2},auth)).status,403);

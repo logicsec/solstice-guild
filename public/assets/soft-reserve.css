@@ -97,6 +97,18 @@ body:has(> #sr) > .site-header {
 #sr .workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,32%); gap:20px; align-items:start }
 #sr aside { grid-column:2; grid-row:1; min-width:0 }
 #sr .editor-box,#sr-picks { display:grid; gap:12px }
+#sr .character-search { display:grid; min-width:0; gap:6px }
+#sr .character-input { display:flex; gap:8px; min-width:0 }
+#sr #sr-lookup {
+  padding-inline:10px; color:var(--theme-primary-text-emphasis);
+  background:var(--theme-primary-action-bg); border-color:transparent;
+}
+#sr #sr-lookup:enabled:hover { border-color:var(--theme-primary-border-subtle) }
+#sr-matches { display:grid; gap:4px; max-height:190px; overflow:auto }
+#sr #sr-matches button { text-align:left; justify-content:space-between; padding:7px 10px }
+#sr #sr-matches span:last-child,#sr .raider small { color:var(--muted); font-weight:500; white-space:nowrap; font-size:13px }
+#sr .raider small { display:inline-block; margin-inline-start:6px }
+#sr .editor-box #sr-match { font-size:13px }
 #sr .draft-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
 #sr .draft-actions button { min-width:0; padding-inline:6px; gap:5px; font-weight:700 }
 #sr .draft-actions button,#sr .create-actions .primary {

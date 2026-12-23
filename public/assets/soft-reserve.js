@@ -267,6 +267,87 @@ function bindOrganizer() {
   });
 }
 
+function classLabel(className) {
+  return className ? icon('solstice-class-'+escape(className.toLowerCase()))+' '+escape(className) : '';
+}
+
+function characterField() {
+  return `<div class="character-search">
+    <label for="sr-name">Character name</label>
+    <div class="character-input">
+      <input id="sr-name" type="search" maxlength="61" autocomplete="off" spellcheck="false" placeholder="First Last"
+        aria-describedby="sr-match" value="${escape(mine?.name)}" ${mine?.className?'readonly':''}>
+      ${mine?.className?'':`<button id="sr-lookup" type="button" aria-label="Search US Forever Armory">${icon('search')}Search</button>`}
+    </div>
+    <div id="sr-matches" hidden></div>
+    <p id="sr-match" role="status">${mine?.className ? classLabel(mine.className)+' · US Forever' :
+      'US Forever only. Type for Solstice suggestions or search by full name.'}</p>
+  </div>`;
+}
+
+function bindCharacterSearch() {
+  const search = $('sr-lookup');
+  if (!search) return;
+  const field = $('sr-name'), matches = $('sr-matches'), status = $('sr-match');
+  const hint = status.textContent;
+  let timer, version = 0;
+  function reset() {
+    clearTimeout(timer);
+    version++;
+    matches.hidden = true;
+    matches.replaceChildren();
+    status.className = '';
+    status.textContent = hint;
+    search.disabled = false;
+  }
+  async function lookup() {
+    reset();
+    const request = version;
+    search.disabled = true;
+    status.textContent = 'Searching US Forever…';
+    try {
+      const {character} = await api({action:'lookup',name:field.value});
+      if (request !== version || !field.isConnected) return;
+      field.value = character.name;
+      status.className = 'claimed';
+      status.innerHTML = classLabel(character.className)+' · US Forever '+icon('check');
+    } catch (e) {
+      if (request !== version) return;
+      status.className = 'failure';
+      status.textContent = e.message;
+    } finally {
+      if (request === version) search.disabled = false;
+    }
+  }
+  field.oninput = () => {
+    reset();
+    const request = version, name = field.value.trim();
+    if (name.length < 2) return;
+    timer = setTimeout(async () => {
+      if (!field.isConnected) return;
+      const result = await api({action:'suggest',name}).catch(()=>null);
+      if (request !== version || !field.isConnected || !result?.characters.length) return;
+      matches.innerHTML = result.characters.map(c =>
+        `<button type="button" data-name="${escape(c.name)}"><span>${escape(c.name)}</span><span>${classLabel(c.className)}</span></button>`).join('');
+      matches.hidden = false;
+      status.textContent = 'Choose a Solstice character or search US Forever by full name.';
+    },250);
+  };
+  matches.onclick = event => {
+    const button = event.target.closest('[data-name]');
+    if (!button) return;
+    field.value = button.dataset.name;
+    field.focus();
+    lookup();
+  };
+  field.onkeydown = event => {
+    if (event.key === 'Enter') { event.preventDefault(); search.click(); }
+    if (event.key === 'ArrowDown' && !matches.hidden) { event.preventDefault(); matches.firstElementChild.focus(); }
+    if (event.key === 'Escape') reset();
+  };
+  search.onclick = lookup;
+}
+
 function playerPanel() {
   if (locked) return '';
   if (hardMode) return `<section class="panel editor-box">
@@ -280,7 +361,7 @@ function playerPanel() {
       `<button class="primary" id="sr-save">${icon('save')}Save hard reserves</button><button id="sr-cancel-hard">Cancel</button>`}
     </section>`;
   return `<section class="panel editor-box"><div class="line"><h2>Your reserves</h2><strong id="sr-count"></strong></div>
-    <label>Character name<input id="sr-name" maxlength="61" autocomplete="off" placeholder="First Last or Name-Realm" value="${escape(mine?.name)}" ${mine?'readonly':''}></label>
+    ${characterField()}
     <div id="sr-picks"></div><button class="primary" id="sr-save">${icon('save')}${mine?'Update':'Save'} reserves</button>
     ${mine ? '<button id="sr-private">Copy private edit link</button><p>Keep this link for another device. Anyone with it can change your picks.</p>' :
       '<p>No login required. Save on this device, then copy your private edit link.</p>'}</section>`;
@@ -311,10 +392,10 @@ function renderSheet(data, editHard = false) {
   selected = new Set(hardMode ? sheet.hard : mine?.picks || []);
   byId = new Map(sheet.items.map(row=>[row[0],row]));
   indexed = sheet.items.map(row => {
-    const id = row[0], people = sheet.players.filter(p=>p.picks?.includes(id)).map(p=>p.name);
+    const id = row[0], raiders = sheet.players.filter(p=>p.picks?.includes(id)), people = raiders.map(p=>p.name);
     const hard = sheet.hard.includes(id);
     const tags = hard ? 'HR hard reserved' : people.length > 1 ? 'contested reserved' : people.length ? 'reserved' : 'available';
-    return {row,hard,people,search:normalize([...row.slice(0,10),...Object.values(row[10]),quality[row[6]],sheet.raid,tags,...people].join(' '))};
+    return {row,hard,people,search:normalize([...row.slice(0,10),...Object.values(row[10]),quality[row[6]],sheet.raid,tags,...people,...raiders.map(p=>p.className)].join(' '))};
   });
   $('sr-view').innerHTML = `<header class="sr-heading" style="background-image:linear-gradient(90deg,#1e1f27 30%,#1e1f2755),url('/assets/raid-${sheet.instance}.webp')">
     <div><small>${escape(sheet.raid)} · <b class="${sheet.state}">${sheet.state}</b></small>
@@ -346,11 +427,13 @@ function renderSheet(data, editHard = false) {
       await load('Sheet refreshed.');
     });
     $('sr-roster').innerHTML = sheet.players.map((p,i)=>`<div class="raider"><div><strong>${escape(p.name)}${p.mine?' · You':''}</strong>
+      ${p.className ? '<small>'+classLabel(p.className)+'</small>' : ''}
       <p>${p.picks ? p.picks.map(id=>escape(byId.get(id)?.[1] || id)).join(' · ') : 'Picks hidden'}</p></div>
       ${!locked && (sheet.owner || p.mine) ? '<button data-remove="'+i+'" aria-label="Remove '+escape(p.name)+'">'+icon('x')+'</button>' : ''}</div>`).join('') || '<p>No reservations yet.</p>';
     for (const button of root.querySelectorAll('[data-remove]')) button.onclick = () => removePlayer(sheet.players[button.dataset.remove]);
   }
   bindOrganizer();
+  bindCharacterSearch();
   if ($('sr-private')) $('sr-private').onclick = () => run(async () => {
     const {secret} = await api({action:'edit-link'});
     await copy(shared+'#edit='+secret, 'Private edit link copied. Keep it to yourself.');
@@ -374,7 +457,16 @@ function renderSheet(data, editHard = false) {
       await api({action:'open',items,revision:sheet.revision});
       await load();
     } else {
-      await api({action:'save',name:$('sr-name').value,items,revision:mine?.revision || 0});
+      const field = $('sr-name'), save = $('sr-save');
+      const label = save.innerHTML;
+      field.disabled = true;
+      save.textContent = mine?.className ? 'Saving…' : 'Checking US Forever…';
+      try {
+        await api({action:'save',name:field.value,items,revision:mine?.revision || 0});
+      } finally {
+        field.disabled = false;
+        save.innerHTML = label;
+      }
       await load('Reserves saved. Copy your private edit link to edit on another device.');
     }
   });
