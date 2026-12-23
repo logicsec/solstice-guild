@@ -1,0 +1,107 @@
+#sr {
+  --ink:#f6f7fb; --muted:#aab8c5; --accent:var(--theme-primary,#f9bf59);
+  --edge:#343541; --panel:#1e1f27; --field:#17181e;
+  width:min(1320px,92%); margin:28px auto 64px; min-height:65vh;
+  font:400 15px/1.5 var(--site-font); color:var(--muted); overflow-wrap:anywhere;
+}
+#sr [hidden] { display:none }
+#sr :is(h1,h2,strong,label,summary) { color:var(--ink) }
+#sr h1 { font-size:clamp(28px,4vw,44px); letter-spacing:-.035em; line-height:1.13; margin:6px 0 10px }
+#sr h2 { font-size:19px; letter-spacing:-.015em }
+#sr svg { flex:none; vertical-align:middle }
+#sr :is(.line,.sr-heading,.raider,.drop,.filters) { display:flex; gap:14px; align-items:center; justify-content:space-between }
+#sr .line { flex-wrap:wrap }
+#sr .sr-heading { border-radius:10px; background-size:cover; background-position:center 38%; margin-bottom:20px }
+#sr .sr-heading[style] { padding:clamp(18px,3vw,38px); min-height:160px; text-shadow:0 1px 5px #111 }
+#sr .sr-heading small { font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:.13em }
+#sr .open,#sr .claimed { color:#67d7c4 }
+#sr .locked,#sr .hr,#sr .failure { color:#fa9ab2 }
+#sr .sr-heading p { color:#d9dde4 }
+#sr :is(input:not([type=checkbox],[type=radio]),textarea,select,button,.primary) {
+  border:1px solid #414350; border-radius:6px; padding:9px 12px; min-height:40px; margin:0;
+  font:500 14px/1.4 var(--site-font); background:var(--field); color:var(--ink);
+}
+#sr :is(input:not([type=checkbox],[type=radio]),textarea,select) { width:100%; min-width:0; display:block }
+#sr label { font-size:14px; display:grid; gap:6px }
+#sr input::placeholder,#sr textarea::placeholder { color:#98a4b2 }
+#sr :is(input[type=radio],input[type=checkbox]) { width:17px; height:17px; margin:0; accent-color:var(--accent) }
+#sr :is(button,.primary) { cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none; background:#2b2d38; font-weight:650 }
+#sr :is(button:enabled:hover,.primary:hover,button[aria-pressed=true]) { color:var(--accent); border-color:var(--accent); background:#403526 }
+#sr .primary { background:var(--accent); color:#201a11; border-color:var(--accent) }
+#sr button:disabled { opacity:.45; cursor:default }
+#sr[aria-busy=true] button { pointer-events:none; opacity:.55 }
+#sr-status { position:sticky; top:8px; z-index:3; padding:12px 16px; background:#1a3732; color:#91ead4; margin-bottom:14px; border-radius:8px; box-shadow:0 6px 20px #0003 }
+#sr-status.failure { background:#422430 }
+#sr .panel { background:var(--panel); border:1px solid var(--edge); border-radius:9px; padding:20px; min-width:0 }
+#sr .panel+.panel { margin-top:16px }
+#sr .raid-choices,#sr .create-fields { display:grid; gap:16px; grid-template-columns:repeat(3,1fr); margin:18px 0 24px }
+#sr .raid-choice { cursor:pointer; display:flex; gap:10px; align-items:end; min-height:clamp(140px,14vw,210px); padding:18px; border:2px solid transparent; border-radius:8px; background-size:cover; background-position:center; text-shadow:0 2px 4px #000 }
+#sr .raid-choice:has(:checked:enabled) { border-color:var(--accent) }
+#sr .raid-choice input { align-self:start }
+#sr .raid-choice span { flex:1 }
+#sr .raid-choice strong { font-size:20px; display:block }
+#sr .raid-choice small { color:#dfe5ee; font-size:14px }
+#sr .create-fields { grid-template-columns:2fr 1fr 1fr; align-items:end }
+#sr .check { display:flex; align-items:center; gap:8px; min-height:40px }
+#sr .sheet-row { margin-top:12px; padding-top:12px; border-top:1px solid var(--edge) }
+#sr .sheet-row span { margin-left:auto }
+#sr .sheet-row:hover strong { color:var(--accent) }
+#sr .workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,32%); gap:20px; align-items:start }
+#sr aside { grid-column:2; grid-row:1; min-width:0 }
+#sr .editor-box,#sr-picks { display:grid; gap:12px }
+#sr .editor-box p,#sr .controls p,#sr .raider p { font-size:14px }
+#sr-picks { gap:6px; max-height:240px; overflow:auto }
+#sr-picks button { text-align:left; justify-content:space-between }
+#sr .controls details { margin-top:12px }
+#sr .controls details>* { margin-top:10px }
+#sr summary { cursor:pointer }
+#sr .preview { margin:8px 0; max-height:190px; overflow:auto }
+#sr .raider { padding:12px 0; border-bottom:1px solid var(--edge) }
+#sr .raider button { padding:6px; min-height:32px }
+#sr .raider:last-child { padding-bottom:0; border:0 }
+#sr-roster { margin-top:6px; max-height:55vh; overflow:auto }
+#sr .filters { margin:14px 0 6px; gap:8px }
+#sr .filters label { position:relative; flex:1 }
+#sr .filters svg { position:absolute; top:12px; left:12px; color:var(--muted) }
+#sr .filters input { padding-left:38px }
+#sr .filters select { width:auto }
+#sr .drop { padding:14px 0; border-bottom:1px solid var(--edge); font-size:14px }
+#sr .drop div { flex:1 }
+#sr .drop img { border-radius:6px; background:#13141b }
+#sr .drop a { font-size:16px; font-weight:650 }
+#sr .drop a:hover { text-decoration:underline }
+#sr .drop .q4 { color:#c799ff }
+#sr .drop .q3 { color:#77bbff }
+#sr .drop .q2 { color:#79e9a8 }
+#sr .drop small { font-size:13px; color:#9ba6b7 }
+#sr .empty { padding:24px 0 }
+#sr-list { max-height:72vh; overflow:auto; padding-right:8px; scrollbar-color:#484957 transparent }
+@media(max-width:880px) {
+  #sr .workspace,#sr .create-fields { grid-template-columns:1fr }
+  #sr aside { display:contents }
+  #sr .catalog { order:2 }
+  #sr aside .panel:last-child:not(.editor-box) { order:3 }
+  #sr .panel+.panel { margin-top:0 }
+  #sr-create+.panel { margin-top:16px }
+  #sr .raid-choice { padding:10px }
+  #sr .raid-choice strong { font-size:16px }
+  #sr .sr-heading { flex-wrap:wrap }
+  #sr-list { max-height:62vh }
+}
+@media(max-width:620px) {
+  #sr { margin-top:16px }
+  #sr .panel { padding:14px }
+  #sr .raid-choices { grid-template-columns:1fr; gap:8px }
+  #sr .raid-choice { min-height:100px }
+  #sr .filters { display:grid; grid-template-columns:1fr }
+  #sr .filters select { width:100% }
+  #sr :is(input:not([type=checkbox],[type=radio]),textarea,select) { font-size:16px }
+  #sr .drop { gap:8px; align-items:start }
+  #sr .drop button { padding:8px }
+  #sr .drop img { width:30px; height:30px }
+  #sr .drop :is(p,small) { font-size:12px }
+  #sr-list { padding-right:0 }
+}
+#sr-join { align-items:end; margin-bottom:16px }
+#sr-join label { flex:1; min-width:min(240px,100%) }
+#sr .raid-choice:not(:has(input)) { cursor:default }

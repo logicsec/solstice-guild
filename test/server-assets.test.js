@@ -58,6 +58,8 @@ test('production server serves theme and Tabler assets without authentication', 
   assert.equal(Buffer.from(await atlas.arrayBuffer()).toString('ascii',8,12),'WEBP');
 
   for(const [asset,type,expected] of [
+    ['soft-reserve.css','text/css','#sr .workspace'],
+    ['soft-reserve.js','javascript','function renderSheet'],
     ['theme.css','text/css','--theme-body-bg:#17181e'],
     ['icons.js','javascript','function tablerIcon'],
     ['forever-icons-CREDITS.txt','text/plain','hastecraft/forever-icons'],

@@ -87,3 +87,13 @@ In **Tonight**, choose a raid, confirm attendance, and enter the time available.
 Raid Dashboard → Logs links one public Warcraft Logs report to the selected Working Raid. The raid organizer can link or replace the report; signed-in guild members can review it. Configure `WCL_CLIENT_ID` and `WCL_CLIENT_SECRET` in the deployment environment using a Warcraft Logs OAuth client. Credentials and access tokens stay server-side. Public reports use the client-credentials flow; private-report OAuth is not implemented. No Discord permission changes are needed.
 
 The view shows completed boss pulls, confirmed kill/wipe outcomes, combat time, full-pull DPS/HPS/DTPS, interrupts, dispels, and a player-death timeline. Missing metrics display as unavailable. Death timelines indicate truncation. Damage taken is not labeled avoidable damage, and no percentile parses are invented. Metadata and pull analytics are cached for ten minutes to reduce API quota usage; changing pulls loads only the selected pull. Live/in-progress encounters are excluded until complete.
+
+## Public Soft Reserves
+
+Open **Soft Reserves** in the main navigation. A guild member signs in with Discord to create a private draft, choose one to five picks, optionally hide picks, and set hard reserves. Save the draft or open it and copy the raid link. The creator can remove a mistaken entry while open, publish and lock, or reopen. Hard reserves are fixed once opened.
+
+Raiders need only the link and a character name. The first submission claims the name on this sheet. Keep the private edit link separate from the public raid link. A 30-day cookie provides editing access on this device. If both are lost, ask the organizer to remove the entry and reserve again. Anonymous claims cannot prove in-game identity. Refresh the roster to see new submissions. The standalone sheets are separate from guild RSVPs.
+
+Use Gargul’s `/gl export` for the raid date. In the organizer panel, paste or upload a TMB CSV or Gargul JSON export, preview, then save. Awards are private records in `sr_awards`, keyed by sheet and checksum (or by the award fields and occurrence for older exports). Unknown drops keep their item IDs. Use the same format for repeated imports without checksums. No public loot history is generated.
+
+Migration 0033 adds independent tables for sheets, players and awards. The static item catalog covers the supported Forever raids and is a snapshot, not a live drop feed. See THIRD_PARTY_NOTICES.md for provenance.
