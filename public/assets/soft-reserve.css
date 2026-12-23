@@ -96,6 +96,8 @@ body:has(> #sr) > .site-header {
 #sr #sr-sheet-reset:enabled:hover { color:var(--accent); border-color:var(--theme-primary-border-subtle) }
 #sr .workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,32%); gap:20px; align-items:start }
 #sr aside { grid-column:2; grid-row:1; min-width:0 }
+#sr .sr-content { grid-column:1; grid-row:1; min-width:0 }
+#sr .roster-panel { margin-top:16px }
 #sr .editor-box,#sr-picks { display:grid; gap:12px }
 #sr .character-search { display:grid; min-width:0; gap:6px }
 #sr .character-input { display:flex; gap:8px; min-width:0 }
@@ -154,7 +156,7 @@ body:has(> #sr) > .site-header {
 #sr .filters label svg { position:absolute; top:12px; left:12px; color:var(--muted) }
 #sr .filters input { padding-left:38px }
 #sr .filters select { width:auto }
-#sr .drop { padding:14px 0; border-bottom:1px solid var(--edge); font-size:14px }
+#sr .drop { padding:9px 0; border-bottom:1px solid var(--edge); font-size:14px }
 #sr .drop div { flex:1 }
 
 #sr .drop a { font-size:16px; font-weight:650 }
@@ -164,7 +166,7 @@ body:has(> #sr) > .site-header {
 #sr .q2 { color:#79e9a8 }
 #sr .drop small { font-size:13px; color:#9ba6b7 }
 #sr .empty { padding:24px 0 }
-#sr-list { max-height:72vh; overflow:auto; padding-right:8px; scrollbar-color:#484957 transparent }
+#sr-list { max-height:min(48vh,440px); overflow:auto; padding-right:8px; scrollbar-color:#484957 transparent }
 @media(max-width:880px) {
   #sr .sheet-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto }
   #sr .sheet-filters label { grid-column:1/-1 }
@@ -174,14 +176,15 @@ body:has(> #sr) > .site-header {
   #sr .create-fields label:first-child { grid-column:1/-1 }
 
   #sr aside { display:contents }
+  #sr .sr-content { display:contents }
   #sr .catalog { order:2 }
-  #sr aside .panel:last-child:not(.editor-box) { order:3 }
+  #sr .roster-panel { order:3; margin-top:0 }
   #sr .panel+.panel { margin-top:0 }
   #sr-create+.panel { margin-top:16px }
   #sr .raid-choice { padding:10px }
   #sr .raid-choice strong { font-size:16px }
   #sr .sr-heading { flex-wrap:wrap }
-  #sr-list { max-height:62vh }
+  #sr-list { max-height:44vh }
 }
 @media(max-width:620px) {
   #sr { margin-top:16px }
