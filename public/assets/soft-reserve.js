@@ -1,4 +1,4 @@
-import { showSolsticeDialog } from './solstice-dialog.js?v=1';
+import { showSolsticeDialog } from './solstice-dialog.js?v=2';
 
 const $ = id => document.getElementById(id);
 const root = $('sr');
@@ -50,6 +50,13 @@ async function copy(value, message) {
   catch { window.prompt(message.startsWith('Private') ? 'Private link — keep this safe' : 'Copy sheet link', value); }
 }
 
+const guildToday = () => new Date().toLocaleDateString('sv-SE',{timeZone:'America/New_York'});
+// Format the chosen day without converting midnight to a viewer's local time.
+const dateLabel = (day,dateStyle) => new Date(day).toLocaleDateString(undefined,{dateStyle,timeZone:'UTC'});
+function raidDay(day, style) {
+  return day ? `<time datetime="${escape(day)}">${escape(dateLabel(day,style))}</time>` : '<span class="undated">Date not set</span>';
+}
+
 function sheetList(raids, sheets) {
   return `<section class="panel" aria-labelledby="sr-sheets-heading">
     <div class="line"><h2 id="sr-sheets-heading">My sheets</h2><span id="sr-sheet-count" role="status"></span></div>
@@ -66,7 +73,7 @@ function sheetList(raids, sheets) {
     </div>
     ${sheets.map(s=>`<a class="sheet-row" href="/soft-reserve/${s.id}">
       <strong>${escape(s.title)}</strong><span>${escape(raids[s.instance].name)}</span>
-      <time>${new Date(s.created).toLocaleDateString()}</time>
+      ${raidDay(s.raidDate,'medium')}
       <span class="sheet-state ${s.state}">${escape(s.state)}</span>${icon('chevron-right')}
     </a>`).join('')}
     <p class="empty" id="sr-sheet-empty" hidden>No matching sheets. Try another search or reset the filters.</p>
@@ -75,15 +82,17 @@ function sheetList(raids, sheets) {
 
 function bindSheetFilters(sheets) {
   const query = $('sr-sheet-query'), raid = $('sr-sheet-raid'), state = $('sr-sheet-state'), reset = $('sr-sheet-reset');
+  // Keep ISO dates together so 2026-12-02 cannot match 2026-12-22.
+  const sheetSearch = text => normalize(text.replace(/(\d{4})-(\d{2})-(\d{2})/g,'$1/$2/$3'));
   const rows = Array.from(root.querySelectorAll('.sheet-row'), (node,i) => {
     const sheet = sheets[i];
-    const created = new Date(sheet.created);
-    const date = created.toLocaleDateString(undefined,{dateStyle:'full'});
+    const date = sheet.raidDate ? [sheet.raidDate,dateLabel(sheet.raidDate,'full'),
+      new Date(sheet.raidDate).toLocaleDateString(undefined,{timeZone:'UTC'})].join(' ') : '';
     const fields = Array.from(node.children,cell=>cell.textContent);
-    return {node,sheet,search:normalize([...fields,date].join(' '))};
+    return {node,sheet,search:sheetSearch([...fields,date].join(' '))};
   });
   function filter() {
-    const terms = normalize(query.value).trim().split(/\s+/);
+    const terms = sheetSearch(query.value).trim().split(/\s+/);
     let count = 0;
     for (const {node,sheet,search} of rows) {
       node.hidden = (raid.value && sheet.instance !== raid.value) ||
@@ -117,6 +126,7 @@ function landing({raids,signedIn,sheets}) {
       <div class="raid-choices" role="radiogroup" aria-labelledby="sr-raid-label">${cards}</div>
       <div class="create-fields">
         <label>Sheet name<input id="sr-title" required maxlength="80" placeholder="Friday guild run"></label>
+        <label>Raid date<input type="date" id="sr-date" required value="${guildToday()}"></label>
         <label>Picks per player<select id="sr-limit">${[1,2,3,4,5].map(n=>'<option '+(n===2?'selected':'')+'>'+n+'</option>').join('')}</select></label>
       </div>
       <div class="line create-actions"><p>${signedIn ? 'Your draft will appear in My sheets.' : 'No login required. Save your private organizer link after creating the draft.'}</p>
@@ -128,7 +138,7 @@ function landing({raids,signedIn,sheets}) {
     event.preventDefault();
     run(async () => {
       const {id} = await api({action:'create', title:$('sr-title').value, instance:new FormData(event.target).get('raid'),
-        limit:Number($('sr-limit').value)});
+        raidDate:$('sr-date').value, limit:Number($('sr-limit').value)});
       location.assign('/soft-reserve/'+id);
     });
   };
@@ -159,7 +169,30 @@ function organizer() {
     </details>${managementActions()}</div>`;
 }
 
+function sheetDate() {
+  return `${icon('calendar-event')}${raidDay(sheet.raidDate,'full')}
+    ${sheet.owner ? `<button type="button" id="sr-edit-date">${sheet.raidDate?'Edit date':'Set date'}</button>` : ''}`;
+}
+
 function bindOrganizer() {
+  if ($('sr-edit-date')) $('sr-date-line').onclick = event => {
+    if (!event.target.closest('#sr-edit-date')) return;
+    run(async () => {
+      const values = await showSolsticeDialog({
+        title:sheet.raidDate?'Change raid date':'Set raid date', confirmLabel:'Save date',
+        fields:[{name:'raidDate',type:'date',label:'Raid date',value:sheet.raidDate || guildToday()}],
+        validate:({raidDate})=>!raidDate && 'Choose a raid date.'
+      });
+      if (!values || values.raidDate === sheet.raidDate) return;
+      const updated = await api({action:'reschedule',raidDate:values.raidDate,revision:sheet.revision});
+      // Preserve unsaved picks, filters and the Gargul preview.
+      sheet.raidDate = updated.raidDate;
+      sheet.revision = updated.revision;
+      $('sr-date-line').innerHTML = sheetDate();
+      $('sr-edit-date').focus({preventScroll:true});
+      notice('Raid date saved.');
+    });
+  };
   if ($('sr-manager')) $('sr-manager').onclick = () => run(async () => {
     if (sheet.replaceManagerLink && !await showSolsticeDialog({title:'Replace the organizer link?',
         message:'The old private link and its access on other devices will stop working. The public raid link will stay the same.',
@@ -269,7 +302,9 @@ function renderSheet(data, editHard = false) {
   });
   $('sr-view').innerHTML = `<header class="sr-heading" style="background-image:linear-gradient(90deg,#1e1f27 30%,#1e1f2755),url('/assets/raid-${sheet.instance}.webp')">
     <div><small>${escape(sheet.raid)} · <b class="${sheet.state}">${sheet.state}</b></small>
-    <h1>${escape(sheet.title)}</h1><p>${sheet.limit} SR per player · ${sheet.players.length} raiders · ${sheet.hard.length} HR${sheet.blind && !locked ? ' · Hidden until lock' : ''}</p></div>
+    <h1>${escape(sheet.title)}</h1>
+    <div id="sr-date-line">${sheetDate()}</div>
+    <p>${sheet.limit} SR per player · ${sheet.players.length} raiders · ${sheet.hard.length} HR${sheet.blind && !locked ? ' · Hidden until lock' : ''}</p></div>
     </header>
     ${draft ? '' : `<div class="share-bar">
       <label for="sr-url">Raid link</label>

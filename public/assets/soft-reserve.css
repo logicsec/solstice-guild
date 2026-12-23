@@ -20,6 +20,13 @@ body:has(> #sr) > .site-header {
 #sr .open,#sr .claimed { color:#67d7c4 }
 #sr .locked,#sr .hr,#sr .failure { color:#fa9ab2 }
 #sr .sr-heading p { color:#d9dde4 }
+#sr-date-line { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; color:var(--theme-light-text-emphasis); font-weight:600 }
+#sr-date-line svg { color:var(--theme-primary-text-emphasis) }
+#sr #sr-edit-date {
+  background:var(--theme-primary-action-bg); color:var(--theme-primary-text-emphasis); border-color:transparent;
+  min-height:32px; padding:5px 10px; font-size:13px;
+}
+#sr #sr-edit-date:hover { border-color:var(--theme-primary-border-subtle) }
 #sr :is(input:not([type=checkbox],[type=radio]),textarea,select,button,.primary) {
   border:1px solid #414350; border-radius:6px; padding:9px 12px; min-height:40px; margin:0;
   font:500 14px/1.4 var(--site-font); background:var(--field); color:var(--ink);
@@ -68,7 +75,7 @@ body:has(> #sr) > .site-header {
 #sr .raid-caption strong { font-size:18px; display:block; letter-spacing:-.015em; line-height:1.3; color:var(--theme-light-text-emphasis) }
 #sr .raid-caption small { display:flex; gap:6px; align-items:center; color:var(--theme-dark-text-emphasis); font-size:13px; margin-top:4px }
 #sr .raid-caption svg { width:15px; height:15px }
-#sr .create-fields { margin-top:20px; grid-template-columns:3fr 1fr; align-items:end }
+#sr .create-fields { margin-top:20px; grid-template-columns:2fr 1fr 1fr; align-items:end }
 #sr .create-fields label { min-width:0 }
 #sr .create-fields :is(input,select) { height:44px; border-radius:7px; padding-inline:12px }
 #sr .create-actions { margin-top:22px; padding-top:18px; border-top:1px solid var(--edge); font-size:14px }
@@ -137,6 +144,7 @@ body:has(> #sr) > .site-header {
   #sr .sheet-filters select { width:100% }
   #sr .workspace { grid-template-columns:1fr }
   #sr .create-fields { grid-template-columns:1fr 1fr }
+  #sr .create-fields label:first-child { grid-column:1/-1 }
 
   #sr aside { display:contents }
   #sr .catalog { order:2 }
@@ -157,7 +165,7 @@ body:has(> #sr) > .site-header {
   #sr .create-fields { gap:12px; grid-template-columns:1fr }
   #sr .sheet-row { grid-template-columns:minmax(0,1fr) auto 18px; gap:5px 8px }
   #sr .sheet-row strong { grid-column:1/3 }
-  #sr .sheet-row time { grid-column:1; grid-row:3 }
+  #sr .sheet-row :is(time,.undated) { grid-column:1; grid-row:3 }
   #sr .sheet-row .sheet-state { grid-column:2; grid-row:2/4 }
   #sr .sheet-row svg { grid-column:3; grid-row:1/4 }
   #sr .filters { display:grid; grid-template-columns:1fr }

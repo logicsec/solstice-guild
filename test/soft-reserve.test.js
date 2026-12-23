@@ -8,7 +8,7 @@ import { legacyReserveItems, reserveItems } from '../src/reserve-items.js';
 
 const origin = 'https://solsticeguild.net';
 const base = '/api/soft-reserve';
-const create = {action:'create',title:'Friday run',limit:2,instance:'onyxias-lair'};
+const create = {action:'create',title:'Friday run',raidDate:'2026-12-25',limit:2,instance:'onyxias-lair'};
 
 function setup(t) {
   const DB = openSqlite(':memory:');
@@ -255,4 +255,47 @@ test('legacy sheets can still display and edit original tier gear',async t=>{
   assert.deepEqual(sheet.players[0].picks,[280455]);
   assert.deepEqual(sheet.hard,[280924]);
   assert.equal((await call(path,{action:'hard',revision:1,items:[279031]},owner)).status,400);
+});
+
+test('raid dates are real calendar days and only organizers can reschedule without changing picks',async t=>{
+  const {call,owner,other} = setup(t);
+  for (const raidDate of [undefined,null,123,'','2026-02-29','2026-04-31','2026-13-01','2026-12-22T00:00Z']) {
+    assert.equal((await call(base,{...create,raidDate},owner)).status,400);
+  }
+  const draft = await call(base,create,owner);
+  const path = base+'/'+(await draft.json()).id;
+  const manager = draft.headers.get('Set-Cookie').split(';')[0];
+  const schedule = {action:'reschedule',raidDate:'2028-02-29',revision:0};
+  assert.equal((await (await call(path,null,owner)).json()).raidDate,create.raidDate);
+  assert.equal((await call(path,schedule,manager)).status,200);
+  assert.equal((await call(path,schedule,owner)).status,409);
+  const sheets = (await (await call(base,null,owner)).json()).sheets;
+  assert.equal(sheets[0].raidDate,schedule.raidDate);
+  assert.equal((await call(path,{action:'open',revision:1,items:[279032]},owner)).status,200);
+  const save = await call(path,{action:'save',name:'Astra',revision:0,items:[279031]});
+  const player = save.headers.get('Set-Cookie').split(';')[0];
+  for (const auth of ['',other,player]) {
+    assert.equal((await call(path,{...schedule,revision:2},auth)).status,403);
+  }
+  assert.equal((await call(path,{...schedule,revision:2,raidDate:'2027-02-29'},owner)).status,400);
+  assert.equal((await call(path,{action:'lock',revision:2},owner)).status,200);
+  assert.equal((await call(path,{...schedule,revision:3,raidDate:'2028-03-03'},owner)).status,200);
+  const result = await (await call(path)).json();
+  assert.equal(result.raidDate,'2028-03-03');
+  assert.equal(result.state,'locked');
+  assert.deepEqual(result.hard,[279032]);
+  assert.deepEqual(result.players[0].picks,[279031]);
+});
+
+test('older sheets have no inferred raid date and can receive one via a guest organizer link',async t=>{
+  const {call,DB} = setup(t);
+  const draft = await call(base,create);
+  const {id} = await draft.json();
+  const manager = draft.headers.get('Set-Cookie').split(';')[0];
+  DB.prepare('UPDATE sr_sheets SET raid_date=NULL WHERE id=?').bind(id).run();
+  const path = base+'/'+id;
+  assert.equal((await (await call(path,null,manager)).json()).raidDate,null);
+  assert.equal((await call(path,{action:'open',revision:0,items:[]},manager)).status,200);
+  assert.equal((await call(path,{action:'reschedule',revision:1,raidDate:'2027-01-01'},manager)).status,200);
+  assert.equal((await (await call(path)).json()).raidDate,'2027-01-01');
 });
