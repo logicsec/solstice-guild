@@ -12,7 +12,7 @@ body:has(> #sr) > .site-header {
 #sr h1 { font-size:clamp(28px,4vw,44px); letter-spacing:-.035em; line-height:1.13; margin:6px 0 10px }
 #sr h2 { font-size:19px; letter-spacing:-.015em }
 #sr svg { flex:none; vertical-align:middle }
-#sr :is(.line,.sr-heading,.raider,.drop,.filters) { display:flex; gap:14px; align-items:center; justify-content:space-between }
+#sr :is(.line,.sr-heading,.drop,.filters) { display:flex; gap:14px; align-items:center; justify-content:space-between }
 #sr .line { flex-wrap:wrap }
 #sr .sr-heading { border-radius:10px; background-size:cover; background-position:center 38%; margin-bottom:20px }
 #sr .sr-heading[style] { padding:clamp(18px,3vw,38px); min-height:160px; text-shadow:0 1px 5px #111 }
@@ -105,10 +105,8 @@ body:has(> #sr) > .site-header {
 }
 #sr #sr-lookup:enabled:hover { border-color:var(--theme-primary-border-subtle) }
 #sr-matches { display:grid; gap:4px; max-height:190px; overflow:auto }
-#sr #sr-matches button { text-align:left; justify-content:space-between; padding:7px 10px }
-#sr #sr-matches span:last-child,#sr .raider small { color:var(--muted); font-weight:500; white-space:nowrap; font-size:13px }
-#sr .raider small { display:inline-block; margin-inline-start:6px }
-#sr .editor-box #sr-match { font-size:13px }
+#sr .editor-box #sr-match { display:flex; gap:8px; align-items:center; font-size:13px }
+#sr .editor-box #sr-match > svg { margin-inline-start:auto }
 #sr .draft-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
 #sr .draft-actions button { min-width:0; padding-inline:6px; gap:5px; font-weight:700 }
 #sr .draft-actions button,#sr .create-actions .primary {
@@ -123,17 +121,34 @@ body:has(> #sr) > .site-header {
   color:var(--action-ink); border-color:transparent;
 }
 #sr .loot-source { margin-top:12px; font-size:12px }
-#sr .editor-box p,#sr .controls p,#sr .raider p { font-size:14px }
+#sr .editor-box p,#sr .controls p { font-size:14px }
 #sr-picks { gap:6px; max-height:240px; overflow:auto }
 #sr-picks button { text-align:left; justify-content:space-between }
 #sr .controls details { margin-top:12px }
 #sr .controls details>* { margin-top:10px }
 #sr summary { cursor:pointer }
 #sr .preview { margin:8px 0; max-height:190px; overflow:auto }
-#sr .raider { padding:12px 0; border-bottom:1px solid var(--edge) }
-#sr .raider button { padding:6px; min-height:32px }
-#sr .raider:last-child { padding-bottom:0; border:0 }
-#sr-roster { margin-top:6px; max-height:55vh; overflow:auto }
+#sr-roster { display:grid; gap:6px; margin-top:12px; max-height:55vh; overflow:auto }
+#sr .raider,#sr #sr-matches button {
+  --row-accent:var(--class-color,var(--theme-body-color));
+  min-width:0; padding:8px 10px; min-height:48px; border-radius:5px;
+  border:1px solid color-mix(in srgb,var(--row-accent) 15%,var(--theme-border-color));
+  background:color-mix(in srgb,var(--row-accent) 9%,var(--theme-secondary-bg));
+}
+#sr .raider { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center }
+#sr .raider p { grid-column:1/-1; font-size:13px; line-height:1.4 }
+#sr .raider button { padding:6px; min-height:32px; background:transparent; border-color:transparent; color:var(--theme-body-color) }
+#sr .raider button:enabled:hover { color:var(--theme-danger-text-emphasis); background:var(--theme-danger-bg-subtle) }
+#sr .sr-identity,#sr #sr-matches button {
+  display:flex; align-items:center; justify-content:flex-start; text-align:left; gap:10px; min-width:0;
+}
+#sr #sr-matches button:is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--row-accent) 16%,var(--theme-secondary-bg)); border-color:var(--row-accent);
+}
+#sr .guild-character-level { min-height:24px; flex:0 0 26px; font-size:14px; font-weight:600; color:var(--row-accent); text-shadow:none }
+#sr .guild-character-name { line-height:1.35 }
+#sr .guild-character-name strong { color:var(--theme-body-color); font-size:14px; font-weight:600 }
+#sr .guild-character-name small { color:var(--theme-secondary-color); font-size:12px; font-weight:500 }
 #sr .filters { margin:14px 0 6px; gap:8px }
 #sr .filters label { position:relative; flex:1; min-width:0 }
 #sr .filters label svg { position:absolute; top:12px; left:12px; color:var(--muted) }

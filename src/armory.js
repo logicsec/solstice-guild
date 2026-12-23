@@ -188,7 +188,8 @@ export async function findForeverCharacter(env, query) {
       const profile = await response.json();
       const name = [localized(profile.name), localized(profile.surname)].filter(Boolean).join(' ');
       const className = localized(profile.character_class?.name);
-      if (name && Object.hasOwn(armorySpecs, className)) return { character: { slug, name, className } };
+      const level = Number.isSafeInteger(profile.level) && profile.level > 0 ? profile.level : null;
+      if (name && Object.hasOwn(armorySpecs, className)) return { character: { slug, name, className, level } };
     }
   } catch { /* Keep the flyer available when Armory is unreachable. */ }
   return { error: 'Armory search is temporarily unavailable. Please try again.', status: 503 };

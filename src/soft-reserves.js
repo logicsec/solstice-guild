@@ -3,7 +3,7 @@ import { raidInstances, raidInstance } from './raid-loot.js';
 import { legacyReserveItems, reserveItems } from './reserve-items.js';
 import { gargulAwards } from './gargul.js';
 import { shell } from './home.js';
-import { findForeverCharacter } from './armory.js';
+import { findForeverCharacter, publicRosterProfile, rosterTalentBuilds } from './armory.js';
 import { suggestGuildCharacters } from './raid-teams-api.js';
 
 const headers = { 'Cache-Control':'private, no-store', 'Referrer-Policy':'no-referrer', 'X-Robots-Tag':'noindex' };
@@ -29,15 +29,40 @@ const validItems = (items, catalog, limit) => Array.isArray(items) && items.leng
 async function reserveCharacter(env, value) {
   if (typeof value !== 'string' || value.length > 128)
     return {error:'Enter your character’s first and last name.',status:400};
-  const unavailable = {error:'US Forever Armory is temporarily unavailable. Please try again.',status:503};
+  const unavailable = {error:'Armory search is temporarily unavailable. Please try again.',status:503};
   if (!env.BLIZZARD_CLIENT_ID || !env.BLIZZARD_CLIENT_SECRET) return unavailable;
   const result = await findForeverCharacter(env,value.normalize('NFC'));
-  if (result.status === 404) return {error:'Character not found on US Forever. Check the first and last name.',status:404};
+  if (result.status === 404) return {error:'Character not found. Check the first and last name.',status:404};
   if (!result.character) return result;
-  const {name,className,slug} = result.character;
+  const {name,className,slug,level} = result.character;
   const fullName = name.normalize('NFC').trim().replace(/\s+/g,' ');
   if (fullName.toLowerCase().replace(' ','-') !== slug) return unavailable;
-  return {character:{name:fullName,className}};
+  return {character:{name:fullName,className,level}};
+}
+
+// Display only. Never authorize a reservation from cached talent or level data.
+const buildCaches = new WeakMap();
+function raiderDetails(env, {name,className,level}, cachedOnly = false) {
+  let cache = buildCaches.get(env.DB);
+  if (!cache) buildCaches.set(env.DB,cache = new Map());
+  const slug = name.toLowerCase().replace(' ','-');
+  const key = slug+':'+className;
+  const cached = cache.get(key);
+  if (cached?.expires > Date.now()) return cachedOnly ? cached.details : cached.pending;
+  if (cachedOnly) return;
+  const entry = {expires:Date.now()+600000};
+  entry.pending = Promise.all([
+    level === undefined ? publicRosterProfile(env,slug) : {level},
+    rosterTalentBuilds(env,[{slug,class_name:className}],'us').catch(()=>[]),
+  ]).then(([profile,[build]])=>{
+    entry.details = {level:profile?.level ?? null,spec:build?.spec || '',role:build?.role || ''};
+    if (!build || !profile?.level) entry.expires = Date.now()+60000;
+    return entry.details;
+  });
+  cache.delete(key);
+  cache.set(key,entry);
+  if (cache.size > 500) cache.delete(cache.keys().next().value);
+  return entry.pending;
 }
 
 export async function softReserves(request, env, url, session, api, id) {
@@ -45,10 +70,10 @@ export async function softReserves(request, env, url, session, api, id) {
   const read = request.method === 'GET' || request.method === 'HEAD';
   if (!read && (!api || request.method !== 'POST')) return error('Method not allowed.',405);
   if (!api) {
-    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=11">' +
+    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=12">' +
       '<main id="sr"><p role="status">Loading soft reserves…</p></main>' +
-      '<script type="module" src="/assets/soft-reserve.js?v=11"></script>';
-    return new Response(request.method === 'HEAD' ? null : shell('Soft Reserves', body, {session,next:url.pathname}),
+      '<script type="module" src="/assets/soft-reserve.js?v=12"></script>';
+    return new Response(request.method === 'HEAD' ? null : shell('Soft Reserves', body, {session,next:url.pathname,showRealm:false}),
       {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
   }
   let input;
@@ -113,7 +138,8 @@ export async function softReserves(request, env, url, session, api, id) {
     const visible = !sheet.blind || sheet.state === 'locked' || owner;
     const players = results.map(row => {
       const mine = row.secret_hash === hash;
-      return {name:row.character, className:row.forever_class, mine, picks:visible || mine ? JSON.parse(row.picks) : null,
+      const character = {name:row.character,className:row.forever_class};
+      return {...character, ...(character.className && raiderDetails(env,character,true)), mine, picks:visible || mine ? JSON.parse(row.picks) : null,
         ...((mine || owner) ? {revision:row.revision} : {})};
     });
     return reply({title:sheet.title, instance:sheet.instance, raid:raidInstance(sheet.instance).name, raidDate:sheet.raid_date,
@@ -123,11 +149,21 @@ export async function softReserves(request, env, url, session, api, id) {
   }
 
   const {action,items,revision} = input;
+  if (action === 'profiles') {
+    // Enrich existing sheets in small batches without delaying the initial list or exposing private guild records.
+    if (!Array.isArray(input.names) || input.names.length > 6 ||
+        input.names.some(name=>typeof name !== 'string' || name.length > 128)) return error('Choose up to six raiders.');
+    const {results} = await db.prepare(`SELECT character AS name,forever_class AS className FROM sr_players
+      WHERE sheet=? AND forever_class IS NOT NULL AND character IN (SELECT value FROM json_each(?))`)
+      .bind(id,JSON.stringify(input.names)).all();
+    return reply({characters:await Promise.all(results.map(async player=>({...player,...await raiderDetails(env,player)})))});
+  }
   if (['suggest','lookup','save'].includes(action) && sheet.state !== 'open') return error('Reserves are closed.',409);
-  if (action === 'suggest') return reply({characters:await suggestGuildCharacters(env,input.name)});
+  if (action === 'suggest') return reply({characters:await suggestGuildCharacters(env,input.name,{includeLevel:true})});
   if (action === 'lookup') {
     const result = await reserveCharacter(env,input.name);
-    return result.error ? error(result.error,result.status) : reply(result);
+    if (result.error) return error(result.error,result.status);
+    return reply({character:{...result.character,...await raiderDetails(env,result.character)}});
   }
   if (action === 'resume' || action === 'edit-link') {
     const secret = action === 'resume' ? input.secret : token;

@@ -34,7 +34,7 @@ export async function publicGuildRoster(env,refresh=false,context=solsticeRoster
 }
 
 // Only expose public roster fields on anonymous forms.
-export async function suggestGuildCharacters(env, value) {
+export async function suggestGuildCharacters(env, value, {includeLevel = false} = {}) {
   if (typeof value !== 'string' || value.length > 128) return [];
   const query = value.normalize('NFC').trim().toLowerCase();
   if (query.length < 2 || query.length > 61 || !/^[\p{L} -]+$/u.test(query)) return [];
@@ -45,7 +45,9 @@ export async function suggestGuildCharacters(env, value) {
     const nameParts = name.toLowerCase().split(/[ -]+/);
     return words.every(word => nameParts.some(part => part.startsWith(word)));
   });
-  return matches.slice(0, 8).map(({ name, className }) => ({ name, className }));
+  return matches.slice(0, 8).map(({ name, className, level }) => ({
+    name, className, ...(includeLevel && Number.isSafeInteger(level) ? {level} : {}),
+  }));
 }
 
 export async function guildRoster(env,refresh=false,context=solsticeRosterContext){

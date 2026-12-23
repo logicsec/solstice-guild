@@ -1,4 +1,5 @@
 import { showSolsticeDialog } from './solstice-dialog.js?v=2';
+import { guildIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const root = $('sr');
@@ -267,8 +268,45 @@ function bindOrganizer() {
   });
 }
 
-function classLabel(className) {
-  return className ? icon('solstice-class-'+escape(className.toLowerCase()))+' '+escape(className) : '';
+// Old free-text entries could include a realm. Keep the stored value for edits and removal.
+const displayName = player => player.className ? player.name : player.name.split('-')[0];
+
+function characterArt({className,spec}) {
+  if (!className) return '';
+  const artwork = guildIcon('class',className).outerHTML +
+    (spec ? guildIcon('spec',spec,'',className).outerHTML : '');
+  return `<span class="character-icons" role="img" aria-label="${escape([spec,className].filter(Boolean).join(' '))}">${artwork}</span>`;
+}
+
+function characterSummary(player) {
+  const {level,spec,className} = player;
+  return `${characterArt(player)}<span>${level ? 'Level '+level+' · ' : ''}${escape([spec,className].filter(Boolean).join(' '))}</span>`;
+}
+
+function identity(player) {
+  return `${player.level ? `<span class="guild-character-level" aria-label="Level ${player.level}">${player.level}</span>` : ''}
+    ${characterArt(player)}
+    <span class="guild-character-name"><strong>${escape(displayName(player))}${player.mine?' · You':''}</strong>
+      <small>${escape(player.role || [player.spec,player.className].filter(Boolean).join(' '))}</small></span>`;
+}
+
+async function loadRaiderDetails() {
+  const roster = $('sr-roster');
+  const rows = roster.querySelectorAll('.sr-identity');
+  const pending = sheet.players.filter(p=>p.className && p.level === undefined);
+  while (pending.length && roster.isConnected) {
+    const group = pending.splice(0,6);
+    const result = await api({action:'profiles',names:group.map(p=>p.name)}).catch(()=>null);
+    if (!result || !roster.isConnected) return;
+    for (const profile of result.characters) {
+      const player = group.find(p=>p.name === profile.name);
+      if (!player) continue;
+      Object.assign(player,profile);
+      rows[sheet.players.indexOf(player)].innerHTML = identity(player);
+      if (player.mine && $('sr-match')) $('sr-match').innerHTML = characterSummary(player);
+    }
+    if ($('sr-query').value) drawLoot(true,true);
+  }
 }
 
 function characterField() {
@@ -276,12 +314,12 @@ function characterField() {
     <label for="sr-name">Character name</label>
     <div class="character-input">
       <input id="sr-name" type="search" maxlength="61" autocomplete="off" spellcheck="false" placeholder="First Last"
-        aria-describedby="sr-match" value="${escape(mine?.name)}" ${mine?.className?'readonly':''}>
-      ${mine?.className?'':`<button id="sr-lookup" type="button" aria-label="Search US Forever Armory">${icon('search')}Search</button>`}
+        aria-describedby="sr-match" value="${mine?escape(displayName(mine)):''}" ${mine?.className?'readonly':''}>
+      ${mine?.className?'':`<button id="sr-lookup" type="button" aria-label="Search Armory">${icon('search')}Search</button>`}
     </div>
     <div id="sr-matches" hidden></div>
-    <p id="sr-match" role="status">${mine?.className ? classLabel(mine.className)+' · US Forever' :
-      'US Forever only. Type for Solstice suggestions or search by full name.'}</p>
+    <p id="sr-match" role="status">${mine?.className ? characterSummary(mine) :
+      'Type for Solstice suggestions or search by full name.'}</p>
   </div>`;
 }
 
@@ -304,13 +342,13 @@ function bindCharacterSearch() {
     reset();
     const request = version;
     search.disabled = true;
-    status.textContent = 'Searching US Forever…';
+    status.textContent = 'Searching the Armory…';
     try {
       const {character} = await api({action:'lookup',name:field.value});
       if (request !== version || !field.isConnected) return;
       field.value = character.name;
       status.className = 'claimed';
-      status.innerHTML = classLabel(character.className)+' · US Forever '+icon('check');
+      status.innerHTML = characterSummary(character)+icon('check');
     } catch (e) {
       if (request !== version) return;
       status.className = 'failure';
@@ -328,9 +366,9 @@ function bindCharacterSearch() {
       const result = await api({action:'suggest',name}).catch(()=>null);
       if (request !== version || !field.isConnected || !result?.characters.length) return;
       matches.innerHTML = result.characters.map(c =>
-        `<button type="button" data-name="${escape(c.name)}"><span>${escape(c.name)}</span><span>${classLabel(c.className)}</span></button>`).join('');
+        `<button type="button" data-name="${escape(c.name)}" data-wow-class="${escape(c.className)}">${identity(c)}</button>`).join('');
       matches.hidden = false;
-      status.textContent = 'Choose a Solstice character or search US Forever by full name.';
+      status.textContent = 'Choose a Solstice character or search by full name.';
     },250);
   };
   matches.onclick = event => {
@@ -369,7 +407,7 @@ function playerPanel() {
 
 function removePlayer(player) {
   return run(async () => {
-    if (!await showSolsticeDialog({title:'Remove '+player.name+'?',message:'This releases the character and invalidates the private edit link.',confirmLabel:'Remove',danger:true})) return;
+    if (!await showSolsticeDialog({title:'Remove '+displayName(player)+'?',message:'This releases the character and invalidates the private edit link.',confirmLabel:'Remove',danger:true})) return;
     await api({action:'remove',name:player.name,revision:player.revision});
     await load('Reservation removed.');
   });
@@ -392,10 +430,10 @@ function renderSheet(data, editHard = false) {
   selected = new Set(hardMode ? sheet.hard : mine?.picks || []);
   byId = new Map(sheet.items.map(row=>[row[0],row]));
   indexed = sheet.items.map(row => {
-    const id = row[0], raiders = sheet.players.filter(p=>p.picks?.includes(id)), people = raiders.map(p=>p.name);
+    const id = row[0], raiders = sheet.players.filter(p=>p.picks?.includes(id)), people = raiders.map(displayName);
     const hard = sheet.hard.includes(id);
     const tags = hard ? 'HR hard reserved' : people.length > 1 ? 'contested reserved' : people.length ? 'reserved' : 'available';
-    return {row,hard,people,search:normalize([...row.slice(0,10),...Object.values(row[10]),quality[row[6]],sheet.raid,tags,...people,...raiders.map(p=>p.className)].join(' '))};
+    return {row,hard,people,raiders,search:normalize([...row.slice(0,10),...Object.values(row[10]),quality[row[6]],sheet.raid,tags,...people,...raiders.map(p=>p.className)].join(' '))};
   });
   $('sr-view').innerHTML = `<header class="sr-heading" style="background-image:linear-gradient(90deg,#1e1f27 30%,#1e1f2755),url('/assets/raid-${sheet.instance}.webp')">
     <div><small>${escape(sheet.raid)} · <b class="${sheet.state}">${sheet.state}</b></small>
@@ -426,11 +464,12 @@ function renderSheet(data, editHard = false) {
       if (!await discardChanges()) return;
       await load('Sheet refreshed.');
     });
-    $('sr-roster').innerHTML = sheet.players.map((p,i)=>`<div class="raider"><div><strong>${escape(p.name)}${p.mine?' · You':''}</strong>
-      ${p.className ? '<small>'+classLabel(p.className)+'</small>' : ''}
-      <p>${p.picks ? p.picks.map(id=>escape(byId.get(id)?.[1] || id)).join(' · ') : 'Picks hidden'}</p></div>
-      ${!locked && (sheet.owner || p.mine) ? '<button data-remove="'+i+'" aria-label="Remove '+escape(p.name)+'">'+icon('x')+'</button>' : ''}</div>`).join('') || '<p>No reservations yet.</p>';
+    $('sr-roster').innerHTML = sheet.players.map((p,i)=>`<div class="raider" data-wow-class="${escape(p.className)}">
+      <div class="sr-identity">${identity(p)}</div>
+      ${!locked && (sheet.owner || p.mine) ? '<button data-remove="'+i+'" aria-label="Remove '+escape(displayName(p))+'">'+icon('x')+'</button>' : ''}
+      <p>${p.picks ? p.picks.map(id=>escape(byId.get(id)?.[1] || id)).join(' · ') : 'Picks hidden'}</p></div>`).join('') || '<p>No reservations yet.</p>';
     for (const button of root.querySelectorAll('[data-remove]')) button.onclick = () => removePlayer(sheet.players[button.dataset.remove]);
+    loadRaiderDetails();
   }
   bindOrganizer();
   bindCharacterSearch();
@@ -460,7 +499,7 @@ function renderSheet(data, editHard = false) {
       const field = $('sr-name'), save = $('sr-save');
       const label = save.innerHTML;
       field.disabled = true;
-      save.textContent = mine?.className ? 'Saving…' : 'Checking US Forever…';
+      save.textContent = mine?.className ? 'Saving…' : 'Checking the Armory…';
       try {
         await api({action:'save',name:field.value,items,revision:mine?.revision || 0});
       } finally {
@@ -604,15 +643,15 @@ root.addEventListener('error', event => {
   img.outerHTML = iconImage(id,byId.get(id)[7]);
 },true);
 
-function drawLoot(filterOnly = false) {
-  hideTooltip();
+function drawLoot(filterOnly = false, keepScroll = false) {
+  if (!keepScroll) hideTooltip();
   const query = normalize($('sr-query').value).split(/\s+/);
   const filter = $('sr-filter').value;
-  const hits = indexed.filter(({row,search,people,hard}) => {
+  const hits = indexed.filter(({row,search,people,hard,raiders}) => {
     const hr = hardMode ? selected.has(row[0]) : hard;
     return (filter==='all' || (filter==='tokens' && row[10].rewards) || (filter==='hard' && hr) || (filter==='taken' && people.length) ||
       (filter==='contested' && people.length>1) || (filter==='free' && !people.length && !hr)) &&
-      query.every(term=>search.includes(term));
+      query.every(term=>search.includes(term) || raiders.some(p=>normalize([p.spec,p.role].join(' ')).includes(term)));
   });
   $('sr-results').textContent = hits.length+' / '+sheet.items.length;
   if (filterOnly) {
@@ -620,7 +659,7 @@ function drawLoot(filterOnly = false) {
     const matching = new Set(hits.map(entry=>entry.row[0]));
     for (const node of $('sr-list').querySelectorAll('[data-drop]')) node.hidden = !matching.has(Number(node.dataset.drop));
     $('sr-empty').hidden = hits.length > 0;
-    $('sr-list').scrollTop = 0;
+    if (!keepScroll) $('sr-list').scrollTop = 0;
     return;
   }
   const matching = new Set(hits.map(entry=>entry.row[0]));
