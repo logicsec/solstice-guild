@@ -40,22 +40,22 @@ export async function softReserves(request, env, url, session, api, id) {
   }
   if (!id) {
     if (read) {
-      const sheets = user ? (await db.prepare('SELECT id,title,instance,state,created FROM sr_sheets WHERE owner=? ORDER BY created DESC')
+      const sheets = user ? (await db.prepare('SELECT id,title,instance,state,created FROM sr_sheets WHERE owner=? AND deleted_at IS NULL ORDER BY created DESC')
         .bind(user).all()).results : [];
       return reply({signedIn:Boolean(user),sheets,raids:raidInstances});
     }
     if (!user) return error('Sign in to organize a raid.',401);
-    const {instance, limit, blind} = input;
+    const {instance, limit} = input;
     const title = typeof input.title === 'string' && input.title.trim();
     if (input.action !== 'create' || !title || title.length > 80 || typeof instance !== 'string' || !raidInstance(instance) ||
-        !Number.isInteger(limit) || limit < 1 || limit > 5 || typeof blind !== 'boolean') return error('Check the raid settings.');
+        !Number.isInteger(limit) || limit < 1 || limit > 5 || (input.blind !== undefined && input.blind !== false)) return error('Check the raid settings.');
     const key = random();
     await db.prepare('INSERT INTO sr_sheets(id,owner,title,instance,pick_limit,blind,created) VALUES(?,?,?,?,?,?,?)')
-      .bind(key,user,title,instance,limit,Number(blind),Date.now()).run();
+      .bind(key,user,title,instance,limit,0,Date.now()).run();
     return reply({id:key},201);
   }
 
-  const sheet = await db.prepare('SELECT * FROM sr_sheets WHERE id=?').bind(id).first();
+  const sheet = await db.prepare('SELECT * FROM sr_sheets WHERE id=? AND deleted_at IS NULL').bind(id).first();
   if (!sheet || (sheet.state === 'draft' && sheet.owner !== user)) return error('Sheet unavailable. Check the link or ask the organizer to open it.',404);
   const owner = sheet.owner === user;
   const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Secure-sr=([a-f0-9]{64})(?:;|$)/)?.[1];
@@ -63,6 +63,7 @@ export async function softReserves(request, env, url, session, api, id) {
   const hard = JSON.parse(sheet.hard);
   if (read) {
     const {results} = await db.prepare('SELECT * FROM sr_players WHERE sheet=? ORDER BY name_key').bind(id).all();
+    // Honor the privacy of any earlier sheets created before visible picks became standard.
     const visible = !sheet.blind || sheet.state === 'locked' || owner;
     const players = results.map(row => {
       const mine = row.secret_hash === hash;
@@ -90,22 +91,22 @@ export async function softReserves(request, env, url, session, api, id) {
       return error('Choose distinct, available items from this raid within the pick limit.');
     const key = name.toLowerCase(), picks = JSON.stringify(items);
     const secret = random()+random();
-    // Validate the current lock at write time. HR and limits are immutable once opened.
+    // The sheet revision prevents a concurrent HR edit from invalidating this selection.
     const result = revision === 0 ?
       await db.prepare(`INSERT OR IGNORE INTO sr_players(sheet,name_key,character,secret_hash,picks)
-        SELECT id,?,?,?,? FROM sr_sheets WHERE id=? AND state='open' AND revision=?
+        SELECT id,?,?,?,? FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open' AND revision=?
         AND (SELECT COUNT(*) FROM sr_players WHERE sheet=?) < 100`)
         .bind(key,name,await digest(secret),picks,id,sheet.revision,id).run() :
       hash && Number.isSafeInteger(revision) && await db.prepare(`UPDATE sr_players SET picks=?,revision=revision+1
         WHERE sheet=? AND name_key=? AND secret_hash=? AND revision=?
-        AND EXISTS (SELECT 1 FROM sr_sheets WHERE id=? AND state='open')`).bind(picks,id,key,hash,revision,id).run();
+        AND EXISTS (SELECT 1 FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open' AND revision=?)`).bind(picks,id,key,hash,revision,id,sheet.revision).run();
     if (!result?.meta.changes) return error('Sheet locked, full, or character already claimed. Refresh or use your private edit link.',409);
     return reply({ok:true},200,revision === 0 ? cookie(id,secret) : {});
   }
   if (action === 'remove') {
     if (!Number.isSafeInteger(revision) || typeof input.name !== 'string') return error('Choose a player.');
     const result = await db.prepare(`DELETE FROM sr_players WHERE sheet=? AND character=? AND revision=?
-      AND (secret_hash=? OR ?=1) AND EXISTS (SELECT 1 FROM sr_sheets WHERE id=? AND state='open')`)
+      AND (secret_hash=? OR ?=1) AND EXISTS (SELECT 1 FROM sr_sheets WHERE id=? AND deleted_at IS NULL AND state='open')`)
       .bind(id,input.name,revision,hash || '',Number(owner),id).run();
     return result.meta.changes ? reply({ok:true}) : error('Entry unavailable, changed or locked.',409);
   }
@@ -117,17 +118,34 @@ export async function softReserves(request, env, url, session, api, id) {
     // One atomic statement keeps failed imports from partially recording loot.
     const result = await db.prepare(`INSERT OR IGNORE INTO sr_awards(sheet,award_key,item_id,recipient,awarded_at,offspec,imported_at)
       SELECT ?,json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),
-        json_extract(value,'$[3]'),json_extract(value,'$[4]'),? FROM json_each(?)`).bind(id,Date.now(),JSON.stringify(awards)).run();
+        json_extract(value,'$[3]'),json_extract(value,'$[4]'),? FROM json_each(?)
+        WHERE EXISTS (SELECT 1 FROM sr_sheets WHERE id=? AND deleted_at IS NULL)`).bind(id,Date.now(),JSON.stringify(awards),id).run();
     return reply({saved:result.meta.changes,skipped:awards.length-result.meta.changes});
   }
   if (!Number.isSafeInteger(revision)) return error('Refresh the sheet.',409);
+  if (action === 'delete') {
+    const result = await db.prepare(`UPDATE sr_sheets SET deleted_at=?,revision=revision+1
+      WHERE id=? AND owner=? AND revision=? AND deleted_at IS NULL`).bind(Date.now(),id,user,revision).run();
+    return result.meta.changes ? reply({ok:true}) : error('Sheet changed. Refresh before deleting.',409);
+  }
+  if (action === 'hard') {
+    if (!validItems(items,sheet.instance,reserveItems[sheet.instance].length-1))
+      return error('Choose items from this raid and leave at least one item available.');
+    const hard = JSON.stringify(items);
+    // Check for conflicting picks in the same statement, including recently submitted SRs.
+    const result = await db.prepare(`UPDATE sr_sheets SET hard=?,revision=revision+1
+      WHERE id=? AND owner=? AND state='open' AND revision=? AND deleted_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM sr_players p, json_each(p.picks) pick, json_each(?) hr
+        WHERE p.sheet=sr_sheets.id AND pick.value=hr.value)`).bind(hard,id,user,revision,hard).run();
+    return result.meta.changes ? reply({ok:true}) : error('The sheet changed or a player reserved one of those items. Refresh and try again.',409);
+  }
   const transition = {draft:['draft','draft'],open:['draft','open'],lock:['open','locked'],reopen:['locked','open']};
   if (!Object.hasOwn(transition,action)) return error('Unknown action.');
   const [from,to] = transition[action];
   if (from === 'draft' && !validItems(items,sheet.instance,reserveItems[sheet.instance].length-1))
     return error('Check the hard reserves and leave at least one item open.');
   const result = await db.prepare(`UPDATE sr_sheets SET state=?,hard=?,revision=revision+1
-    WHERE id=? AND owner=? AND state=? AND revision=?`)
+    WHERE id=? AND owner=? AND state=? AND revision=? AND deleted_at IS NULL`)
     .bind(to,from === 'draft' ? JSON.stringify(items) : sheet.hard,id,user,from,revision).run();
   return result.meta.changes ? reply({ok:true}) : error('Sheet changed. Refresh to continue.',409);
 }

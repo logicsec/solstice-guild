@@ -56,7 +56,7 @@
 #sr .raid-caption strong { font-size:18px; display:block; letter-spacing:-.015em; line-height:1.3; color:white }
 #sr .raid-caption small { display:flex; gap:6px; align-items:center; color:#e1e4ec; font-size:13px; margin-top:4px }
 #sr .raid-caption svg { width:15px; height:15px }
-#sr .create-fields { margin-top:20px; grid-template-columns:2fr 1fr 1.35fr; align-items:end }
+#sr .create-fields { margin-top:20px; grid-template-columns:3fr 1fr; align-items:end }
 #sr .create-fields label { min-width:0 }
 #sr .create-fields :is(input,select) { height:44px; border-radius:7px; padding-inline:12px }
 #sr .create-actions { margin-top:22px; padding-top:18px; border-top:1px solid var(--edge); font-size:14px }
@@ -98,7 +98,7 @@
 @media(max-width:880px) {
   #sr .workspace { grid-template-columns:1fr }
   #sr .create-fields { grid-template-columns:1fr 1fr }
-  #sr .create-fields label:first-child { grid-column:1/-1 }
+
   #sr aside { display:contents }
   #sr .catalog { order:2 }
   #sr aside .panel:last-child:not(.editor-box) { order:3 }
@@ -127,4 +127,17 @@
   #sr .drop img { width:30px; height:30px }
   #sr .drop :is(p,small) { font-size:12px }
   #sr-list { padding-right:0 }
+}
+
+#sr .share-bar { display:flex; gap:12px; align-items:center; margin:-6px 0 20px; padding:12px 16px; background:var(--panel); border:1px solid var(--edge); border-radius:8px }
+#sr .share-bar label { flex:none; font-weight:600 }
+#sr .share-bar input { flex:1; min-width:0; color:#dfe5ee; cursor:text }
+#sr .controls #sr-edit-hard { margin-top:14px; width:100% }
+#sr button.sr-delete { color:#fa9ab2; background:none; border:none; padding:6px 0; min-height:32px; justify-self:start }
+#sr .controls .sr-delete { margin-top:12px }
+#sr button.sr-delete:hover { text-decoration:underline; color:#ffc1cf; background:none }
+@media(max-width:680px) {
+  #sr .share-bar { display:grid; grid-template-columns:1fr auto; gap:8px; padding:12px }
+  #sr .share-bar input { grid-area:2/1/3/-1 }
+  #sr .share-bar button { grid-area:1/2 }
 }
