@@ -19,6 +19,7 @@ const DB = openSqlite(process.env.SQLITE_PATH ?? '/data/solstice.sqlite');
 const env = { DB, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID, CMS_ADMIN_DISCORD_IDS, BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, WCL_CLIENT_ID, WCL_CLIENT_SECRET, GUILD_CHAT_BOT_TOKEN, GUILD_CHAT_CHANNEL_ID };
 const assets = new Map([
   ['/assets/soft-reserve.js', ['soft-reserve.js', 'text/javascript; charset=utf-8']],
+  ['/assets/soft-reserve-filters.js', ['soft-reserve-filters.js', 'text/javascript; charset=utf-8']],
   ['/assets/soft-reserve.css', ['soft-reserve.css', 'text/css; charset=utf-8']],
   ['/assets/privacy.js', ['privacy.js', 'text/javascript; charset=utf-8']],
   ['/assets/home.css', ['home.css', 'text/css; charset=utf-8']],

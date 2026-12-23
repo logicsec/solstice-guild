@@ -60,6 +60,7 @@ test('production server serves theme and Tabler assets without authentication', 
   for(const [asset,type,expected] of [
     ['soft-reserve.css','text/css','#sr .workspace'],
     ['soft-reserve.js','javascript','function renderSheet'],
+    ['soft-reserve-filters.js','javascript','function filterRaider'],
     ['theme.css','text/css','--theme-body-bg:#17181e'],
     ['icons.js','javascript','function tablerIcon'],
     ['forever-icons-CREDITS.txt','text/plain','hastecraft/forever-icons'],

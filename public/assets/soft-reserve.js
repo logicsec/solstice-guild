@@ -1,5 +1,6 @@
 import { showSolsticeDialog } from './solstice-dialog.js?v=2';
 import { guildIcon } from './icons.js';
+import { normalizeSearch as normalize, raidBosses, matchesBoss, filterRaider } from './soft-reserve-filters.js?v=1';
 
 const $ = id => document.getElementById(id);
 const root = $('sr');
@@ -306,6 +307,7 @@ async function loadRaiderDetails() {
       if (player.mine && $('sr-match')) $('sr-match').innerHTML = characterSummary(player);
     }
     if ($('sr-query').value) drawLoot(true,true);
+    if ($('sr-raider-query').value) drawRaiders(true);
   }
 }
 
@@ -419,6 +421,42 @@ async function discardChanges() {
   return showSolsticeDialog({title:'Discard unsaved changes?',message:'Your saved picks will stay on the sheet.',confirmLabel:'Continue',danger:true});
 }
 
+function bossFilter(id, label) {
+  return `<select id="${id}" aria-label="${escape(label)}"><option value="">All bosses</option>
+    ${raidBosses(sheet.items).map(boss=>`<option value="${escape(boss)}">${escape(boss)}</option>`).join('')}</select>`;
+}
+
+function reservedItem(id) {
+  const row = byId.get(id);
+  if (!row) return `<span class="sr-unknown-pick" data-reserved-item="${escape(id)}">Item #${escape(id)}</span>`;
+  const [,, ,slot,type,,q,texture] = row;
+  return `<button type="button" class="sr-pick-chip q${q}" data-item="${id}" data-reserved-item="${id}" aria-label="Item details for ${escape(row[1])}">
+    <span class="sr-icon" aria-hidden="true"><span>${escape((type || slot).slice(0,3).toUpperCase())}</span>${iconImage(id,texture)}</span>
+    <span class="sr-pick-label">${escape(row[1])}</span></button>`;
+}
+
+function drawRaiders(keepScroll = false) {
+  if (hardMode) return;
+  if (!keepScroll) hideTooltip();
+  const roster = $('sr-roster');
+  const query = $('sr-raider-query').value, boss = $('sr-raider-boss').value;
+  let count = 0;
+  for (const row of roster.querySelectorAll('[data-raider]')) {
+    const player = sheet.players[Number(row.dataset.raider)];
+    const match = filterRaider(player,displayName(player),byId,query,boss);
+    row.hidden = !match.visible;
+    if (match.visible) count++;
+    const matching = new Set(match.picks || []);
+    for (const chip of row.querySelectorAll('[data-reserved-item]')) {
+      const id = Number(chip.dataset.reservedItem);
+      chip.hidden = !matching.has(id);
+    }
+  }
+  $('sr-raider-results').textContent = count+' / '+sheet.players.length;
+  $('sr-roster-empty').hidden = count>0;
+  if (!keepScroll) roster.scrollTop=0;
+}
+
 function renderSheet(data, editHard = false) {
   hideTooltip();
   sheet = data;
@@ -448,13 +486,16 @@ function renderSheet(data, editHard = false) {
     </div>`}
     <div class="workspace"><aside>${hardMode ? '' : organizer()}${playerPanel()}</aside>
     <div class="sr-content"><section class="catalog panel"><div class="line"><h2>${hardMode ? 'Choose hard reserves' : 'Raid loot'}</h2><span id="sr-results"></span></div>
-    <div class="filters"><label>${icon('search')}<input type="search" id="sr-query" aria-label="Search raid loot" placeholder="Search item, boss, stat, class, player or ID"></label>
+    <div class="filters loot-filters"><label>${icon('search')}<input type="search" id="sr-query" aria-label="Search raid loot" placeholder="Search item, boss, stat, class, player or ID"></label>
     <select id="sr-filter" aria-label="Filter raid loot"><option value="all">All items</option><option value="hard">Hard reserves</option>
       ${sheet.catalog==='atlasloot' ? '<option value="tokens">Tier tokens</option>' : ''}
-      ${!draft && !concealed ? '<option value="taken">Reserved</option><option value="contested">Contested</option><option value="free">Unreserved</option>' : ''}</select></div>
+      ${!draft && !concealed ? '<option value="taken">Reserved</option><option value="contested">Contested</option><option value="free">Unreserved</option>' : ''}</select>${bossFilter('sr-boss','Filter raid loot by boss')}</div>
     <div id="sr-list"></div>
     <p class="loot-source">${sheet.catalog==='atlasloot' ? 'AtlasLoot Forever Edition · 1.0.4' : 'Original ForeverMyBIS list · Saved reserves preserved'}</p></section>
-    ${hardMode ? '' : '<section class="roster-panel panel"><div class="line"><h2>Raiders</h2><button id="sr-refresh" aria-label="Refresh sheet">'+icon('refresh')+'</button></div><div id="sr-roster"></div></section>'}</div></div>`;
+    ${hardMode ? '' : `<section class="roster-panel panel"><div class="line"><h2>Raiders</h2><div class="roster-summary"><span id="sr-raider-results" aria-live="polite"></span><button id="sr-refresh" aria-label="Refresh sheet">${icon('refresh')}</button></div></div>
+    <div class="filters roster-filters"><label>${icon('search')}<input type="search" id="sr-raider-query" aria-label="Search raiders or reserved items" placeholder="Search raider, item, class, spec or ID"></label>${bossFilter('sr-raider-boss','Filter raiders by boss')}</div>
+    ${concealed ? '<p class="roster-hint">Hidden picks cannot match item or boss filters until the sheet is locked.</p>' : ''}
+    <div id="sr-roster"></div></section>`}</div></div>`;
   if (!draft) {
     $('sr-url').onclick = event => event.target.select();
     $('sr-share').onclick = () => run(()=>copy(shared,'Raid link copied.'));
@@ -464,11 +505,15 @@ function renderSheet(data, editHard = false) {
       if (!await discardChanges()) return;
       await load('Sheet refreshed.');
     });
-    $('sr-roster').innerHTML = sheet.players.map((p,i)=>`<div class="raider" data-wow-class="${escape(p.className)}">
+    $('sr-roster').innerHTML = sheet.players.map((p,i)=>`<div class="raider" data-raider="${i}" data-wow-class="${escape(p.className)}">
       <div class="sr-identity">${identity(p)}</div>
-      ${!locked && (sheet.owner || p.mine) ? '<button data-remove="'+i+'" aria-label="Remove '+escape(displayName(p))+'">'+icon('x')+'</button>' : ''}
-      <p>${p.picks ? p.picks.map(id=>escape(byId.get(id)?.[1] || id)).join(' · ') : 'Picks hidden'}</p></div>`).join('') || '<p>No reservations yet.</p>';
+      <div class="sr-reserved-items">${Array.isArray(p.picks) ? (p.picks.map(reservedItem).join('') || '<span>No picks</span>') : '<span>Picks hidden</span>'}</div>
+      ${!locked && (sheet.owner || p.mine) ? '<button data-remove="'+i+'" aria-label="Remove '+escape(displayName(p))+'">'+icon('x')+'</button>' : ''}</div>`).join('') +
+      '<p class="empty" id="sr-roster-empty">'+(sheet.players.length?'No raiders match these filters.':'No reservations yet.')+'</p>';
     for (const button of root.querySelectorAll('[data-remove]')) button.onclick = () => removePlayer(sheet.players[button.dataset.remove]);
+    $('sr-raider-query').oninput = () => drawRaiders();
+    $('sr-raider-boss').onchange = () => drawRaiders();
+    drawRaiders();
     loadRaiderDetails();
   }
   bindOrganizer();
@@ -511,12 +556,10 @@ function renderSheet(data, editHard = false) {
   });
   $('sr-query').oninput = () => drawLoot(true);
   $('sr-filter').onchange = () => drawLoot(true);
+  $('sr-boss').onchange = () => drawLoot(true);
   drawPicks();
 }
 
-function normalize(value) {
-  return value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/['’]/g,'').replace(/[-_,]/g,' ');
-}
 
 function drawPicks() {
   if (!locked) {
@@ -646,10 +689,10 @@ root.addEventListener('error', event => {
 function drawLoot(filterOnly = false, keepScroll = false) {
   if (!keepScroll) hideTooltip();
   const query = normalize($('sr-query').value).split(/\s+/);
-  const filter = $('sr-filter').value;
+  const filter = $('sr-filter').value, boss = $('sr-boss').value;
   const hits = indexed.filter(({row,search,people,hard,raiders}) => {
     const hr = hardMode ? selected.has(row[0]) : hard;
-    return (filter==='all' || (filter==='tokens' && row[10].rewards) || (filter==='hard' && hr) || (filter==='taken' && people.length) ||
+    return matchesBoss(row,boss) && (filter==='all' || (filter==='tokens' && row[10].rewards) || (filter==='hard' && hr) || (filter==='taken' && people.length) ||
       (filter==='contested' && people.length>1) || (filter==='free' && !people.length && !hr)) &&
       query.every(term=>search.includes(term) || raiders.some(p=>normalize([p.spec,p.role].join(' ')).includes(term)));
   });
