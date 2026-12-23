@@ -58,24 +58,11 @@ export async function renderGuildSoftReserves(root,isCurrent) {
       else{
         actions.append(detailAction('View',s));
         if(s.editable) {
-          const own=s.players.filter(p=>p.editable);
-          for(const p of own)actions.append(detailAction('Edit '+p.name,s,p.name.normalize('NFC').toLowerCase().trim().replace(/[\s-]+/g,'-')));
-          if(!own.length)actions.append(detailAction('Reserve items',s));
+          actions.append(detailAction('Reserve items',s));
           if(s.organizer)actions.append(detailAction('Manage',s));
         }else if(s.organizer)actions.append(detailAction('Manage loot',s));
       }
       row.append(main,badges,actions);
-      const mine=s.players.filter(p=>p.own||p.linked);
-      if(mine.length){
-        const detail=node('div',null,'guild-sr-my-picks');
-        for(const p of mine){
-          const line=node('div');line.append(node('strong',p.name+' '));
-          for(const item of p.picks??[])line.append(itemChip(item));
-          if(p.picks===null)line.append(node('small','Hidden picks'));
-          if(p.linked&&!p.own)line.append(node('small','Use your private edit link and save while signed in to link this reservation.'));
-          detail.append(line);
-        }row.append(detail);
-      }
       list.append(row);
     }
     if(!rows.length)list.append(node('p','No reserve sheets match your filters.'));

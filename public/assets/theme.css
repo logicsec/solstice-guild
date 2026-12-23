@@ -913,7 +913,19 @@ body.character-page-active #raidPanel > .raid-content > #guildTermsFooter { disp
 .guild-sr-panel p,.guild-sr-status { color:var(--theme-secondary-color); font-size:13px }
 .guild-sr-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:14px 0 }
 .guild-sr-filters input[type=search] { flex:1 1 220px; min-width:0 }
-.guild-sr-filters select { min-width:0; max-width:100%; padding-right:28px }
+.guild-sr-filters select { min-width:0; max-width:100% }
+.guild-app .guild-sr-panel select:not([multiple]) {
+  appearance:none;
+  -webkit-appearance:none;
+  padding-inline-end:36px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23d2d7e1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 12px center;
+  background-size:16px 16px;
+}
+@media (forced-colors:active) {
+  .guild-app .guild-sr-panel select:not([multiple]) { appearance:auto; -webkit-appearance:auto; background-image:none; padding-inline-end:12px }
+}
 .guild-sr-mine { font-size:13px; white-space:nowrap; display:flex; align-items:center; gap:6px }
 .guild-sr-row { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.2fr); align-items:center; gap:10px; padding:11px 10px; border-top:1px solid var(--theme-border-color) }
 .guild-sr-row strong { color:var(--theme-heading-color); font-size:14px }
