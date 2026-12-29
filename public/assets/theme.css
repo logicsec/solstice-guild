@@ -958,7 +958,7 @@ body.character-page-active #raidPanel > .raid-content > #guildTermsFooter { disp
   padding:0; min-width:0; background:transparent;
 }
 .guild-sr-selection .guild-sr-item { background:var(--theme-secondary-bg); max-width:100%; overflow-wrap:anywhere }
-.guild-sr-selection > .guild-sr-actions { margin-inline-start:auto }
+.guild-sr-selection > .guild-sr-actions { margin-inline-start:auto; padding-top:8px }
 .guild-sr-detail .guild-sr-roster h3 { margin:0 0 14px }
 @media(max-width:700px) {
   .guild-sr-detail:not([hidden]) { gap:16px }
