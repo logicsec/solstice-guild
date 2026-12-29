@@ -97,6 +97,8 @@ body:has(> #sr) > .site-header {
 #sr .workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,32%); gap:20px; align-items:start }
 #sr aside { grid-column:2; grid-row:1; min-width:0 }
 #sr .sr-content { grid-column:1; grid-row:1; min-width:0 }
+#sr .workspace > aside:empty { display:none }
+#sr .workspace > aside:empty + .sr-content { grid-column:1/-1 }
 #sr .roster-panel { margin-top:16px }
 #sr .editor-box,#sr-picks { display:grid; gap:12px }
 #sr .character-search { display:grid; min-width:0; gap:6px }
