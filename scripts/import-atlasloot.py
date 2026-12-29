@@ -6,14 +6,61 @@ import sys
 import zipfile
 from pathlib import Path
 
-release = Path(sys.argv[1])
-version = '1.0.4'
-if hashlib.sha256(release.read_bytes()).hexdigest() != 'b2f50203f523c611a83a29640cb2538dbedd736098eb0d5c3498160325173459':
-    raise ValueError('Expected AtlasLoot Forever Edition 1.0.4, CurseForge file 10432918')
+
+import subprocess
+from io import BytesIO
+
+
+def fetch(url, limit):
+    return subprocess.check_output([
+        'curl', '--proto', '=https', '--max-time', '25', '--retry', '2',
+        '--max-filesize', str(limit), '-fsSL', url])
+
+
+def tooltip(item):
+    data = json.loads(fetch(f'https://nether.wowhead.com/forever/tooltip/item/{item}', 200000))
+    icon = data['icon'].lower()
+    if not re.fullmatch('[a-z0-9_]+', icon):
+        raise ValueError('Unknown icon')
+    text = ' '.join(re.sub('<[^>]*>', ' ', data['tooltip']).split())
+    level = int(re.search(r'Item Level (\d+)', text)[1])
+    details = {'binding': re.search(r'Binds when (?:picked up|equipped|used)', text)[0]}
+    if match := re.search(r'Requires Level (\d+)', text):
+        details['required'] = int(match[1])
+    if match := re.search(r'(\d+) - (\d+) Damage', text):
+        details['damage'] = ' – '.join(match.groups())
+    stats = re.findall(r'\+?(\d+ (?:Agility|Strength|Stamina|Intellect|Spirit|Armor|Nature Resistance))\b', text.split(' Use:')[0])
+    return [level, icon, '', ', '.join(stats).lower(), details]
+
+
+if sys.argv[1] == '--latest':
+    current = json.load(sys.stdin)
+    project = json.loads(fetch('https://api.curse.tools/v1/mods/1836988', 2000000))['data']
+    release = max((f for f in project['latestFiles'] if f['modId'] == 1836988
+                   and f['releaseType'] == 1 and f['isAvailable']), key=lambda f: f['id'])
+    file_id = int(release['id'])
+    version = re.fullmatch(r'AtlasLoot_Forever_Edition-(\d+\.\d+\.\d+)\.zip', release['fileName'])[1]
+    if file_id <= current['file']:
+        print('null')
+        sys.exit()
+    url = f"https://edge.forgecdn.net/files/{file_id//1000}/{file_id%1000}/{release['fileName']}"
+    payload = fetch(url, 10000000)
+    if len(payload) != release['fileLength'] or not any(
+            h['algo'] == 1 and h['value'] == hashlib.sha1(payload).hexdigest() for h in release['hashes']):
+        raise ValueError('Archive mismatch')
+    release = BytesIO(payload)
+else:
+    release = Path(sys.argv[1])
+    version = '1.0.6'
+    if hashlib.sha256(release.read_bytes()).hexdigest() != '0272683b537d0cf753b09de76eef8c0ca65c7e2e3057478c71d63241abc36987':
+        raise ValueError('Expected CurseForge file 10618987')
 
 with zipfile.ZipFile(release) as archive:
     def lua(file):
-        return archive.read('AtlasLoot_Forever_Edition/Data/' + file + '.lua').decode('utf-8-sig')
+        info = archive.getinfo('AtlasLoot_Forever_Edition/Data/' + file + '.lua')
+        if info.file_size > 2000000:
+            raise ValueError('Unexpected data size')
+        return archive.read(info).decode('utf-8-sig')
     loot = lua('Bridge').split('FJ.RAID_LOOT = {', 1)[1].split('\n}', 1)[0]
     sets = lua('Sets')
     tier = lua('Sets_Tier1')
@@ -37,7 +84,7 @@ for line in loot.splitlines():
     if line.strip() in ('', '},'):
         continue
     entry = re.fullmatch(r'\s*\{ (\d+), "([^"]+)", "([^"]*)", (\d+) \},', line)
-    if not entry or int(entry[1]) in raid:
+    if not entry:
         raise ValueError('Unexpected or duplicate entry ' + line)
     item, name, kind, quality = entry.groups()
     row = [int(item), name, boss, kind, int(quality)]
@@ -46,10 +93,21 @@ for line in loot.splitlines():
         classes = groups[name.split()[-1]]
         options = [int(ids.split(', ')[slot]) for cls, ids in rewards if cls in classes]
         row.extend([' '.join(classes).lower(), options])
+    if int(item) in raid:
+        if raid[int(item)] != row:
+            raise ValueError('Conflicting item ' + item)
+        continue
     raid[int(item)] = row
 
-if {k:len(v) for k,v in raids.items()} != {'barrow-deeps':119, 'hyjal-summit':232, 'onyxias-lair':25}:
+if set(raids) != set(zones.values()) or not all(raids.values()):
     raise ValueError('Check raid coverage')
+if sys.argv[1] == '--latest':
+    extra = {}
+    for item in sorted(set().union(*raids.values()) - set(current['known'])):
+        extra[item] = tooltip(item)
+    print(json.dumps({'file': file_id, 'version': version, 'extra': extra,
+                      'drops': {k: list(v.values()) for k, v in raids.items()}}))
+    sys.exit()
 out = Path(__file__).resolve().parents[1] / 'src' / 'atlas-loot.js'
 with out.open('w', encoding='utf-8') as f:
     f.write(f'// AtlasLoot Forever Edition {version} by FreezzDev. See THIRD_PARTY_NOTICES.md.\n')

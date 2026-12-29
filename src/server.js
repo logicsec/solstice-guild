@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { startAtlasRefresh } from './atlas-refresh.js';
 import worker from './index.js';
 import { refreshGoldEdition } from './weekly-gold.js';
 import { authReady } from './auth.js';
@@ -90,6 +91,7 @@ const server = createServer(async (req, res) => {
     else res.destroy();
   }
 });
+startAtlasRefresh(process.env.SQLITE_PATH ?? '/data/solstice.sqlite');
 refreshGoldEdition();
 setInterval(refreshGoldEdition, 60_000).unref();
 server.listen(Number(process.env.PORT ?? 3000), '0.0.0.0');

@@ -129,17 +129,21 @@ blob 49934582ae17773298ae0d03449f55033822fa2f). The WoWSims MIT notice above app
 ## AtlasLoot Forever Edition
 
 The raid catalog in `src/atlas-loot.js` is a factual extract of AtlasLoot
-Forever Edition 1.0.4 by FreezzDev (GPLv2), CurseForge file 10432918,
-released December 19, 2026. Raid, boss, item, slot, quality, class and
+Forever Edition 1.0.6 by FreezzDev (GPLv2), CurseForge file 10618987,
+released December 26, 2026. Raid, boss, item, slot, quality, class and
 exchange mappings come from Data/Bridge.lua, Data/Sets.lua and
 Data/Sets_Tier1.lua. The import groups facts by raid, associates tokens
 with the relevant reward IDs and sorts drops. No add-on code is executed.
 
-- [Original archive and source](https://www.curseforge.com/wow/addons/atlasloot-forever-edition/files/10432918)
+- [Original archive and source](https://www.curseforge.com/wow/addons/atlasloot-forever-edition/files/10618987)
 - [GPLv2](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
 
 To regenerate the snapshot, run
-`python3 scripts/import-atlasloot.py path/to/AtlasLoot_Forever_Edition-1.0.4.zip`.
+`python3 scripts/import-atlasloot.py path/to/AtlasLoot_Forever_Edition-1.0.6.zip`.
 Supplemental item facts in `src/atlas-details.js` use the WoWSims Forever
 database, Wowhead Forever and Zephras cited above. The original ForeverMyBIS
 snapshot supplies shared tooltip data and preserves preexisting selections.
+
+The Node server checks CurseForge project 1836988 via api.curse.tools and
+reads the release ZIP from ForgeCDN. Additional icon, binding, level and
+basic stat fields use Wowhead Forever tooltips. No Lua or HTML is executed.

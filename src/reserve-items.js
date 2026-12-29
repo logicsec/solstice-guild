@@ -444,9 +444,9 @@ export const legacyReserveItems = {
 // AtlasLoot determines membership and bosses. Keep tooltip enrichment separate
 // so a missing stat can never turn a reward or crafted piece into a raid drop.
 const itemFacts = new Map(Object.values(legacyReserveItems).flat().map(row=>[row[0],row]));
-function atlasRow([id,name,boss,kind,quality,tokenClasses,rewardIds]) {
+function atlasRow([id,name,boss,kind,quality,tokenClasses,rewardIds],extra) {
   const old = itemFacts.get(id);
-  const facts = old ? [old[5],...old.slice(7)] : atlasDetails[id];
+  const facts = old ? [old[5],...old.slice(7)] : atlasDetails[id] ?? extra[id];
   if (!facts) throw new Error('Missing item metadata for '+id);
   const [level,texture,classes,stats,details] = facts;
   const category = kind || (name.endsWith(' Shard') ? 'Shard' : 'Book');
@@ -465,5 +465,9 @@ function atlasRow([id,name,boss,kind,quality,tokenClasses,rewardIds]) {
   if (boss === 'The Wild King') tooltip.bossAlias = 'Valdrus Blackthorne';
   return [id,name,boss,slot,type,level,quality,texture,tokenClasses || classes,stats,tooltip];
 }
-export const reserveItems = Object.fromEntries(Object.entries(atlasLoot).map(([raid,drops])=>
-  [raid,drops.map(atlasRow).sort((a,b)=>a[1].localeCompare(b[1],'en'))]));
+export function buildCatalog(drops,extra={}) {
+  return Object.fromEntries(Object.entries(drops).map(([raid,rows])=>
+    [raid,rows.map(row=>atlasRow(row,extra)).sort((a,b)=>a[1].localeCompare(b[1],'en'))]));
+}
+export const reserveItems = buildCatalog(atlasLoot);
+export const knownItems = [...itemFacts.keys(), ...Object.keys(atlasDetails).map(Number)];

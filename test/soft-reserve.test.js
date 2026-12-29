@@ -52,7 +52,7 @@ test('public navigation, private drafts, organizer checks and isolated raid list
   assert.equal((await call(base,create,owner,'https://elsewhere.example')).status,403);
   assert.equal((await call(base,{...create,instance:'not-a-raid'},owner)).status,400);
   for (const [instance,items] of Object.entries(reserveItems)) {
-    assert.equal(items.length,{'hyjal-summit':232,'barrow-deeps':119,'onyxias-lair':25}[instance]);
+    assert.equal(items.length,{'hyjal-summit':260,'barrow-deeps':147,'onyxias-lair':25}[instance]);
     assert.equal(new Set(items.map(row=>row[0])).size,items.length);
     const {id} = await (await call(base,{...create,instance},owner)).json();
     assert.match(id,/^[a-f0-9]{32}$/);

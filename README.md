@@ -98,4 +98,18 @@ Raiders need only the link and a US Forever character. Partial names suggest Sol
 
 Use Gargul’s `/gl export` for the raid date. In the organizer panel, paste or upload a TMB CSV or Gargul JSON export, preview, then save. Awards are private records in `sr_awards`, keyed by sheet and checksum (or by the award fields and occurrence for older exports). Unknown drops keep their item IDs. Use the same format for repeated imports without checksums. No public loot history is generated.
 
-Migration 0033 adds independent tables for sheets, players and awards. The static item catalog covers the supported Forever raids and is a snapshot, not a live drop feed. See THIRD_PARTY_NOTICES.md for provenance.
+Migration 0033 adds independent tables for sheets, players and awards. The bundled AtlasLoot snapshot covers the supported Forever raids. See THIRD_PARTY_NOTICES.md for provenance.
+
+### Nightly Soft Reserve updates
+
+The Komodo Node server checks for stable AtlasLoot Forever Edition releases at
+startup and daily at 03:15 America/New_York. Python 3 and curl are included in
+the image. The importer verifies the archive against release metadata, parses
+only data tables and fetches missing basic tooltip fields from Wowhead Forever.
+It ignores identical duplicate rows. Conflicts, removed IDs, changed token
+rewards, new raids or missing metadata require review. Check the server logs
+for “SR keeping AtlasLoot” if a release fails validation.
+
+Successful refreshes replace the in-memory catalog and persist beside the
+SQLite file with suffix .atlas.json. No sheet records are rewritten. Older
+ForeverMyBIS sheets and Cloudflare Worker deployments retain bundled data.
