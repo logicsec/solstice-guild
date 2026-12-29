@@ -154,7 +154,9 @@ export async function renderGuildSoftReserves(root,isCurrent) {
       const status=select('Filter loot status',[['','All items'],['reserved','Reserved'],['hard','Hard reserves'],['available','Available']]);
       filterbar.append(query,bosses,status);detail.append(node('h3',draft?'Hard reserves':'Raid loot'),filterbar);
       const items=node('div',null,'guild-sr-list guild-sr-detail-items');detail.append(items);
-      const picks=node('div',null,'guild-sr-my-picks');detail.append(picks);
+      const footer=node('div',null,'guild-sr-selection');
+      const picks=node('div',null,'guild-sr-my-picks');
+      footer.append(picks);detail.append(footer);
       const submit=action(draft?'Save draft':'Save my reserves',async()=>{
         submit.disabled=true;
         try{
@@ -167,7 +169,7 @@ export async function renderGuildSoftReserves(root,isCurrent) {
         if(!await showSolsticeDialog({title:'Publish this sheet?',message:'Anyone with the raid link can make reserves until the raid date passes.',confirmLabel:'Publish'}))return;
         try{await request(initial,{action:'open',revision:sheet.revision,items:[...selected]});await openDetail(id,initial);}catch(e){note.textContent=e.message;}
       },'raid-primary'):null;
-      if(edit){const buttons=node('div',null,'guild-sr-actions');buttons.append(submit);if(publish)buttons.append(publish);detail.append(buttons);}
+      if(edit){const buttons=node('div',null,'guild-sr-actions');buttons.append(submit);if(publish)buttons.append(publish);footer.append(buttons);}
       function drawItems(){
         items.replaceChildren();
         const filtered=sheet.items.filter(row=>(!bosses.value||row[2]===bosses.value)&&(!status.value||
@@ -186,7 +188,14 @@ export async function renderGuildSoftReserves(root,isCurrent) {
       }
       query.oninput=drawItems;bosses.onchange=status.onchange=drawItems;drawItems();
       if(!draft){
-        const roster=node('div',null,'guild-sr-list');detail.append(node('h3','Raiders'),roster);
+        const rosterPanel=node('section',null,'raid-card guild-sr-panel guild-sr-roster');
+        const roster=node('div',null,'guild-sr-list');
+        const rosterHeading=node('h3','Raiders');
+        rosterHeading.id='guild-sr-raiders-heading';
+        rosterPanel.setAttribute('aria-labelledby',rosterHeading.id);
+        rosterPanel.append(rosterHeading,roster);
+        detailRoot.append(rosterPanel);
+        if(!sheet.players.length)roster.append(node('p','No reservations yet.'));
         for(const p of sheet.players){const row=node('article',null,'guild-sr-row');row.append(node('strong',p.name+(p.mine?' · You':'')),node('small',[p.spec,p.className].filter(Boolean).join(' ')));const choices=node('div',null,'guild-sr-my-picks');for(const id of p.picks??[]){const item=catalog.get(id);if(item)choices.append(itemChip({id,name:item[1],boss:item[2],quality:item[6],icon:item[7]}));}if(p.picks===null)choices.append(node('small','Hidden picks'));row.append(choices);roster.append(row);}
       }
       if(organizer&&!draft){

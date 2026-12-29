@@ -946,6 +946,24 @@ body.character-page-active #raidPanel > .raid-content > #guildTermsFooter { disp
 @media(max-width:700px) { .guild-sr-row { grid-template-columns:1fr; gap:6px } .guild-sr-actions { justify-content:flex-start } }
 
 .guild-sr-detail-items { max-height:45vh; overflow:auto; overscroll-behavior:contain }
-.guild-sr-detail > .raid-card { margin-bottom:16px }
+.guild-sr-detail:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr); gap:22px }
+.guild-sr-detail > .raid-card { margin:0; min-width:0 }
+.guild-sr-detail .guild-sr-detail-items { border-bottom:1px solid var(--theme-border-color); scroll-padding-block:8px }
+.guild-sr-selection {
+  display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:16px;
+  padding:12px 14px; background:var(--theme-tertiary-bg); border-radius:8px;
+}
+.guild-sr-selection > .guild-sr-my-picks {
+  display:flex; flex:1 1 280px; flex-wrap:wrap; align-items:center; gap:8px;
+  padding:0; min-width:0; background:transparent;
+}
+.guild-sr-selection .guild-sr-item { background:var(--theme-secondary-bg); max-width:100%; overflow-wrap:anywhere }
+.guild-sr-selection > .guild-sr-actions { margin-inline-start:auto }
+.guild-sr-detail .guild-sr-roster h3 { margin:0 0 14px }
+@media(max-width:700px) {
+  .guild-sr-detail:not([hidden]) { gap:16px }
+  .guild-sr-selection > .guild-sr-actions { width:100% }
+  .guild-sr-selection > .guild-sr-actions button { flex:1 1 auto }
+}
 .guild-sr-detail [aria-pressed=true] { color:var(--theme-success-text-emphasis); border-color:var(--theme-success-border-subtle) }
 .guild-sr-detail textarea,.guild-sr-detail input[type=file] { display:block; width:100%; margin:8px 0 }
