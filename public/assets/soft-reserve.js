@@ -514,7 +514,7 @@ function renderSheet(data, editHard = false) {
       ${sheet.catalog==='atlasloot' ? '<option value="tokens">Tier tokens</option>' : ''}
       ${!draft && !concealed ? '<option value="taken">Reserved</option><option value="contested">Contested</option><option value="free">Unreserved</option>' : ''}</select>${bossFilter('sr-boss','Filter raid loot by boss')}</div>
     <div id="sr-list"></div>
-    <p class="loot-source">${sheet.catalog==='atlasloot' ? 'AtlasLoot Forever Edition' : 'Original ForeverMyBIS list · Saved reserves preserved'}</p></section>
+    <p class="loot-source">${sheet.catalog==='atlasloot' ? 'AtlasLoot Forever Edition + WoWSims Forever' : 'Original ForeverMyBIS list · Saved reserves preserved'}</p></section>
     ${hardMode ? '' : `<section class="roster-panel panel"><div class="line"><h2>Raiders</h2><div class="roster-summary"><span id="sr-raider-results" aria-live="polite"></span><button id="sr-refresh" aria-label="Refresh sheet">${icon('refresh')}</button></div></div>
     <div class="filters roster-filters"><label>${icon('search')}<input type="search" id="sr-raider-query" aria-label="Search raiders or reserved items" placeholder="Search raider, item, class, spec or ID"></label>${bossFilter('sr-raider-boss','Filter raiders by boss')}</div>
     ${concealed ? '<p class="roster-hint">Hidden picks cannot match item or boss filters until the sheet is locked.</p>' : ''}

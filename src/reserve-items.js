@@ -1,3 +1,5 @@
+import {mergeSources} from './wowsims-drops.js';
+import {bundledSupplements} from './wowsims-snapshot.js';
 import { atlasLoot } from './atlas-loot.js';
 import { atlasDetails } from './atlas-details.js';
 
@@ -441,7 +443,7 @@ export const legacyReserveItems = {
   ],
 };
 
-// AtlasLoot determines membership and bosses. Keep tooltip enrichment separate
+// Explicit raid drops determine membership. Keep tooltip enrichment separate
 // so a missing stat can never turn a reward or crafted piece into a raid drop.
 const itemFacts = new Map(Object.values(legacyReserveItems).flat().map(row=>[row[0],row]));
 function atlasRow([id,name,boss,kind,quality,tokenClasses,rewardIds],extra) {
@@ -469,5 +471,6 @@ export function buildCatalog(drops,extra={}) {
   return Object.fromEntries(Object.entries(drops).map(([raid,rows])=>
     [raid,rows.map(row=>atlasRow(row,extra)).sort((a,b)=>a[1].localeCompare(b[1],'en'))]));
 }
-export const reserveItems = buildCatalog(atlasLoot);
+const bundled=mergeSources(atlasLoot,bundledSupplements);
+export const reserveItems = buildCatalog(bundled.drops,bundled.extra);
 export const knownItems = [...itemFacts.keys(), ...Object.keys(atlasDetails).map(Number)];

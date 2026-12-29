@@ -147,3 +147,9 @@ snapshot supplies shared tooltip data and preserves preexisting selections.
 The Node server checks CurseForge project 1836988 via api.curse.tools and
 reads the release ZIP from ForgeCDN. Additional icon, binding, level and
 basic stat fields use Wowhead Forever tooltips. No Lua or HTML is executed.
+
+The bundled SR additions in src/wowsims-snapshot.js and subsequent nightly
+supplements use WoWSims Forever (MIT, notice above), retrieved from
+https://github.com/wowsims/forever/blob/master/assets/database/db.json.
+The snapshot dated December 29, 2026 includes five additional drops and
+their baseline stats. Field mappings use proto/common.proto.

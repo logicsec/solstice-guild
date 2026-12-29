@@ -102,7 +102,7 @@ Migration 0033 adds independent tables for sheets, players and awards. The bundl
 
 ### Nightly Soft Reserve updates
 
-The Komodo Node server checks for stable AtlasLoot Forever Edition releases at
+The Komodo Node server checks AtlasLoot Forever Edition and WoWSims Forever independently at
 startup and daily at 03:15 America/New_York. Python 3 and curl are included in
 the image. The importer verifies the archive against release metadata, parses
 only data tables and fetches missing basic tooltip fields from Wowhead Forever.
@@ -113,3 +113,10 @@ for “SR keeping AtlasLoot” if a release fails validation.
 Successful refreshes replace the in-memory catalog and persist beside the
 SQLite file with suffix .atlas.json. No sheet records are rewritten. Older
 ForeverMyBIS sheets and Cloudflare Worker deployments retain bundled data.
+
+WoWSims Forever supplies additional raid drops by zone and item ID from
+`assets/database/db.json` on master. Only named drop sources count. Exclude
+all AtlasLoot tier redemption IDs and prefer AtlasLoot for shared entries.
+An unavailable feed retains its last valid data while the other can advance.
+The cache stores both inputs, including WoWSims changes at the same AtlasLoot
+version. Removed supplements stay available to protect existing reservations.
