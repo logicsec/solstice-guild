@@ -355,28 +355,28 @@ const page = String.raw`<!doctype html>
 <title>Solstice Guild</title>
 ${solsticeFavicon}
 <style>
-:root{color-scheme:dark;--bg:#000000;--panel:#1a1d20;--raised:#1a1d20;--line:#293036;--muted:#b0bbc5;--ink:#ffffff;--gold:#f9bf59}
+:root{color-scheme:dark;--bg:#000000;--panel:#031420;--raised:#031420;--line:#344b55;--muted:#efe3c8;--ink:#ffffff;--gold:#c6af8d}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--site-font)}
-main{max-width:1280px;margin:auto;min-height:100vh;background:#1a1d20;border-inline:1px solid #1a1d20}
+main{max-width:1280px;margin:auto;min-height:100vh;background:#031420;border-inline:1px solid #031420}
 h1,h2,p{margin:0}h2{font-size:18px}a{color:var(--gold)}small,footer,p{color:var(--muted)}
-button,input,select{font:inherit;color:inherit;background:#1a1d20;border:1px solid var(--line);border-radius:3px;padding:8px 11px}
+button,input,select{font:inherit;color:inherit;background:#031420;border:1px solid var(--line);border-radius:3px;padding:8px 11px}
 button,summary{cursor:pointer}button:hover,summary:hover{border-color:var(--gold)}button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}label{display:block;font-weight:600;margin-bottom:5px}
 .masthead{display:flex;align-items:center;gap:11px;padding:12px 22px;background:var(--raised);border-bottom:1px solid #000000}
 .crest{width:37px;flex:none;color:var(--gold)}.masthead strong{display:block;text-transform:uppercase;font-size:17px;letter-spacing:.12em;line-height:1.1}
 .masthead small{font-size:10px;text-transform:uppercase;letter-spacing:.13em}
-.guild-nav{display:flex;background:#1a1d20;border-bottom:1px solid #000000;padding-inline:14px}
+.guild-nav{display:flex;background:#031420;border-bottom:1px solid #000000;padding-inline:14px}
 .guild-nav button{border:0;border-radius:0;border-inline-end:1px solid #000000;padding:9px 15px;background:transparent;font-weight:700;font-size:13px}
-.guild-nav [aria-pressed=true]{color:var(--gold);box-shadow:inset 0 -2px var(--gold);background:#1a1d20}
+.guild-nav [aria-pressed=true]{color:var(--gold);box-shadow:inset 0 -2px var(--gold);background:#031420}
 .character-review-tabs button{background:transparent;border:1px solid transparent;padding:7px 12px;font-weight:700}
 .character-review-tabs button:hover{background:var(--hover);border-color:var(--line)}
-.hero{position:relative;display:grid;grid-template-columns:1fr auto;gap:24px;align-items:end;padding:30px 24px;border-bottom:1px solid #664d03;background:radial-gradient(ellipse at 90% -40%,#664d03 0%,transparent 67%),linear-gradient(115deg,#1a1d20,#1a1d20 72%);isolation:isolate;overflow:hidden}
+.hero{position:relative;display:grid;grid-template-columns:1fr auto;gap:24px;align-items:end;padding:30px 24px;border-bottom:1px solid #584c39;background:radial-gradient(ellipse at 90% -40%,#584c39 0%,transparent 67%),linear-gradient(115deg,#031420,#031420 72%);isolation:isolate;overflow:hidden}
 .hero::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(132deg,transparent 0 23px,#ffffff08 24px,transparent 25px 36px);mask-image:linear-gradient(90deg,transparent 25%,#000)}
 .eyebrow{color:var(--gold);font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
 .hero h1{font-size:clamp(29px,5vw,46px);letter-spacing:-.035em;line-height:1.05;margin:6px 0 9px}
-.hero-stats{display:flex;gap:1px;border:1px solid #664d03;background:#664d03;border-radius:4px;overflow:hidden}
-.hero-stats div{padding:9px 13px;background:#1a1d20;min-width:105px}.hero-stats span{display:block;color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.hero-stats strong{color:var(--ink);font-size:15px;white-space:nowrap}
+.hero-stats{display:flex;gap:1px;border:1px solid #584c39;background:#584c39;border-radius:4px;overflow:hidden}
+.hero-stats div{padding:9px 13px;background:#031420;min-width:105px}.hero-stats span{display:block;color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.hero-stats strong{color:var(--ink);font-size:15px;white-space:nowrap}
 .board{margin:16px 16px 0;background:var(--panel);border:1px solid var(--line);border-radius:4px}
 .guild-app #auctionPanel{margin-bottom:24px}
 .guild-app #marketFooter{padding:20px 24px;gap:12px 24px}
@@ -415,16 +415,16 @@ button,summary{cursor:pointer}button:hover,summary:hover{border-color:var(--gold
 @media(max-width:760px){.market-deals-stats{gap:4px}.market-deals-stats div{padding:6px}.market-deals-stats dd{font-size:13px}.market-deals-nav button{min-height:44px}}
 .guild-roster-directory{margin-top:14px}
 .auction-toolbar{align-items:center}.auction-toolbar input{flex:1;min-width:125px}.market-tag{padding:7px 9px;border:1px solid var(--line);border-radius:3px;font-weight:700;white-space:nowrap;font-size:12px}
-.search{flex:1;min-width:200px}.search input{width:100%}.search-button{background:var(--gold);color:#000000;font-weight:800;min-width:90px;border-color:var(--gold)}.search-button:hover{background:#f9bf59}
-.filters{position:relative}.filters summary{padding:7px 10px;background:#1a1d20;border:1px solid var(--line);border-radius:3px;white-space:nowrap}.filters>div{position:absolute;right:0;top:calc(100% + 5px);z-index:2;background:var(--raised);border:1px solid var(--line);padding:10px;border-radius:3px}
+.search{flex:1;min-width:200px}.search input{width:100%}.search-button{background:var(--gold);color:#000000;font-weight:800;min-width:90px;border-color:var(--gold)}.search-button:hover{background:#c6af8d}
+.filters{position:relative}.filters summary{padding:7px 10px;background:#031420;border:1px solid var(--line);border-radius:3px;white-space:nowrap}.filters>div{position:absolute;right:0;top:calc(100% + 5px);z-index:2;background:var(--raised);border:1px solid var(--line);padding:10px;border-radius:3px}
 .auction-layout{display:grid;grid-template-columns:164px minmax(0,1fr);min-height:420px}
-.categories{background:#1a1d20;border-right:1px solid var(--line);padding:10px 8px}
+.categories{background:#031420;border-right:1px solid var(--line);padding:10px 8px}
 .categories h2{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:3px 5px 9px}
-#category{display:grid;gap:3px}.categories button{width:100%;text-align:left;padding:5px 8px;background:var(--raised);font-size:13px}.categories button[aria-pressed=true]{background:#1a1d20;color:var(--gold);border-color:#957335}
+#category{display:grid;gap:3px}.categories button{width:100%;text-align:left;padding:5px 8px;background:var(--raised);font-size:13px}.categories button[aria-pressed=true]{background:#031420;color:var(--gold);border-color:#87785f}
 .results{min-width:0}.status,.pager{padding:10px 13px}.status{font-size:12px}.scroll{overflow:auto}
 table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
-th,td{padding:7px 12px;border-top:1px solid #293036}th{background:#1a1d20;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.035em}
-td:first-child,th:first-child{text-align:left}tbody tr:nth-child(even){background:#1a1d20}tbody tr:hover{background:#1a1d20}
+th,td{padding:7px 12px;border-top:1px solid #344b55}th{background:#031420;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.035em}
+td:first-child,th:first-child{text-align:left}tbody tr:nth-child(even){background:#031420}tbody tr:hover{background:#031420}
 td button{border:0;padding:0;color:var(--ink);background:none;text-align:left}td button:hover{color:var(--gold);text-decoration:underline}.price{color:var(--gold)}
 .pager{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line)}footer{padding:14px 16px;font-size:12px}
 dialog{max-width:540px;width:calc(100% - 34px);border:1px solid var(--line);border-radius:4px;padding:20px;background:var(--panel);color:var(--ink)}
@@ -438,9 +438,9 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 @media(max-width:640px){.hero{grid-template-columns:1fr;gap:14px;padding:19px 14px}.hero-stats{justify-self:start}.hero-stats div{min-width:0}.masthead{padding-inline:14px}.board{margin:10px 8px 0}.auction-layout{grid-template-columns:1fr}.categories{border-right:0;border-bottom:1px solid var(--line)}#category{display:flex;overflow:auto;padding-bottom:4px}.categories button{width:auto;flex:none}}
 
 .profession-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:14px}
-.profession-grid button{display:grid;justify-items:center;gap:8px;padding:12px 5px;color:var(--ink);background:#1a1d20;font-size:12px;font-weight:700}
-.profession-grid button[aria-pressed=true]{background:#1a1d20;border-color:var(--gold);color:var(--gold)}
-.profession-grid svg{width:37px;height:37px;padding:6px;border:1px solid #664d03;border-radius:5px;background:radial-gradient(circle at top,#664d03,#1a1d20);color:var(--gold)}
+.profession-grid button{display:grid;justify-items:center;gap:8px;padding:12px 5px;color:var(--ink);background:#031420;font-size:12px;font-weight:700}
+.profession-grid button[aria-pressed=true]{background:#031420;border-color:var(--gold);color:var(--gold)}
+.profession-grid svg{width:37px;height:37px;padding:6px;border:1px solid #584c39;border-radius:5px;background:radial-gradient(circle at top,#584c39,#031420);color:var(--gold)}
 .market-scroll{max-block-size:min(62vh,36rem);overflow:auto;scrollbar-gutter:stable;background:var(--panel);border-block:1px solid var(--line)}
 .guild-app .market-scroll :is(th,td){padding:5px 10px;border-top:0;border-bottom:1px solid var(--line)}
 .guild-app .market-scroll thead th,.recipe-columns{position:sticky;top:0;z-index:1;background:var(--raised);color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.075em;text-transform:uppercase}
@@ -463,9 +463,9 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 .coin-value,.coin-part{display:inline-flex;align-items:center;gap:.2em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .coin-value{gap:.42em;justify-self:end}
 .coin{display:inline-block;width:.76em;height:.76em;border-radius:50%;border:1px solid var(--coin-edge);background:radial-gradient(circle at 36% 29%,var(--coin-light) 0%,var(--coin-face) 47%,var(--coin-edge) 100%);box-shadow:inset 0 0 0 1px #fff2;flex:none}
-.coin-gold{--coin-light:#fbd99b;--coin-face:#f9bf59;--coin-edge:#957335}
-.coin-silver{--coin-light:#f6f7fb;--coin-face:#b0bbc5;--coin-edge:#6c757d}
-.coin-copper{--coin-light:#fbd99b;--coin-face:#957335;--coin-edge:#957335}
+.coin-gold{--coin-light:#efe3c8;--coin-face:#c6af8d;--coin-edge:#87785f}
+.coin-silver{--coin-light:#f6f7fb;--coin-face:#efe3c8;--coin-edge:#6c757d}
+.coin-copper{--coin-light:#efe3c8;--coin-face:#87785f;--coin-edge:#87785f}
 @media(max-width:760px){
   .market-scroll{max-block-size:min(60vh,31rem)}
   .guild-app .market-scroll .mobile-table :is(td,th){padding:4px 0;border:0}
@@ -477,19 +477,19 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
   .recipe-metric small{position:static;width:auto;height:auto;overflow:visible;clip-path:none;display:block;font-size:9px;text-transform:uppercase}
   .recipe-metric .coin-value{flex-wrap:wrap;column-gap:.3em}
 }
-.category-group{display:grid;gap:3px}.subcategory-list{display:grid;gap:3px;padding:2px 0 3px 12px}.subcategory-list button{font-size:12px;background:#1a1d20}
+.category-group{display:grid;gap:3px}.subcategory-list{display:grid;gap:3px;padding:2px 0 3px 12px}.subcategory-list button{font-size:12px;background:#031420}
 .category-group[aria-expanded=false] .subcategory-list{display:none}
 @media(max-width:640px){.category-group{flex:none;align-content:start}.subcategory-list{padding-left:0}}
 .item-label{display:inline-flex;align-items:center;gap:7px;vertical-align:middle}
-.item-icon{display:inline-grid;place-items:center;position:relative;width:25px;height:25px;flex:none;border:1px solid #6c757d;border-radius:4px;background:#1a1d20;color:#f9bf59}
+.item-icon{display:inline-grid;place-items:center;position:relative;width:25px;height:25px;flex:none;border:1px solid #6c757d;border-radius:4px;background:#031420;color:#c6af8d}
 .item-icon::before{content:"";font-size:14px}.item-icon img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:3px}
 
 .item-label[href]{text-decoration:none}.item-label[href]:hover,.item-label[href]:focus-visible{text-decoration:underline}
 
 [hidden]{display:none!important}
 .readiness-invite{display:flex;width:min(100%,560px);margin:0 0 14px;gap:0}.guild-app .readiness-invite input{flex:1;min-width:0;color:var(--muted);background:var(--field);border-radius:8px 0 0 8px}.guild-app .readiness-invite button{flex:none;min-width:76px;border-inline-start:0;border-radius:0 8px 8px 0}
-.raid-shell{display:grid;grid-template-columns:190px minmax(0,1fr);min-height:580px;background:radial-gradient(at top right,#1a1d20,#17181e 55%);color:#f6f7fb}.raid-sidebar{padding:18px 10px;border-right:1px solid #293036;background:#17181e}.raid-sidebar button{display:block;width:100%;text-align:left;margin:5px 0;background:transparent;border-color:transparent}.raid-sidebar button[aria-current=true]{background:#293036;color:#9ddbed}.raid-content{padding:22px clamp(12px,3vw,36px);min-width:0}.raid-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.raid-heading h2{font-size:26px}.raid-primary{display:inline-block;background:#e7e9eb;color:#1a1d20;border:0;font-weight:750;padding:8px 12px;border-radius:5px;text-decoration:none}.raid-card,.raid-stats>div{background:#1a1d20;border:1px solid #293036;border-radius:7px;padding:14px;margin:10px 0}.raid-card h3{margin:0 0 8px}.raid-form label{margin:9px 0}.raid-form label :is(input,select,textarea){display:block;width:100%;margin-top:4px;background:#17181e;border-color:#6c757d}.raid-form textarea{min-height:70px;color:inherit;font:inherit;padding:8px}.raid-form{max-width:740px}.raid-actions,.raid-steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.raid-actions input{flex:1;min-width:120px}.raid-steps span{flex:1;border-bottom:2px solid #6c757d;padding:6px}.raid-steps span[aria-current=step]{border-color:#67d7c4;color:#9ddbed}.raid-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.raid-stats strong{display:block;color:#9ddbed}.raid-stats>div{margin:4px 0}.raid-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-top:1px solid #293036;padding:9px 0}.raid-row button{background:transparent}.raid-row small{display:block}.raid-shell p{color:#b0bbc5}.raid-content #raidMessage{margin:8px 0}
-@media(max-width:680px){.raid-shell{grid-template-columns:1fr}.raid-sidebar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;border-right:0;border-bottom:1px solid #293036}.raid-sidebar button{width:auto}.raid-sidebar .eyebrow{width:100%}}
+.raid-shell{display:grid;grid-template-columns:190px minmax(0,1fr);min-height:580px;background:radial-gradient(at top right,#031420,#04121c 55%);color:#f6f7fb}.raid-sidebar{padding:18px 10px;border-right:1px solid #344b55;background:#04121c}.raid-sidebar button{display:block;width:100%;text-align:left;margin:5px 0;background:transparent;border-color:transparent}.raid-sidebar button[aria-current=true]{background:#344b55;color:#9ddbed}.raid-content{padding:22px clamp(12px,3vw,36px);min-width:0}.raid-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.raid-heading h2{font-size:26px}.raid-primary{display:inline-block;background:#e7e9eb;color:#031420;border:0;font-weight:750;padding:8px 12px;border-radius:5px;text-decoration:none}.raid-card,.raid-stats>div{background:#031420;border:1px solid #344b55;border-radius:7px;padding:14px;margin:10px 0}.raid-card h3{margin:0 0 8px}.raid-form label{margin:9px 0}.raid-form label :is(input,select,textarea){display:block;width:100%;margin-top:4px;background:#04121c;border-color:#6c757d}.raid-form textarea{min-height:70px;color:inherit;font:inherit;padding:8px}.raid-form{max-width:740px}.raid-actions,.raid-steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.raid-actions input{flex:1;min-width:120px}.raid-steps span{flex:1;border-bottom:2px solid #6c757d;padding:6px}.raid-steps span[aria-current=step]{border-color:#67d7c4;color:#9ddbed}.raid-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.raid-stats strong{display:block;color:#9ddbed}.raid-stats>div{margin:4px 0}.raid-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-top:1px solid #344b55;padding:9px 0}.raid-row button{background:transparent}.raid-row small{display:block}.raid-shell p{color:#efe3c8}.raid-content #raidMessage{margin:8px 0}
+@media(max-width:680px){.raid-shell{grid-template-columns:1fr}.raid-sidebar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;border-right:0;border-bottom:1px solid #344b55}.raid-sidebar button{width:auto}.raid-sidebar .eyebrow{width:100%}}
 .raid-form .raid-check input{display:inline-block;width:auto;margin:0 6px 0 0}.raid-row .raid-actions{margin:0}.raid-row input{max-width:230px}.guild-account{margin-left:auto;display:flex;align-items:center;gap:8px;padding-right:8px}.guild-account form{margin:0}.guild-account button{white-space:nowrap}.guild-account span{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .record-copy{white-space:pre-wrap;overflow-wrap:anywhere}
 .loot-history-graph{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
 .loot-history-graph li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;font-size:13px;overflow-wrap:anywhere}
@@ -519,7 +519,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 ${privacyScript}
-<link rel="stylesheet" href="/assets/home.css?v=solstice-character-summary"><link rel="stylesheet" href="/assets/theme.css?v=solstice-9d14f82a" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-9d14f82a&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-armory-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-armory-1" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-armory-1&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
