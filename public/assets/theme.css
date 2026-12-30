@@ -2445,37 +2445,39 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
 
 /* Guild Hall navigation */
 .guild-app #raidPanel > .raid-sidebar {
- padding:0 14px 12px;
- background:linear-gradient(165deg,color-mix(in srgb,var(--ink) 3%,var(--container)),var(--container) 32%);
+ --nav-card:color-mix(in srgb,var(--ink) 6%,var(--container));
+ padding:0 12px 12px;
+ background:var(--container);
  border-color:var(--line);
- & .nav-brand { display:flex; align-items:center; gap:10px; padding:20px 0 18px 6px; flex:none; }
+ & .nav-brand { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:22px 6px 20px 10px; flex:none; }
  & .guild-sidebar-brand { padding:0; margin:0; border:0; min-width:0; flex:0 1 122px; }
- & .nav-brand { justify-content:space-between; }
- & #guildCharacterName { font-size:12px; }
- & .guild-character-caption { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
  & #navCompact { display:grid; place-items:center; margin:0; padding:0; width:28px; min-height:28px; border:0; color:var(--muted); background:none; }
  & #navCompact:hover { background:var(--hover); color:var(--ink); }
- & .guild-character-control { margin:0; z-index:4; }
- & #raidMenu { padding:0 0 16px; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
- & .nav-caption {
-  display:flex; gap:12px; align-items:center; padding:0 9px; margin:26px 0 9px;
-  font:500 10px/14px var(--mono); text-transform:uppercase; letter-spacing:.13em;
-  color:color-mix(in srgb,var(--muted) 78%,var(--container));
- }
- & .nav-caption::after { content:''; height:1px; flex:1; background:var(--line); }
+ & #raidMenu { padding:0 0 14px; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+ & .nav-caption { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
  & #raidMenu > :is(button,a) {
-  display:flex; align-items:center; justify-content:flex-start; width:100%; gap:12px; min-height:40px;
-  margin:2px 0; padding:8px 10px; font:500 13px/1.4 var(--site-font); color:var(--muted);
-  border:0; border-radius:8px!important; background:transparent; text-decoration:none; text-align:left;
+  display:flex; align-items:center; justify-content:flex-start; width:100%; gap:13px; min-height:44px;
+  margin:2px 0; padding:9px 13px; font:500 14px/1.4 var(--site-font); color:var(--ink);
+  border:0; border-radius:999px!important; background:transparent; text-decoration:none; text-align:left;
  }
- & #raidMenu > :is(button,a) > svg:first-child { color:var(--muted); width:18px; height:18px; stroke-width:1.55; flex:none; }
- & #raidMenu > :is(button,a):hover { color:var(--ink); background:color-mix(in srgb,var(--ink) 5%,transparent); }
- & #raidMenu > :is(button,a):is([aria-current=true],[aria-current=page]) {
-  background:color-mix(in srgb,var(--accent) 10%,transparent); color:var(--ink); font-weight:600;
+ & #raidMenu > :is(button,a) > .tabler-icon:first-child { color:color-mix(in srgb,var(--ink) 56%,transparent); width:18px; height:18px; stroke-width:1.55; flex:none; }
+ & #raidMenu > :is(button,a):hover { background:var(--nav-card); }
+ & #raidMenu > :is(button,a):is([aria-current=true],[aria-current=page],[aria-pressed=true]) {
+  background:color-mix(in srgb,var(--ink) 9%,var(--container)); color:var(--ink); font-weight:600;
+  & > .tabler-icon:first-child { color:inherit; }
  }
- & #raidMenu > :is(button,a):is([aria-current=true],[aria-current=page]) > svg:first-child { color:var(--accent); }
  & #raidMenu > :is(button,a):focus-visible, & #navCompact:focus-visible { outline:1px solid var(--accent); outline-offset:-2px; }
- & .guild-account { padding:10px 0 0; border-color:var(--line); }
+ & #raidMenu #raidTeamNavigation {
+  margin:4px 0 6px 22px; padding:4px 0 4px 12px; border:0; border-inline-start:1px solid var(--line);
+  & button { color:var(--muted); background:none; padding:7px 6px; font:400 13px/1.4 var(--site-font); }
+  & button:is(:hover,[aria-current=true]) { color:var(--ink); background:none; font-weight:600; }
+ }
+ & .guild-character-control { margin:8px 0; z-index:4; }
+ & #guildCharacterName { font-size:12px; }
+ & .guild-character-caption { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+ & #guildCharacterTrigger { margin:0; min-height:56px; --choice-bg:var(--nav-card); --choice-line:transparent; }
+ & #guildCharacterOptions { inset:auto 0 calc(100% + 6px); max-height:min(320px,50dvh); }
+ & .guild-account { margin:0; padding:3px 5px; border:0; background:var(--nav-card); border-radius:9px; }
  & #discordAccountTrigger { background:none; border:none; padding-inline:6px; }
  & #discordAccountTrigger .discord-identity { display:flex; flex-direction:column-reverse; gap:1px; }
  & #discordAccountTrigger .discord-identity small { text-transform:none; letter-spacing:0; font:400 11px/1.4 var(--site-font); }
@@ -2492,7 +2494,7 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
   & #guildCharacterTrigger { display:grid; place-items:center; grid-template-columns:1fr; grid-template-rows:1fr; height:46px; padding:0; }
   & #guildCharacterOptions { width:215px; }
   & #raidMenu > :is(button,a) { font-size:0; gap:0; padding:0; justify-content:center; }
-  & .nav-caption { font-size:0; letter-spacing:0; gap:0; margin:12px 0; }
+  & .guild-account { padding:3px; }
   & .guild-account { flex-direction:column-reverse; }
   & #discordAccountTrigger { display:flex; justify-content:center; }
   & #discordAccountTrigger .guild-discord-status { left:29px; }
@@ -2508,6 +2510,6 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
   & .guild-character-control, & #raidMenu, & .guild-account { grid-column:1/-1; }
   & .guild-character-control { margin-top:8px; }
   & #raidMenu > :is(button,a) { min-height:44px; }
-  & .nav-caption { margin-top:16px; }
+  & #raidMenuToggle[aria-expanded=false] ~ .guild-character-control { display:none; }
  }
 }
