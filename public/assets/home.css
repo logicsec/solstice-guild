@@ -2470,11 +2470,27 @@ body.guild-dashboard-active #raidPanel > .raid-content {
 }
 .character-page-root .character-profile-grid > .character-profile-info { width: 100%; }
 .character-page-root .character-profile-hero .character-inspector-title { gap: 16px; margin: 0 0 16px; }
-.character-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.guild-app .character-page-root .character-profile-hero .character-name-row h2 { margin: 0; min-width: 0; }
+.character-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.character-level-text { font: 600 14px/1.3 var(--site-font); color: #cbd1dd; }
+.character-headshot {
+  display: grid; place-items: center; width: 64px; height: 64px; flex: none; overflow: hidden;
+  border-radius: 50%; background: #232532; border: 1px solid #ffffff38; color: #e6bd80; font-weight: 700;
+}
+.character-headshot img { width: 100%; height: 100%; object-fit: cover; }
+.character-inspector-title .character-header-metrics { flex: 0 1 360px; margin-left: auto; }
+.character-header-metrics .character-header-freshness { justify-content: flex-start; margin: 0; }
+.character-header-metrics .character-refresh { margin-left: auto; }
+.character-ilvl { font: 600 14px/1.3 var(--site-font); color: #f9bf59; }
+.guild-app .character-page-root .character-profile-hero .character-inspector-title h2 { font-size: clamp(24px,2.5vw,34px); margin-bottom: 6px; }
+@media (max-width: 800px) {
+  .character-page-root .character-profile-hero .character-inspector-title { flex-wrap: wrap; }
+  .character-headshot { width: 52px; height: 52px; }
+  .character-headshot + div { flex: 1; }
+  .character-inspector-title .character-header-metrics { flex-basis: 100%; }
+}
 .character-identity-icons { display: flex; gap: 6px; }
 .character-identity-icon {
-  display: grid; place-items: center; width: clamp(24px, 2.2vw, 30px); aspect-ratio: 1;
+  display: grid; place-items: center; width: 23px; aspect-ratio: 1;
   border: 1px solid #ffffff45; border-radius: 6px; overflow: hidden; background: var(--container);
 }
 .character-identity-icon > :is(img,svg,.guild-symbol.forever-icon) { width: 100%; height: 100%; object-fit: cover; }

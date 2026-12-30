@@ -519,7 +519,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 ${privacyScript}
-<link rel="stylesheet" href="/assets/home.css?v=solstice-identity-icons"><link rel="stylesheet" href="/assets/theme.css?v=solstice-9d14f82a" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-9d14f82a&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-character-summary"><link rel="stylesheet" href="/assets/theme.css?v=solstice-9d14f82a" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-9d14f82a&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">

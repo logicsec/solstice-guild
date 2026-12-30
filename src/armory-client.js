@@ -386,11 +386,13 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   const identity = raidElement('div');
   const nameRow = raidElement('div',null,'character-name-row');
   const badges = raidElement('div',null,'character-identity-icons');
-  nameRow.append(title,badges);
-  identity.append(nameRow);
+  const avatar = raidElement('div',null,'character-headshot');
+  const levelText = raidElement('strong',null,'character-level-text');
+  nameRow.append(levelText,badges);
+  identity.append(title,nameRow);
 
   const progress = raidElement('div',null,'character-xp');
-  identity.append(progress);
+  const itemLevel = raidElement('strong',null,'character-ilvl');
   function setLevel(value, xp) {
     // Forever XP to the next level, indexed by current level. Level 60 is capped.
     const required = [
@@ -402,10 +404,10 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
       147500, 153900, 160400, 167100, 173900, 180800, 187900, 195000, 202300, 209800,
     ][value];
     progress.replaceChildren();
-    progress.hidden = !Number.isInteger(value) || value < 1;
+    levelText.textContent = Number.isInteger(value) && value > 0 ? 'Level '+value : '';
+    progress.hidden = !required || !Number.isSafeInteger(xp) || xp < 0 || xp > required;
     if (progress.hidden) return;
-    progress.append(raidElement('strong','Level '+value));
-    if (!required || !Number.isSafeInteger(xp) || xp < 0 || xp > required) return;
+    progress.append(raidElement('strong','XP to level '+(value+1)));
     const bar = raidElement('progress');
     bar.max = required;
     bar.value = xp;
@@ -419,6 +421,16 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   setLevel(player.level,player.experience);
   function showIdentity(className, character) {
     badges.replaceChildren();
+    const initials = (character.name || player.character || '').split(/\s+/).map(word=>word[0]).join('').slice(0,2);
+    avatar.textContent = initials;
+    if (character.portrait) {
+      const photo = raidElement('img');
+      photo.alt = '';
+      photo.addEventListener('error',()=>{ avatar.textContent = initials; },{once:true});
+      photo.src = character.portrait;
+      avatar.replaceChildren(photo);
+    }
+    itemLevel.textContent = character.itemLevel != null ? 'Item level '+character.itemLevel : '';
     function badge(label, icon) {
       const item = raidElement('span',null,'character-identity-icon');
       item.title = label;
@@ -451,9 +463,10 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   const freshness = raidElement('div',null,'character-header-freshness');
   const freshnessText = raidElement('span',player.armorySlug ? 'Loading Armory…' : '');
   const refreshButton = raidElement('button',null,'character-refresh');refreshButton.append(tablerIcon('refresh'),document.createTextNode('Refresh'));refreshButton.type='button';refreshButton.addEventListener('click',()=>target ? openCharacterSheet(player,event,organizer,{target,onClose}) : location.reload());
-  freshness.append(freshnessText,refreshButton);
-  heading.append(identity);
-  heading.append(freshness);
+  freshness.append(itemLevel,freshnessText,refreshButton);
+  const metrics = raidElement('div',null,'character-header-metrics');
+  metrics.append(freshness,progress);
+  heading.append(avatar,identity,metrics);
   const header = raidElement('header',null,'character-profile-hero guild-page-heading');
   const inner = raidElement('div',null,'character-profile-grid');
   const info = raidElement('div',null,'character-profile-info');
@@ -663,8 +676,7 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
     reviewIdentity = {...reviewIdentity,character:character.name || player.character,class:className,ruleset:event?.settings?.team?.ruleset || player.rulesetId || character.rulesetId || 2};
     if (reviewRequested) loadReview();
     showIdentity(className,character);
-    freshnessText.textContent = [character.itemLevel != null ? 'Item level '+character.itemLevel : null,
-      character.lastLogin ? 'Last seen '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(character.lastLogin)) : null].filter(Boolean).join(' · ');
+    freshnessText.textContent = character.lastLogin ? 'Last seen '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(character.lastLogin)) : '';
     if (character.level != null) setLevel(character.level,character.experience);
     const gear = character.gear;
     const stats = raidElement('div',null,'raid-stats');

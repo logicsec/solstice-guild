@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {openCharacterSheet} from '../src/armory-client.js';
 
 class Element {
-  constructor(tag,text,cls){this.tagName=tag;this.textContent=text;this.className=cls;this.children=[];this.listeners={};this.attributes={};this.classList={add(){}};}
+  constructor(tag,text,cls){this.isConnected=true; this.tagName=tag;this.textContent=text;this.className=cls;this.children=[];this.listeners={};this.attributes={};this.classList={add(){}};}
   append(...nodes){this.children.push(...nodes);}
   prepend(...nodes){this.children.unshift(...nodes);}
   replaceChildren(...nodes){this.children=nodes;}
+  removeAttribute(key){delete this.attributes[key];}
+  getAttribute(key){return this.attributes[key];}
   setAttribute(key,value){this.attributes[key]=value;}
   addEventListener(name,callback){this.listeners[name]=callback;}
   querySelector(){return null;}
@@ -14,11 +16,11 @@ class Element {
 }
 const all=root=>[root,...root.children.filter(child=>typeof child==='object').flatMap(all)];
 
-test('embedded character sheet leaves the team page and navigation in place',()=>{
-  const location={pathname:'/',href:'https://solsticeguild.net/?tool=raid&view=raiding&team=team-a'};
+test('embedded character sheet leaves the team page and navigation in place',async ()=>{
+  const location={hash:'',search:'',pathname:'/',href:'https://solsticeguild.net/?tool=raid&view=raiding&team=team-a'};
   const document={querySelector(){throw Error('Embedded sheet must not replace the page shell');},createTextNode:text=>new Element('text',text)};
   const make=(tag,text,cls)=>new Element(tag,text,cls);
-  const open=new Function('document','location','raidElement','tablerIcon','guildIcon','armorySpecs','guildRequest','return ('+openCharacterSheet.toString()+')')(document,location,make,()=>make('svg'),(kind,name)=>make(kind,name),{Warrior:[]},()=>new Promise(()=>{}));
+  const open=new Function('document','location','raidElement','tablerIcon','guildIcon','armorySpecs','guildRequest','armoryRequest','renderArmoryProfile','renderCharacterTalents','const characterSectionIcon=tablerIcon;return ('+openCharacterSheet.toString()+')')(document,location,make,()=>make('svg'),(kind,name)=>make(kind,name),{Warrior:[],Priest:[['Holy']]},()=>new Promise(()=>{}),async()=>({character:{name:'Example Priest',portrait:'https://example.org/avatar.jpg',itemLevel:47,race:'Human',gender:'FEMALE',guild:'Solstice',className:'Priest',level:58,experience:101150}}),()=>({}),()=>make('div'));
   const target=make('div');let closed=0;
   open({character:'Manual Warrior',class_name:'Warrior',race:'Human',guild:'Solstice'},null,false,{target,onClose:()=>closed++});
   assert.equal(target.children[0].className,'character-page-root');
@@ -38,6 +40,16 @@ test('embedded character sheet leaves the team page and navigation in place',()=
   const badges=all(target).filter(n=>n.className==='character-identity-icon');
   assert.deepEqual(badges.map(n=>n.attributes['aria-label']),['Warrior','Human']);
   assert.ok(!all(target).some(n=>n.className==='inspector-meta' || n.className==='character-banner-art'));
+  const panel=make('div');
+  open({character:'Example Priest',armorySlug:'example-priest',class_name:'Priest',spec:'Holy'},null,false,{target:panel});
+  await new Promise(resolve=>setImmediate(resolve));
+  const nodes=all(panel);
+  assert.deepEqual(nodes.filter(n=>n.className==='character-identity-icon').map(n=>n.title),['Priest','Human','Holy']);
+  assert.equal(nodes.find(n=>n.className==='character-headshot').children[0].src,'https://example.org/avatar.jpg');
+  const metrics=nodes.find(n=>n.className==='character-header-metrics');
+  assert.equal(all(metrics).find(n=>n.tagName==='progress').value,101150);
+  assert.equal(all(metrics).find(n=>n.className==='character-ilvl').textContent,'Item level 47');
+  assert.ok(!nodes.some(n=>String(n.textContent).includes('Solstice')));
   const first=target.children[0];
   all(target).find(node=>node.className==='character-refresh').listeners.click();
   assert.notEqual(target.children[0],first,'refresh rerenders only the embedded sheet');
