@@ -923,7 +923,7 @@ body.character-page-active #raidPanel > .raid-content > #guildTermsFooter { disp
 @media (forced-colors:active) {
   .guild-app .guild-sr-panel select:not([multiple]) { appearance:auto; -webkit-appearance:auto; background-image:none; padding-inline-end:12px }
 }
-.guild-sr-mine { font-size:13px; white-space:nowrap; display:flex; align-items:center; gap:6px }
+.guild-sr-mine { margin:0; font-size:13px; white-space:nowrap; display:flex; align-items:center; gap:6px }
 .guild-sr-row { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.2fr); align-items:center; gap:10px; padding:11px 10px; border-top:1px solid var(--theme-border-color) }
 .guild-sr-row strong { color:var(--theme-heading-color); font-size:14px }
 .guild-sr-row small { display:block; font-size:12px; color:var(--theme-secondary-color) }
@@ -2400,7 +2400,10 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
  }
  #raidTeamNavigation .team-working-avatar { position:absolute; left:10px; z-index:1; pointer-events:none; }
  #workingRaidTeam { height:52px!important; padding:23px 26px 7px 42px!important; }
+ .guild-sr-filters > select { min-height:40px!important; }
  @supports (appearance:base-select) {
+  select:not([multiple],[size],[hidden]) { align-items:center!important; align-content:center!important; }
+  select:not([multiple],[size]) option { align-items:center; }
   select:not([multiple],[size],[hidden]), select:not([multiple],[size])::picker(select) { appearance:base-select!important; }
   select:not([multiple],[size])::picker-icon, select:not([multiple],[size]) option::checkmark { display:none; }
   select:not([multiple],[size])::picker(select) {

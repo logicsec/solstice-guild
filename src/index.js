@@ -2329,6 +2329,7 @@ ${guildIcon.toString()}
 function decorateCardHeaders() {
   const selector = '.raid-card > h3,.raid-card > header h3,.guild-upcoming-heading h3,.tool-card-heading h2,.planner-card-header h2,.planner-page .panel > h2,.planner-page .panel > h3,.character-section-header h2,.character-section-header h3,.market-deals-heading h2,.weekly-gold-panel h3';
   for (const title of document.querySelectorAll(selector)) {
+    if (title.closest('.guild-sr-panel')) continue;
     const header = title.closest('header');
     if (title.querySelector('svg,img') || header?.querySelector(':scope > svg,:scope > img')) continue;
     const text = title.textContent.trim();
