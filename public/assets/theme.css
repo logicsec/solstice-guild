@@ -756,8 +756,6 @@ body :is(button,input[type="submit"],input[type="button"],input[type="reset"],.b
 .team-character-dialog .character-page-root .character-profile-hero { margin-top:0; }
 @media(max-width:720px) { .guild-app .team-character-dialog { width:calc(100vw - 16px); height:calc(100dvh - 16px); padding:0 12px 12px; } }
 /* The raid workspace starts immediately below the page edge. */
-body.raid-teams-active #raidPanel > .raid-content { padding-top:16px; }
-body.raid-teams-active #raidMessage:empty { display:none; }
 .team-create-fields { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
 .team-create-fields > label:first-child { grid-column:1/-1; }
 .team-create-extra { margin-top:14px; }
@@ -981,6 +979,7 @@ body.guild-app.character-page-active #raidPanel > .raid-content {
   body.guild-app.character-page-active #raidPanel > .raid-content { --profile-gutter:16px; }
 }
 body.character-page-active #raidPanel > .raid-content > .character-page-root .character-profile-hero.guild-page-heading {
+  padding-block:var(--hall-hero-space);
   margin-inline:calc(-1 * var(--profile-gutter));
   padding-inline:var(--profile-gutter);
   margin-bottom:0;
@@ -1608,12 +1607,15 @@ html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .macwall-home, > 
 .guild-app #raidPanel .guild-account #home-theme { order:2; background:none; border:none; color:var(--ink); box-shadow:none; }
 .guild-app #raidPanel .guild-account #home-theme:hover { color:var(--accent); }
 :is(.guild-dashboard-active,.guild-calendar-active,.raid-teams-active,.professions-active,.auction-active,.characters-active,.character-page-active,.planner-site-active,.guild-sr-active) :is(#raidPanel,#sharedRaidContent,#guildTermsFooter) { background:var(--surface); color:var(--ink); }
-body.guild-app.guild-dashboard-active #raidPanel > .raid-content,
-.guild-dashboard-active #raidPanel #sharedRaidContent { padding-top:0; }
-.guild-dashboard-active #raidPanel #raidMessage:empty { display:none; }
+/* Toolbar and page headers share an edge. Only the header adds vertical space. */
+.guild-app #raidPanel { --hall-hero-space:clamp(24px,2.6vw,40px); }
+body.guild-app #raidPanel > .raid-content,
+.guild-app #raidPanel #sharedRaidContent { padding-top:0; }
+.guild-app #raidPanel #raidMessage:empty { display:none; }
+.guild-app #raidPanel #sharedRaidContent > .raid-heading { padding-block:var(--hall-hero-space); min-height:0; }
 .guild-app.guild-dashboard-active #raidPanel #raidList .guild-dashboard-hero {
  display:flex; justify-content:space-between; align-items:center; gap:24px; flex-wrap:wrap;
- padding:clamp(24px,2.6vw,40px) 0; min-height:0; border:0; border-bottom:1px solid var(--line); margin:0 0 8px;
+ padding:var(--hall-hero-space) 0; min-height:0; border:0; border-bottom:1px solid var(--line); margin:0 0 8px;
 }
 .guild-app #raidList .guild-dashboard-layout .guild-dashboard-hero h2 {
  font:200 clamp(42px,4.7vw,76px)/1.1 var(--site-font); letter-spacing:-.045em; color:var(--ink); margin:12px 0 0;
@@ -1749,7 +1751,7 @@ body.guild-app.guild-dashboard-active #raidPanel > .raid-content,
 }
 [data-bs-theme=light] .guild-app.guild-calendar-active { --theme-purple:#7447ae; --theme-success:#14694b; --theme-warning:#20638c; }
 .guild-app.guild-calendar-active #raidPanel #sharedRaidContent > .raid-heading {
- padding:clamp(24px,3vw,44px) 0; border:0; border-bottom:1px solid var(--line); margin:0 0 24px;
+ padding:var(--hall-hero-space) 0; border:0; border-bottom:1px solid var(--line); margin:0 0 24px;
  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px;
 }
 .guild-calendar-active #raidPanel #raidTitle {
@@ -1836,9 +1838,8 @@ body.guild-app.guild-dashboard-active #raidPanel > .raid-content,
 }
 
 /* MacWall — raid management */
-.raid-teams-active #raidPanel #sharedRaidContent { padding-top:0; }
 .guild-app.raid-teams-active #raidPanel #raidList .raid-section-banner {
- padding:clamp(30px,4vw,64px) 0; border:0; border-bottom:1px solid var(--line); margin:0 0 22px; gap:24px;
+ padding:var(--hall-hero-space) 0; border:0; border-bottom:1px solid var(--line); margin:0 0 22px; gap:24px;
 }
 .guild-app.raid-teams-active #raidPanel #raidList .raid-section-banner h2 {
  font:200 clamp(40px,4.7vw,76px)/1.1 var(--site-font); letter-spacing:-.045em; margin:10px 0; color:var(--ink); overflow-wrap:anywhere;
@@ -1874,7 +1875,6 @@ body.guild-app.guild-dashboard-active #raidPanel > .raid-content,
 .raid-teams-active #raidList .teams-grid { grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr)); }
 
 /* Match the Raid Res panel, character rows and totals strip. */
-.guild-app.raid-teams-active #raidPanel #raidList .raid-section-banner { padding-block:clamp(20px,2.3vw,36px); }
 .guild-app.raid-teams-active #raidPanel #raidList .raid-section-banner h2 { font:400 clamp(30px,3.6vw,54px)/1.14 var(--site-font); }
 .raid-teams-active .raid-section-banner h2 strong { font-weight:inherit; }
 .raid-teams-active .team-totals div { display:flex; flex-direction:column-reverse; gap:4px; }
@@ -1965,7 +1965,7 @@ body.guild-app.guild-dashboard-active #raidPanel > .raid-content,
  container-type:inline-size; gap:22px; color:var(--ink); background:var(--surface);
 }
 .guild-app.professions-active #raidPanel #professionPanel .tool-page-heading {
- flex-flow:row wrap; justify-content:space-between; align-items:center; gap:22px; padding:clamp(20px,2.3vw,36px) 0;
+ flex-flow:row wrap; justify-content:space-between; align-items:center; gap:22px; padding:var(--hall-hero-space) 0;
  margin:0; border:0; border-bottom:1px solid var(--line); border-radius:0;
 }
 .guild-app #raidPanel #professionPanel .tool-page-heading h1 { font:400 clamp(34px,3.6vw,54px)/1.14 var(--site-font); letter-spacing:-.045em; color:var(--ink); margin:10px 0; }
@@ -2050,7 +2050,7 @@ body.guild-app.guild-dashboard-active #raidPanel > .raid-content,
 /* Auction House */
 .guild-app.auction-active #raidPanel #marketHero.guild-page-heading {
  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; min-height:0; gap:22px;
- padding:clamp(20px,2.3vw,36px) 0; border:0; border-bottom:1px solid var(--line); border-radius:0; margin-bottom:22px;
+ padding:var(--hall-hero-space) 0; border:0; border-bottom:1px solid var(--line); border-radius:0; margin-bottom:22px;
 }
 .guild-app #raidPanel #marketHero #marketTitle { font:400 clamp(34px,3.6vw,54px)/1.14 var(--site-font); letter-spacing:-.045em; margin:10px 0; }
 .guild-app #raidPanel #marketHero p:not(.eyebrow) { font:400 13px/1.6 var(--site-font); color:var(--muted); }
@@ -2164,10 +2164,9 @@ body.guild-app.guild-dashboard-active #raidPanel > .raid-content,
 }
 
 /* Saved characters */
-:is(.characters-active,.guild-sr-active) #raidPanel #sharedRaidContent { padding-top:0; }
 .guild-app:is(.characters-active,.guild-sr-active) #raidPanel #sharedRaidContent > .raid-heading {
  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px;
- padding:clamp(20px,2.3vw,36px) 0; margin-bottom:22px; border:0; border-bottom:1px solid var(--line);
+ padding:var(--hall-hero-space) 0; margin-bottom:22px; border:0; border-bottom:1px solid var(--line);
 }
 .guild-app:is(.characters-active,.guild-sr-active) #raidPanel #raidTitle { font:400 clamp(34px,3.6vw,54px)/1.14 var(--site-font); letter-spacing:-.045em; color:var(--ink); margin:10px 0; }
 :is(.characters-active,.guild-sr-active) #raidPanel #sharedRaidContent .eyebrow,:is(.characters-active,.guild-sr-active) #raidPanel .character-roster th {
@@ -2294,7 +2293,7 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
 [data-bs-theme=light] .planner-site-active { --item-rare:#245c98; --theme-purple-text-emphasis:#713c98; --theme-warning-text-emphasis:#8b5300; }
 .guild-app.planner-site-active #raidPanel .planner-page {
  width:min(100%,1440px); margin:auto; font:400 14px/1.5 var(--site-font);
- & .planner-header { padding:32px 0; border-bottom:1px solid var(--line); border-radius:0; flex-wrap:wrap; }
+ & .planner-header { padding:var(--hall-hero-space) 0; border-top:0; border-bottom:1px solid var(--line); border-radius:0; flex-wrap:wrap; }
  & .planner-header h1 { font:400 clamp(34px,3.6vw,54px)/1.15 var(--site-font); letter-spacing:-.045em; margin:10px 0; }
  & .eyebrow, & .build-summary .muted { font:500 11px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
  & .eyebrow::before, & h2::before { content:""; display:inline-block; width:6px; height:6px; margin-right:10px; vertical-align:middle; background:var(--accent); }
@@ -2331,7 +2330,6 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
   & .planner-settings, & .slots { grid-template-columns:minmax(0,1fr); }
   & .build-summary strong { font-size:22px; }
   & .build-summary .muted { font-size:10px; }
-  & .planner-header { padding:20px 0; }
   & .planner-toolbar .muted { display:none; }
  }
 }
@@ -2423,7 +2421,7 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
 .guild-sr-active #raidList .guild-sr-detail { container-type:inline-size; }
 .guild-sr-active #raidList .guild-sr-detail[hidden] { display:none; }
 .guild-sr-active #raidList #sr { --page-width:100vw; width:100%; margin:0; min-width:0; }
-.guild-sr-active #raidList #sr .sheet-heading { margin-inline:0; padding-inline:0; border-radius:0; }
+.guild-sr-active #raidList #sr .sheet-heading { padding-block:var(--hall-hero-space); margin-inline:0; padding-inline:0; border-radius:0; }
 .guild-sr-active #sr #sr-name { width:100%; }
 .guild-sr-active #sr .share-bar button:last-child { grid-area:auto; border-color:var(--line); }
 .guild-sr-active #raidList :is(.guild-sr-create, .guild-sr-detail)[hidden],
