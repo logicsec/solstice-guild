@@ -28,3 +28,21 @@ export function filterRaider(player, name, byId, query='', boss='') {
   });
   return {visible:matching.length>0,picks:matching};
 }
+
+// Summarize the same filtered picks that are visible in the Raiders table.
+export function rosterTotals(matches) {
+  const counts=new Map();
+  let raiders=0, reserves=0, hidden=false;
+  for(const match of matches) {
+    if(!match.visible) continue;
+    raiders++;
+    if(!Array.isArray(match.picks)) { hidden=true; continue; }
+    for(const id of new Set(match.picks)) {
+      counts.set(id,(counts.get(id)??0)+1);
+      reserves++;
+    }
+  }
+  if(hidden) return {raiders,hidden};
+  const items=[...counts].sort((a,b)=>b[1]-a[1]);
+  return {raiders,hidden,reserves,items,contested:items.filter(([,n])=>n>1).length};
+}

@@ -1,6 +1,6 @@
 import { showSolsticeDialog } from './solstice-dialog.js?v=2';
 import { guildIcon } from './icons.js';
-import { normalizeSearch as normalize, raidBosses, matchesBoss, filterRaider } from './soft-reserve-filters.js?v=1';
+import { normalizeSearch as normalize, raidBosses, matchesBoss, filterRaider, rosterTotals } from './soft-reserve-filters.js?v=2';
 
 const $ = id => document.getElementById(id);
 const root = $('sr');
@@ -463,18 +463,28 @@ function drawRaiders(keepScroll = false) {
   if (!keepScroll) hideTooltip();
   const roster = $('sr-roster');
   const query = $('sr-raider-query').value, boss = $('sr-raider-boss').value;
-  let count = 0;
+  const matches = [];
   for (const row of roster.querySelectorAll('[data-raider]')) {
     const player = sheet.players[Number(row.dataset.raider)];
     const match = filterRaider(player,displayName(player),byId,query,boss);
     row.hidden = !match.visible;
-    if (match.visible) count++;
+    matches.push(match);
     const matching = new Set(match.picks || []);
     for (const chip of row.querySelectorAll('[data-reserved-item]')) {
       const id = Number(chip.dataset.reservedItem);
       chip.hidden = !matching.has(id);
     }
   }
+  const totals=rosterTotals(matches);
+  const count=totals.raiders;
+  const metric=(label,value)=>'<span>'+label+' <strong>'+value+'</strong></span>';
+  $('sr-totals').innerHTML=metric('Raiders',count+' / '+sheet.players.length)+
+    (concealed || totals.hidden ? '<span>Picks hidden</span>' :
+      metric('Reserves',totals.reserves)+metric('Unique items',totals.items.length)+metric('Contested',totals.contested));
+  const breakdown=$('sr-breakdown');
+  breakdown.hidden=concealed || totals.hidden || !totals.items?.length;
+  $('sr-item-counts').innerHTML=breakdown.hidden ? '' : totals.items.map(([id,n])=>
+    '<li><span>'+escape(byId.get(id)?.[1]??'Item #'+id)+'</span><strong>'+n+'</strong></li>').join('');
   $('sr-raider-results').textContent = count+' / '+sheet.players.length;
   $('sr-roster-empty').hidden = count>0;
   if (!keepScroll) roster.scrollTop=0;
@@ -515,10 +525,16 @@ function renderSheet(data, editHard = false) {
       ${!draft && !concealed ? '<option value="taken">Reserved</option><option value="contested">Contested</option><option value="free">Unreserved</option>' : ''}</select>${bossFilter('sr-boss','Filter raid loot by boss')}</div>
     <div id="sr-list"></div>
     <p class="loot-source">${sheet.catalog==='atlasloot' ? 'AtlasLoot Forever Edition + WoWSims Forever' : 'Original ForeverMyBIS list · Saved reserves preserved'}</p></section>
-    ${hardMode ? '' : `<section class="roster-panel panel"><div class="line"><h2>Raiders</h2><div class="roster-summary"><span id="sr-raider-results" aria-live="polite"></span><button id="sr-refresh" aria-label="Refresh sheet">${icon('refresh')}</button></div></div>
+    ${hardMode ? '' : `<section class="roster-panel panel"><div class="line"><h2>Raiders</h2><div class="roster-summary"><span id="sr-raider-results"></span><button id="sr-refresh" aria-label="Refresh sheet">${icon('refresh')}</button></div></div>
     <div class="filters roster-filters"><label>${icon('search')}<input type="search" id="sr-raider-query" aria-label="Search raiders or reserved items" placeholder="Search raider, item, class, spec or ID"></label>${bossFilter('sr-raider-boss','Filter raiders by boss')}</div>
     ${concealed ? '<p class="roster-hint">Hidden picks cannot match item or boss filters until the sheet is locked.</p>' : ''}
-    <div id="sr-roster"></div></section>`}</div></div>`;
+    <div id="sr-roster"></div>
+    <div class="sr-totals-bar">
+      <div id="sr-totals" role="status" aria-atomic="true"></div>
+      <details id="sr-breakdown" hidden><summary>Item counts</summary>
+        <ul id="sr-item-counts" aria-label="Reserves by item"></ul>
+      </details>
+    </div></section>`}</div></div>`;
   if (!draft) {
     $('sr-url').onclick = event => event.target.select();
     $('sr-share').onclick = () => run(()=>copy(shared,'Raid link copied.'));
