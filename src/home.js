@@ -172,16 +172,13 @@ export async function publicHome(env, url, session) {
     ${notice ? '<p class="notice" role="status">' + escape(notice) + '</p>' : ''}
     </div>
     <nav class="raid-links" aria-label="Raid tools">
-      <h2>Raid tools</h2>
-      ${[
-        ['Raid calendar','/?tool=raid&view=calendar','Find a raid and sign up'],
-        ['Soft Reserves','/soft-reserve','Reserve loot for your next run'],
-        ['Gear Planner','/gear-planner','Compare gear and plan upgrades']
-      ].map(([name,path,hint],i)=>`<a href="${escape(session || path==='/soft-reserve' ? path : loginLink(path))}">
-        <span class="tool-index" aria-hidden="true">0${i+1}</span>
-        <span><strong>${name}</strong><small>${hint}</small></span>
+      <a href="/soft-reserve">
+        <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+          <path d="M3 7 12 2l9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/>
+        </svg>
+        <span><strong>Soft Reserves</strong><small>Reserve loot for your next run</small></span>
         <span class="tool-arrow" aria-hidden="true">↗</span>
-      </a>`).join('')}
+      </a>
     </nav>
   </div></section>
   <section class="chronicle home-journal" id="chronicle" aria-labelledby="chronicle-title">
