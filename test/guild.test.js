@@ -138,6 +138,10 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   for (const [,symbol] of plannerHtml.matchAll(/tabler-icons\.svg(?:\?[^#"]+)?#([a-z0-9-]+)/g)) assert.ok(tablerSprite.includes('id="'+symbol+'"'),'missing Tabler symbol '+symbol);
 
   assert.doesNotMatch(plannerHtml,/<div class="raid-nav-group">/);
+  const sidebar = plannerHtml.match(/<aside class="raid-sidebar"[\s\S]*?<\/aside>/)[0];
+  assert.match(sidebar,/id="guildCharacterTrigger"[\s\S]*id="raidMenu"/);
+  assert.doesNotMatch(sidebar,/discordAccountTrigger/);
+  assert.match(plannerHtml,/<header class="hall-toolbar">[\s\S]*?id="discordAccountTrigger"/);
   const menu=plannerHtml.match(/<nav id="raidMenu"[\s\S]*?<\/nav>/)[0];
   assert.doesNotMatch(menu,/<details class="guild-menu-group"/);
   assert.deepEqual([...menu.matchAll(/class="nav-caption">([^<]+)/g)].map(m=>m[1]),['Guild Hall','Raiding','Tools']);

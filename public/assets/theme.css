@@ -77,7 +77,7 @@ code { color:var(--theme-code-color); }
 .guild-app :is(#previous,#prev,#next,[data-variant="secondary"]),.button.outline { --action-bg:color-mix(in srgb,var(--theme-secondary) 20%,var(--theme-secondary-bg)); --action-ink:var(--theme-secondary-text-emphasis); }
 .guild-app [data-variant="info"] { --action-bg:color-mix(in srgb,var(--theme-info) 20%,var(--theme-secondary-bg)); --action-ink:var(--theme-info-text-emphasis); }
 .guild-app .planner-page #save { background:var(--theme-primary-action-bg); color:var(--theme-primary-text-emphasis); border-color:transparent; border-radius:999px; }
-.guild-app .raid-sidebar .guild-discord-card .guild-signout { background:var(--theme-danger-bg-subtle); color:var(--theme-danger-text-emphasis); border-color:transparent; border-radius:999px; }
+.guild-app .hall-toolbar .guild-discord-card .guild-signout { background:var(--theme-danger-bg-subtle); color:var(--theme-danger-text-emphasis); border-color:transparent; border-radius:999px; }
 .guild-app :is(#professionGrid,#auctionListings :where(.pager)) button {
  background:var(--theme-menu-selected-bg); color:var(--theme-menu-selected-color);
  border:1px solid transparent; border-radius:6px;
@@ -112,7 +112,7 @@ code { color:var(--theme-code-color); }
 .tabler-icon { width:18px; height:18px; display:inline-block; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle; }
 
 .guild-app .raid-sidebar svg.tabler-icon { fill:none; stroke:currentColor; stroke-width:1.75; }
-.guild-app .raid-sidebar .guild-discord-icon { fill:none; stroke:currentColor; }
+.guild-app .hall-toolbar .guild-discord-icon { fill:none; stroke:currentColor; }
 .profession-progress-icon.tabler-icon { padding:4px; color:var(--theme-purple-text-emphasis); border-color:var(--theme-border-color); background:var(--theme-secondary-bg-subtle); }
 .activity-boss-skull.tabler-icon { width:13px; height:13px; color:var(--theme-danger); }
 .guild-character-arrow .tabler-icon,.guild-dashboard-count .tabler-icon { width:12px; height:12px; }
@@ -798,7 +798,7 @@ body.raid-teams-active #raidMessage:empty { display:none; }
 @media(max-width:600px) { .team-create-fields { grid-template-columns:1fr; } .team-setup { padding:14px; } .team-setup-step { padding:12px; } .team-schedule-times { grid-template-columns:1fr 1fr; } .team-schedule-times > label:last-child { grid-column:1/-1; } }
 
 /* Discord account menu uses live profile and guild statistics. */
-.guild-app .raid-sidebar .guild-discord-card { width:min(260px,calc(100vw - 32px)); padding:10px; background:var(--theme-secondary-bg); border:1px solid var(--theme-border-color); border-radius:8px; }
+.guild-app .hall-toolbar .guild-discord-card { width:min(260px,calc(100vw - 32px)); padding:10px; background:var(--theme-secondary-bg); border:1px solid var(--theme-border-color); border-radius:8px; }
 .guild-discord-card-head { display:flex; align-items:center; gap:9px; padding:10px; margin:-10px -10px 0; line-height:1.3; background:var(--theme-tertiary-bg); }
 .guild-discord-profile-avatar { display:flex; align-items:center; justify-content:center; flex:none; width:36px; height:36px; overflow:hidden; border:2px solid var(--theme-primary-border-subtle); border-radius:50%; background:var(--theme-primary-action-bg); color:#fff; font-size:16px; font-weight:700; }
 .guild-discord-profile-avatar img { width:100%; height:100%; object-fit:cover; }
@@ -806,14 +806,14 @@ body.raid-teams-active #raidMessage:empty { display:none; }
 .guild-app .guild-discord-card-head strong { color:var(--theme-light-text-emphasis); font-size:13px; }
 .guild-discord-badge { display:inline-block; padding:2px 5px; margin-inline-start:5px; border-radius:8px; background:var(--theme-primary-action-bg); color:var(--theme-primary-text-emphasis); font-size:9px; font-weight:700; }
 .guild-discord-card-head #discordCardUsername { display:block; margin-top:2px; color:var(--theme-body-color); font-size:11px; overflow-wrap:anywhere; }
-.guild-app .raid-sidebar .guild-discord-card #discordConnection { margin:3px 0 0; color:var(--theme-secondary-color); font-size:11px; }
-.guild-app .raid-sidebar .guild-discord-card-menu { display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:auto; align-content:start; align-items:stretch; gap:2px; height:auto; min-height:0; margin:0; padding:4px 0; border-top:1px solid var(--theme-border-color); }
-.guild-app .raid-sidebar .guild-discord-card-menu > button { display:flex; align-items:center; justify-content:flex-start; gap:9px; width:100%; padding:5px 2px; margin:0; min-height:34px; height:34px; text-align:left; line-height:1.25; font-weight:500; color:var(--theme-body-color); background:var(--theme-secondary-bg); font-size:13px; }
+.guild-app .hall-toolbar .guild-discord-card #discordConnection { margin:3px 0 0; color:var(--theme-secondary-color); font-size:11px; }
+.guild-app .hall-toolbar .guild-discord-card-menu { display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:auto; align-content:start; align-items:stretch; gap:2px; height:auto; min-height:0; margin:0; padding:4px 0; border-top:1px solid var(--theme-border-color); }
+.guild-app .hall-toolbar .guild-discord-card-menu > button { display:flex; align-items:center; justify-content:flex-start; gap:9px; width:100%; padding:5px 2px; margin:0; min-height:34px; height:34px; text-align:left; line-height:1.25; font-weight:500; color:var(--theme-body-color); background:var(--theme-secondary-bg); font-size:13px; }
 .guild-discord-card-menu button svg { box-sizing:content-box; width:15px; height:15px; padding:4px; background:var(--theme-tertiary-bg); border-radius:5px; color:var(--theme-primary-text-emphasis); }
-.guild-app .raid-sidebar .guild-discord-card-menu > button:hover { background:var(--theme-tertiary-bg); color:#fff; }
-.guild-app .raid-sidebar .guild-discord-card form { position:static; margin:0; padding:6px 0 0; background:transparent; border-top:1px solid var(--theme-border-color); }
-.guild-app .raid-sidebar .guild-discord-card .guild-signout { display:flex; align-items:center; justify-content:flex-start; gap:9px; width:100%; min-height:34px; padding:6px; margin:0; border:0; background:color-mix(in srgb,var(--theme-danger) 20%,var(--theme-secondary-bg)); color:var(--theme-danger-text-emphasis); text-align:left; }
-@media(pointer:coarse) { .guild-app .raid-sidebar .guild-discord-card-menu > button,.guild-app .raid-sidebar .guild-discord-card .guild-signout { min-height:44px; height:auto; } }
+.guild-app .hall-toolbar .guild-discord-card-menu > button:hover { background:var(--theme-tertiary-bg); color:#fff; }
+.guild-app .hall-toolbar .guild-discord-card form { position:static; margin:0; padding:6px 0 0; background:transparent; border-top:1px solid var(--theme-border-color); }
+.guild-app .hall-toolbar .guild-discord-card .guild-signout { display:flex; align-items:center; justify-content:flex-start; gap:9px; width:100%; min-height:34px; padding:6px; margin:0; border:0; background:color-mix(in srgb,var(--theme-danger) 20%,var(--theme-secondary-bg)); color:var(--theme-danger-text-emphasis); text-align:left; }
+@media(pointer:coarse) { .guild-app .hall-toolbar .guild-discord-card-menu > button,.guild-app .hall-toolbar .guild-discord-card .guild-signout { min-height:44px; height:auto; } }
 .team-delete-danger { max-width:640px; padding:18px; margin-top:28px; border:1px solid var(--theme-danger-border-subtle); border-radius:8px; background:var(--theme-secondary-bg); }
 .team-delete-danger h4 { margin:0 0 8px; color:var(--theme-danger-text-emphasis); }
 .team-delete-danger p { line-height:1.6; font-size:13px; }
@@ -891,7 +891,7 @@ body > footer:has(a[href="/terms"]), .guild-app #guildTermsFooter {
   border-top: 1px solid var(--theme-border-color, #343540);
 }
 @media (min-width: 901px) {
-  .guild-app #guildTermsFooter { inset-inline-start: 220px; }
+  .guild-app #guildTermsFooter { inset-inline-start: var(--guild-sidebar-width); }
 }
 body:has(> footer a[href="/terms"])::after,
 .guild-app .raid-content:has(> #guildTermsFooter)::after {
@@ -1393,7 +1393,7 @@ body.character-page-active .character-page-root .character-page-layout:has(> .ch
 .guild-app .raid-sidebar #raidMenu .guild-menu-items :is(button,a) { font:600 12px/1.4 var(--site-font); }
 .guild-app .raid-sidebar #raidMenu :is(button,a,summary) > .tabler-icon:first-child { color:var(--theme-primary); }
 .guild-app .raid-sidebar #raidMenu :is(button,a,summary):hover,
-.guild-app .raid-sidebar .guild-discord-trigger:hover { background:var(--theme-tertiary-bg); color:var(--ink); }
+.guild-app .hall-toolbar .guild-discord-trigger:hover { background:var(--theme-tertiary-bg); color:var(--ink); }
 .guild-app #raidPanel .raid-sidebar #raidMenu :is(button,a,summary):is([aria-current=true],[aria-current=page],[aria-expanded=true]),
 .guild-app .raid-sidebar #raidMenu .guild-menu-group[open] > summary {
  background:var(--theme-primary-bg-subtle); color:#f3e7cc; box-shadow:none; border-radius:var(--card-radius);
@@ -1608,10 +1608,12 @@ html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .macwall-home, > 
 .guild-app #raidPanel .guild-account #home-theme { order:2; background:none; border:none; color:var(--ink); box-shadow:none; }
 .guild-app #raidPanel .guild-account #home-theme:hover { color:var(--accent); }
 :is(.guild-dashboard-active,.guild-calendar-active,.raid-teams-active,.professions-active,.auction-active,.characters-active,.character-page-active,.planner-site-active,.guild-sr-active) :is(#raidPanel,#sharedRaidContent,#guildTermsFooter) { background:var(--surface); color:var(--ink); }
+body.guild-app.guild-dashboard-active #raidPanel > .raid-content,
 .guild-dashboard-active #raidPanel #sharedRaidContent { padding-top:0; }
+.guild-dashboard-active #raidPanel #raidMessage:empty { display:none; }
 .guild-app.guild-dashboard-active #raidPanel #raidList .guild-dashboard-hero {
  display:flex; justify-content:space-between; align-items:center; gap:24px; flex-wrap:wrap;
- padding:clamp(30px,4vw,64px) 0; min-height:0; border:0; border-bottom:1px solid var(--line); margin:0 0 8px;
+ padding:clamp(24px,2.6vw,40px) 0; min-height:0; border:0; border-bottom:1px solid var(--line); margin:0 0 8px;
 }
 .guild-app #raidList .guild-dashboard-layout .guild-dashboard-hero h2 {
  font:200 clamp(42px,4.7vw,76px)/1.1 var(--site-font); letter-spacing:-.045em; color:var(--ink); margin:12px 0 0;
@@ -1662,7 +1664,7 @@ html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .macwall-home, > 
 .guild-app #raidPanel .raid-sidebar :is(#guildCharacterOptions button,#discordAccountCard) { color:var(--ink); background-color:var(--container); }
 .guild-app #raidPanel .raid-sidebar #guildIdentity { background:none; color:var(--ink); }
 .guild-app #raidPanel .raid-sidebar #guildCharacterOptions button:is(:hover,[aria-selected=true]) { background:var(--hover); }
-.guild-app #raidPanel .raid-sidebar .guild-discord-account { flex:1; }
+.guild-app #raidPanel .hall-toolbar .guild-discord-account { position:relative; }
 .guild-app #raidList .guild-dashboard-layout .guild-character-name small { font:400 12px/1.5 var(--site-font); }
 .guild-app #raidList .guild-dashboard-layout .guild-dashboard-entry { padding-block:8px; }
 .guild-app #raidList .guild-dashboard-layout .roster-filters select { background-image: none; appearance:auto; padding-right:6px; }
@@ -1674,15 +1676,13 @@ html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .macwall-home, > 
 .guild-dashboard-active #guildRosterAdvancedFilters :is(input,select) { min-width:0; }
 
 /* Discord account */
-.guild-app #raidPanel .raid-sidebar .guild-account {
- padding-top:10px; gap:2px; border-color:var(--line);
-}
-.guild-app #raidPanel .raid-sidebar #discordAccountTrigger {
- display:grid; grid-template-columns:24px minmax(0,1fr) 14px; align-items:center; gap:9px;
- position:relative; padding:8px 6px; min-height:50px; background:none; border:none;
+
+.guild-app #raidPanel .hall-toolbar #discordAccountTrigger {
+ display:grid; grid-template-columns:24px minmax(0,auto) 14px; align-items:center; gap:9px;
+ position:relative; inset:auto; padding:6px; min-height:44px; background:none; border:none;
  border-radius:3px !important; text-align:left;
 }
-.guild-app #raidPanel .raid-sidebar #discordAccountTrigger:is(:hover,[aria-expanded=true]) { background:var(--hover); }
+.guild-app #raidPanel .hall-toolbar #discordAccountTrigger:is(:hover,[aria-expanded=true]) { background:var(--hover); }
 #discordAccountTrigger .guild-discord-icon-square {
  display:grid; place-items:center; width:24px; height:24px; background:none; border:none;
 }
@@ -1701,7 +1701,7 @@ html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .macwall-home, > 
 }
 #discordAccountTrigger .account-chevron { color:var(--muted); }
 #discordAccountTrigger[aria-expanded=true] .account-chevron { transform:rotate(180deg); }
-.guild-app #raidPanel .raid-sidebar #discordAccountCard {
+.guild-app #raidPanel .hall-toolbar #discordAccountCard {
  width:min(288px,calc(100vw - 32px)); box-sizing:border-box; max-height:min(74dvh,490px);
  padding:0; border:1px solid var(--line); border-radius:5px; color:var(--ink);
  background:var(--container); box-shadow:0 12px 36px #0003; font-family:var(--site-font);
@@ -1738,7 +1738,7 @@ html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .macwall-home, > 
 @media(pointer:coarse) { .guild-app #raidPanel #discordAccountCard :is(nav,form) button { min-height:44px; } }
 
 @media(max-width:900px) {
- .guild-app #raidPanel .raid-sidebar #discordAccountCard {
+ .guild-app #raidPanel .hall-toolbar #discordAccountCard {
    width:calc(100vw - 28px); max-height:calc(100dvh - 100px);
  }
 }
@@ -2473,16 +2473,19 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
   & button { color:var(--muted); background:none; padding:7px 6px; font:400 13px/1.4 var(--site-font); }
   & button:is(:hover,[aria-current=true]) { color:var(--ink); background:none; font-weight:600; }
  }
- & .guild-character-control { margin:8px 0; z-index:4; }
- & #guildCharacterName { font-size:12px; }
- & .guild-character-caption { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
- & #guildCharacterTrigger { margin:0; min-height:56px; --choice-bg:var(--nav-card); --choice-line:transparent; }
- & #guildCharacterOptions { inset:auto 0 calc(100% + 6px); max-height:min(320px,50dvh); }
- & .guild-account { margin:0; padding:3px 5px; border:0; background:var(--nav-card); border-radius:9px; }
- & #discordAccountTrigger { background:none; border:none; padding-inline:6px; }
- & #discordAccountTrigger .discord-identity { display:flex; flex-direction:column-reverse; gap:1px; }
- & #discordAccountTrigger .discord-identity small { text-transform:none; letter-spacing:0; font:400 11px/1.4 var(--site-font); }
- & #home-theme { flex:none; width:32px; min-height:32px; padding:0; justify-content:center; }
+ & .guild-character-control { flex:none; margin:0 0 14px; z-index:4; }
+ & #guildCharacterTrigger {
+  --choice-bg:color-mix(in srgb,var(--ink) 6%,var(--surface)); --choice-line:var(--line);
+  display:flex; align-items:center; gap:9px; min-height:44px; height:auto; padding:4px 9px;
+  &:is(:hover,[aria-expanded=true]) { --choice-bg:color-mix(in srgb,var(--ink) 10%,var(--surface)); border-color:var(--line)!important; }
+  & .guild-character-caption { display:none; }
+  & #guildCharacterIcon:empty { display:none; }
+  & #guildCharacterName { font:500 14px/1.4 var(--site-font); }
+  & .guild-character-chevron { margin-left:auto; color:var(--muted); width:14px; height:14px; }
+  &[aria-expanded=true] .guild-character-chevron { transform:rotate(180deg); }
+ }
+ & #guildCharacterOptions { --choice-bg:var(--container); --choice-line:var(--line); inset:calc(100% + 6px) 0 auto; max-height:min(320px,50dvh); }
+
 }
 @media(min-width:901px) {
  .guild-app.nav-compact #raidPanel { grid-template-columns:68px minmax(0,1fr); }
@@ -2491,14 +2494,11 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
   width:68px; padding-inline:10px;
   & .nav-brand { padding-inline:0; justify-content:center; }
   & .guild-sidebar-brand, & #guildCharacterName, & .guild-character-caption, & .guild-character-chevron,
-  & .raid-team-chevron, & #discordAccountTrigger :is(.discord-identity,.account-chevron), & #raidTeamNavigation { display:none; }
+  & .raid-team-chevron, & #raidTeamNavigation { display:none; }
   & #guildCharacterTrigger { display:grid; place-items:center; grid-template-columns:1fr; grid-template-rows:1fr; height:46px; padding:0; }
   & #guildCharacterOptions { width:215px; }
   & #raidMenu > :is(button,a) { font-size:0; gap:0; padding:0; justify-content:center; }
-  & .guild-account { padding:3px; }
-  & .guild-account { flex-direction:column-reverse; }
-  & #discordAccountTrigger { display:flex; justify-content:center; }
-  & #discordAccountTrigger .guild-discord-status { left:29px; }
+
  }
 }
 @media(max-width:900px) {
@@ -2512,5 +2512,42 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
   & .guild-character-control { margin-top:8px; }
   & #raidMenu > :is(button,a) { min-height:44px; }
   & #raidMenuToggle[aria-expanded=false] ~ .guild-character-control { display:none; }
+ }
+}
+
+/* Guild workspace toolbar */
+.guild-app #raidPanel > .hall-toolbar {
+ display:flex; align-items:center; justify-content:space-between; gap:20px;
+ position:sticky; top:0; z-index:42; min-width:0; height:68px; box-sizing:border-box;
+ padding-inline:clamp(24px,3vw,48px); background:var(--surface); border-bottom:1px solid var(--line);
+ & .hall-location { display:flex; align-items:center; gap:13px; min-width:0; font:500 13px/1.4 var(--site-font); }
+ & .hall-location a { color:var(--muted); text-decoration:none; }
+ & .hall-location a:hover { color:var(--accent); }
+ & .hall-location span { color:color-mix(in srgb,var(--ink) 34%,transparent); }
+ & .hall-location strong { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+ & .guild-account { display:flex; align-items:center; flex:none; width:auto; gap:16px; margin:0; padding:0; border:0; background:none; }
+ & #home-theme { order:0; display:grid; place-items:center; width:36px; min-height:36px; margin:0; padding:0; border:0; background:none; color:var(--muted); }
+ & #home-theme:hover { color:var(--ink); }
+ & #discordAccountTrigger { margin:0; width:auto; }
+ & #discordAccountTrigger .discord-identity small { display:none; }
+ & #discordAccountTrigger #guildIdentity { max-width:175px; color:var(--ink); padding:0; background:none; }
+ & #discordAccountTrigger .account-chevron { transform:rotate(180deg); }
+ & #discordAccountTrigger[aria-expanded=true] .account-chevron { transform:none; }
+ & #discordAccountCard { inset:calc(100% + 4px) 0 auto auto; overflow-y:auto; }
+}
+@media(min-width:901px) {
+ .guild-app #raidPanel { grid-template-rows:auto 1fr; }
+ .guild-app #raidPanel > .hall-toolbar { grid-column:2; grid-row:1; }
+ .guild-app #raidPanel > .raid-content { grid-row:2; }
+}
+@media(max-width:900px) {
+ .guild-app #raidPanel { position:relative; }
+ .guild-app #raidPanel > .hall-toolbar {
+  position:absolute; inset:0 64px auto auto; height:64px; padding:0; border:0; background:none;
+  & .hall-location, & #discordAccountTrigger :is(.discord-identity,.account-chevron) { display:none; }
+  & .guild-account { gap:4px; }
+  & #discordAccountTrigger { display:flex; justify-content:center; width:44px; }
+  & #discordAccountTrigger .guild-discord-status { left:27px; }
+  & #discordAccountCard { right:-50px; }
  }
 }
