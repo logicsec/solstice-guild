@@ -1629,7 +1629,7 @@ body.guild-app #raidPanel > .raid-content,
  display:flex; gap:clamp(18px,3vw,46px); width:auto; border:0; padding:0; margin:0;
 }
 .guild-app #raidList .guild-dashboard-layout .guild-dashboard-totals > div {
- display:flex; flex-direction:column-reverse; gap:3px; border:0; background:none; padding:0; min-height:0; box-shadow:none;
+ display:flex; flex-direction:column-reverse; align-items:flex-end; text-align:right; gap:3px; border:0; background:none; padding:0; min-height:0; box-shadow:none;
 }
 .guild-app #raidList .guild-dashboard-layout .guild-dashboard-totals dd { font:500 clamp(25px,2.6vw,40px)/1.2 var(--site-font); color:var(--ink); margin:0; }
 .guild-app #raidList .guild-dashboard-layout .raid-card { border:1px solid var(--line); border-radius:4px; box-shadow:none; background:none; }
@@ -2547,5 +2547,26 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
   & #discordAccountTrigger { display:flex; justify-content:center; width:44px; }
   & #discordAccountTrigger .guild-discord-status { left:27px; }
   & #discordAccountCard { right:-50px; }
+ }
+}
+
+/* Dark Guild Hall page accents. Keep the existing pattern and typography. */
+html[data-bs-theme=dark] .guild-app {
+ --hero-tint:var(--accent);
+ & #raidPanel :is(.guild-page-heading,.guild-sr-detail .sheet-heading) {
+  position:relative;
+  isolation:isolate;
+  &::before {
+   content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+   background:radial-gradient(ellipse 52% 140% at 67% 115%,color-mix(in srgb,var(--hero-tint) 16%,transparent),transparent 72%);
+  }
+  & :is(.eyebrow,small:first-child)::before { background-color:var(--hero-tint); }
+  & :is(h1,h2) strong { color:var(--hero-tint); }
+  & :is(#raidTitle,#marketTitle,#character-sheet-title,#sr-name,h1,h2):not(:has(strong)) {
+   color:var(--hero-tint);
+  }
+ }
+ & #raidPanel #raidList :is(.raid-card,.guild-sr-panel,.team-summary,.team-list-heading) h3::before {
+  background-color:var(--hero-tint);
  }
 }
