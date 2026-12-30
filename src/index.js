@@ -522,11 +522,11 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 ${privacyScript}
-<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-3"><link rel="stylesheet" href="/assets/theme.css?v=d852894cbdafa33c" onerror="this.onerror=null;this.href='/assets/theme.css?v=d852894cbdafa33c&amp;retry='+Date.now()"><link rel="stylesheet" href="/assets/soft-reserve.css?v=25"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-3"><link rel="stylesheet" href="/assets/theme.css?v=ca2e7921e1c32d2e" onerror="this.onerror=null;this.href='/assets/theme.css?v=ca2e7921e1c32d2e&amp;retry='+Date.now()"><link rel="stylesheet" href="/assets/soft-reserve.css?v=25"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
-<div><div class="eyebrow">Guild tools · US Normal</div><h1 id="marketTitle">Auction House</h1><p>Alliance listings and price history</p></div>
+<div><div class="eyebrow">Guild tools · US Normal</div><h1 id="marketTitle">Auction <span class="title-accent">House</span></h1><p>Alliance listings and price history</p></div>
 <div class="hero-stats" aria-label="Market snapshot"><div><span>Priced items</span><strong id="pricedItems">—</strong></div><div><span>Source scan</span><strong id="scanTime">—</strong></div><div><span>Refresh</span><strong>10 min</strong></div></div>
 </section>
 <section id="auctionPanel" class="board" aria-label="Market listings">
@@ -1734,6 +1734,7 @@ function raidReset(view, id) {
   byId('raidDashboardControls').hidden = !dashboard;
   byId('raidTitle').textContent = dashboard ? 'Raid Dashboard' : { raiding:'Raiding', groupPlanner:'Group Planner', signups:'My sign-ups', characters:'My characters', guildDashboard:'Overview', guildChat:'Guild Chat', softReserves:'Soft Reserves', craftingDirectory:'Crafting Directory', calendar:'Events', discover:'Find a raid', manage:'Manage raids', new:'New Raid', detail:'Raid details' }[view];
   if (view === 'calendar') byId('raidTitle').replaceChildren(document.createTextNode('Guild '),raidElement('strong','events'));
+  else accentPageTitle(byId('raidTitle'));
   byId('hallLocation').textContent = byId('raidTitle').textContent;
   byId('raidMenuLabel').textContent = byId('raidTitle').textContent;
   byId('raidMenuToggle').setAttribute('aria-label','Guild Hall menu, current view: ' + byId('raidTitle').textContent);
@@ -1769,9 +1770,15 @@ function raidStats(target, values) {
     target.append(box);
   }
 }
+function accentPageTitle(heading) {
+  const title = heading.textContent;
+  const split = title.lastIndexOf(' ');
+  if (split > 0) heading.replaceChildren(title.slice(0,split+1),raidElement('span',title.slice(split+1),'title-accent'));
+}
 function raidSectionBanner(title, description, actionLabel, onAction) {
   const banner = guildOverviewBanner(title, description);
   banner.classList.add('raid-section-banner');
+  accentPageTitle(banner.querySelector('h2'));
   if (onAction) {
     const action = raidElement('button',actionLabel,'raid-primary');
     action.type = 'button';

@@ -2553,7 +2553,7 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
 /* Dark Guild Hall page accents. Keep the existing pattern and typography. */
 html[data-bs-theme=dark] .guild-app {
  --hero-tint:var(--accent);
- & #raidPanel :is(.guild-page-heading,.guild-sr-detail .sheet-heading) {
+ & #raidPanel :is(#marketHero,.guild-page-heading,.guild-sr-detail .sheet-heading) {
   position:relative;
   isolation:isolate;
   &::before {
@@ -2561,9 +2561,12 @@ html[data-bs-theme=dark] .guild-app {
    background:radial-gradient(ellipse 52% 140% at 67% 115%,color-mix(in srgb,var(--hero-tint) 16%,transparent),transparent 72%);
   }
   & :is(.eyebrow,small:first-child)::before { background-color:var(--hero-tint); }
-  & :is(h1,h2) strong { color:var(--hero-tint); }
-  & :is(#raidTitle,#marketTitle,#character-sheet-title,#sr-name,h1,h2):not(:has(strong)) {
-   color:var(--hero-tint);
+  &:not(.character-profile-hero):not(.sheet-heading) :is(#raidTitle,#marketTitle,h1,h2) {
+   color:var(--ink);
+   font:200 clamp(34px,4.7vw,76px)/1.1 var(--site-font);
+   letter-spacing:-.045em;
+   overflow-wrap:anywhere;
+   & > :is(strong,.title-accent) { color:var(--hero-tint); font-weight:700; }
   }
  }
  & #raidPanel #raidList :is(.raid-card,.guild-sr-panel,.team-summary,.team-list-heading) h3::before {
