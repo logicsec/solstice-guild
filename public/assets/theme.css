@@ -1588,7 +1588,7 @@ html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .macwall-home, > 
  --theme-success-text-emphasis:#11684e; --theme-success-bg-subtle:#def4e9;
 }
 [data-bs-theme=light] .guild-app .raid-sidebar .solstice-lockup { filter:invert(1); }
-.guild-app #raidPanel > .raid-sidebar { background:var(--container); border-color:var(--line); }
+
 .guild-app #raidPanel .raid-sidebar #raidMenu :is(button,a,summary) {
  background:none; color:var(--muted); border-radius:3px; font:500 13px/1.5 var(--site-font);
 }
@@ -2447,8 +2447,9 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
 .guild-app #raidPanel > .raid-sidebar {
  --nav-card:color-mix(in srgb,var(--ink) 6%,var(--container));
  padding:0 12px 12px;
- background:var(--container);
+ background:var(--surface);
  border-color:var(--line);
+ box-shadow:none;
  & .nav-brand { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:22px 6px 20px 10px; flex:none; }
  & .guild-sidebar-brand { padding:0; margin:0; border:0; min-width:0; flex:0 1 122px; }
  & #navCompact { display:grid; place-items:center; margin:0; padding:0; width:28px; min-height:28px; border:0; color:var(--muted); background:none; }
