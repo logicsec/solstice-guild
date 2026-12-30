@@ -453,7 +453,7 @@ function reservedItem(id) {
   const row = byId.get(id);
   if (!row) return `<span class="sr-unknown-pick" data-reserved-item="${escape(id)}">Item #${escape(id)}</span>`;
   const [,, ,slot,type,,q,texture] = row;
-  return `<button type="button" class="sr-pick-chip q${q}" data-item="${id}" data-reserved-item="${id}" aria-label="Item details for ${escape(row[1])}">
+  return `<button type="button" class="sr-pick-chip guild-sr-item q${q}" data-item="${id}" data-reserved-item="${id}" aria-label="Item details for ${escape(row[1])}">
     <span class="sr-icon" aria-hidden="true"><span>${escape((type || slot).slice(0,3).toUpperCase())}</span>${iconImage(id,texture)}</span>
     <span class="sr-pick-label">${escape(row[1])}</span></button>`;
 }
@@ -507,7 +507,7 @@ function renderSheet(data, editHard = false) {
     return {row,hard,people,raiders,search:normalize([...row.slice(0,10),...Object.values(row[10]),quality[row[6]],sheet.raid,tags,...people,...raiders.map(p=>p.className)].join(' '))};
   });
   $('sr-view').innerHTML = `<header class="sr-heading" style="background-image:linear-gradient(90deg,#1e1f27 30%,#1e1f2755),url('/assets/raid-${sheet.instance}.webp')">
-    <div><small>${escape(sheet.raid)} · <b class="${sheet.state}">${sheet.state}</b></small>
+    <div><small>${escape(sheet.raid)} · <b class="guild-sr-badge ${sheet.state}">${sheet.state}</b></small>
     <h1 id="sr-sheet-title">${escape(sheet.title)}</h1>
     <div id="sr-date-line">${sheetDate()}</div>
     <p>${sheet.limit} SR per player · ${sheet.players.length} raiders · ${sheet.hard.length} HR${sheet.blind && sheet.state!=='locked' ? ' · Hidden until lock' : ''}${sheet.past?' · Past · view only':''}</p></div>
@@ -518,15 +518,15 @@ function renderSheet(data, editHard = false) {
       <button id="sr-share">${icon('clipboard-list')} Copy raid link</button>
     </div>`}
     <div class="workspace"><aside>${hardMode ? '' : organizer()}${playerPanel()}</aside>
-    <div class="sr-content"><section class="catalog panel"><div class="line"><h2>${hardMode ? 'Choose hard reserves' : 'Raid loot'}</h2><span id="sr-results"></span></div>
-    <div class="filters loot-filters"><label>${icon('search')}<input type="search" id="sr-query" aria-label="Search raid loot" placeholder="Search item, boss, stat, class, player or ID"></label>
+    <div class="sr-content"><section class="catalog panel guild-sr-panel"><div class="line"><h2>${hardMode ? 'Choose hard reserves' : 'Raid loot'}</h2><span id="sr-results"></span></div>
+    <div class="filters loot-filters guild-sr-filters"><label>${icon('search')}<input type="search" id="sr-query" aria-label="Search raid loot" placeholder="Search item, boss, stat, class, player or ID"></label>
     <select id="sr-filter" aria-label="Filter raid loot"><option value="all">All items</option><option value="hard">Hard reserves</option>
       ${sheet.catalog==='atlasloot' ? '<option value="tokens">Tier tokens</option>' : ''}
       ${!draft && !concealed ? '<option value="taken">Reserved</option><option value="contested">Contested</option><option value="free">Unreserved</option>' : ''}</select>${bossFilter('sr-boss','Filter raid loot by boss')}</div>
     <div id="sr-list"></div>
     <p class="loot-source">${sheet.catalog==='atlasloot' ? 'AtlasLoot Forever Edition + WoWSims Forever' : 'Original ForeverMyBIS list · Saved reserves preserved'}</p></section>
-    ${hardMode ? '' : `<section class="roster-panel panel"><div class="line"><h2>Raiders</h2><div class="roster-summary"><span id="sr-raider-results"></span><button id="sr-refresh" aria-label="Refresh sheet">${icon('refresh')}</button></div></div>
-    <div class="filters roster-filters"><label>${icon('search')}<input type="search" id="sr-raider-query" aria-label="Search raiders or reserved items" placeholder="Search raider, item, class, spec or ID"></label>${bossFilter('sr-raider-boss','Filter raiders by boss')}</div>
+    ${hardMode ? '' : `<section class="roster-panel panel guild-sr-panel"><div class="line"><h2>Raiders</h2><div class="roster-summary"><span id="sr-raider-results"></span><button id="sr-refresh" aria-label="Refresh sheet">${icon('refresh')}</button></div></div>
+    <div class="filters roster-filters guild-sr-filters"><label>${icon('search')}<input type="search" id="sr-raider-query" aria-label="Search raiders or reserved items" placeholder="Search raider, item, class, spec or ID"></label>${bossFilter('sr-raider-boss','Filter raiders by boss')}</div>
     ${concealed ? '<p class="roster-hint">Hidden picks cannot match item or boss filters until the sheet is locked.</p>' : ''}
     <div id="sr-roster"></div>
     <div class="sr-totals-bar">
@@ -544,9 +544,9 @@ function renderSheet(data, editHard = false) {
       if (!await discardChanges()) return;
       await load('Sheet refreshed.');
     });
-    $('sr-roster').innerHTML = sheet.players.map((p,i)=>`<div class="raider" data-raider="${i}" data-wow-class="${escape(p.className)}">
+    $('sr-roster').innerHTML = sheet.players.map((p,i)=>`<div class="raider guild-sr-row" data-raider="${i}" data-wow-class="${escape(p.className)}">
       <div class="sr-identity">${identity(p)}</div>
-      <div class="sr-reserved-items">${Array.isArray(p.picks) ? (p.picks.map(reservedItem).join('') || '<span>No picks</span>') : '<span>Picks hidden</span>'}</div>
+      <div class="sr-reserved-items guild-sr-my-picks">${Array.isArray(p.picks) ? (p.picks.map(reservedItem).join('') || '<span>No picks</span>') : '<span>Picks hidden</span>'}</div>
       ${!locked && (sheet.owner || p.mine) ? '<button data-remove="'+i+'" aria-label="Remove '+escape(displayName(p))+'">'+icon('x')+'</button>' : ''}</div>`).join('') +
       '<p class="empty" id="sr-roster-empty">'+(sheet.players.length?'No raiders match these filters.':'No reservations yet.')+'</p>';
     for (const button of root.querySelectorAll('[data-remove]')) button.onclick = () => removePlayer(sheet.players[button.dataset.remove]);
@@ -752,16 +752,21 @@ function drawLoot(filterOnly = false, keepScroll = false) {
     const badge = hardMode ?
       (people.length ? '<span class="claimed">Has SR</span>' :
         `<button data-pick="${id}" aria-pressed="${picked}" aria-label="${picked?'Remove hard reserve for ':'Hard reserve '}${escape(name)}">${icon(picked?'check':'shield')}HR</button>`)
-      : hard ? `<strong class="hr">${icon('shield')} HR</strong>` : locked ? '' :
+      : hard || locked ? '' :
       `<button data-pick="${id}" aria-pressed="${picked}" aria-label="${picked?'Remove ':'Reserve '}${escape(name)}"
         ${!picked && selected.size>=sheet.limit ? 'disabled' : ''}>${icon(picked?'check':'bookmark')}SR</button>`;
-    return `<article class="drop" data-drop="${id}" ${matching.has(id)?'':'hidden'}>
-      <button type="button" class="sr-icon q${q}" data-item="${id}" aria-label="Item details for ${escape(name)}">
-        <span aria-hidden="true">${escape((type || slot).slice(0,3).toUpperCase())}</span>${iconImage(id,image)}
-      </button>
-      <div><a class="q${q}" data-item="${id}" target="_blank" rel="noreferrer" href="https://www.wowhead.com/forever/item=${id}">${escape(name)}</a>
-      <p>${escape(boss)} · ${escape(info)}</p>
-      ${people.length ? '<p class="claimed">'+(people.length>1?'Contested · ':'')+escape(people.join(', '))+'</p>' : ''}</div>${badge}</article>`;
+    const status = (hardMode ? picked : hard) ? '<span class="guild-sr-badge locked">HR</span>' :
+      people.length ? '<span class="claimed">'+(people.length>1?'Contested · ':'')+escape(people.join(', '))+'</span>' :
+      concealed ? 'Picks hidden' : 'Available';
+    return `<article class="drop guild-sr-row" data-drop="${id}" ${matching.has(id)?'':'hidden'}>
+      <div class="sr-drop-info"><div class="guild-sr-item q${q}">
+        <button type="button" class="sr-icon q${q}" data-item="${id}" aria-label="Item details for ${escape(name)}">
+          <span aria-hidden="true">${escape((type || slot).slice(0,3).toUpperCase())}</span>${iconImage(id,image)}
+        </button>
+        <a class="q${q}" data-item="${id}" target="_blank" rel="noreferrer" href="https://www.wowhead.com/forever/item=${id}">${escape(name)}</a>
+      </div><small>${escape(boss)} · ${escape(info)}</small></div>
+      <small class="sr-drop-status">${status}</small>
+      <div class="guild-sr-actions">${badge}</div></article>`;
   }).join('') + '<p class="empty" id="sr-empty">No matching drops. Try another search or filter.</p>';
   $('sr-empty').hidden = hits.length > 0;
 }
