@@ -255,6 +255,7 @@ async function loadCharacter(env, slug, region = 'us') {
     lastLogin:Number.isFinite(profile.last_login_timestamp) ? profile.last_login_timestamp : null,
     className: localized(profile.character_class?.name),
     race: localized(profile.race?.name),
+    gender: profile.gender?.type ?? null,
     faction: localized(profile.faction?.name),
     ruleset: localized(profile.ruleset?.name), rulesetId:profile.ruleset?.id ?? null,
     guild: localized(profile.guild?.name),

@@ -20,7 +20,7 @@ test('embedded character sheet leaves the team page and navigation in place',()=
   const make=(tag,text,cls)=>new Element(tag,text,cls);
   const open=new Function('document','location','raidElement','tablerIcon','guildIcon','armorySpecs','guildRequest','return ('+openCharacterSheet.toString()+')')(document,location,make,()=>make('svg'),(kind,name)=>make(kind,name),{Warrior:[]},()=>new Promise(()=>{}));
   const target=make('div');let closed=0;
-  open({character:'Manual Warrior',class_name:'Warrior'},null,false,{target,onClose:()=>closed++});
+  open({character:'Manual Warrior',class_name:'Warrior',race:'Human',guild:'Solstice'},null,false,{target,onClose:()=>closed++});
   assert.equal(target.children[0].className,'character-page-root');
   assert.equal(location.href,'https://solsticeguild.net/?tool=raid&view=raiding&team=team-a');
   assert.ok(all(target).some(node=>node.textContent==='This character has no linked Armory profile.'));
@@ -35,6 +35,9 @@ test('embedded character sheet leaves the team page and navigation in place',()=
     assert.equal(bar?.max ?? null,expected);
     if (expected) assert.equal(bar.value,experience);
   }
+  const badges=all(target).filter(n=>n.className==='character-identity-icon');
+  assert.deepEqual(badges.map(n=>n.attributes['aria-label']),['Warrior','Human']);
+  assert.ok(!all(target).some(n=>n.className==='inspector-meta' || n.className==='character-banner-art'));
   const first=target.children[0];
   all(target).find(node=>node.className==='character-refresh').listeners.click();
   assert.notEqual(target.children[0],first,'refresh rerenders only the embedded sheet');

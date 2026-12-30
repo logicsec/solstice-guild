@@ -2470,8 +2470,14 @@ body.guild-dashboard-active #raidPanel > .raid-content {
 }
 .character-page-root .character-profile-grid > .character-profile-info { width: 100%; }
 .character-page-root .character-profile-hero .character-inspector-title { gap: 16px; margin: 0 0 16px; }
-.character-banner-art { display: grid; place-items: center; flex: none; border: 2px solid var(--class-color,var(--accent)); border-radius: 8px; overflow: hidden; box-shadow: 0 0 18px color-mix(in srgb,var(--class-color,var(--accent)) 28%,transparent); }
-.character-banner-art > .guild-symbol.forever-icon,.character-banner-art > svg { width: clamp(46px,6vw,72px); height: clamp(46px,6vw,72px); }
+.character-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.guild-app .character-page-root .character-profile-hero .character-name-row h2 { margin: 0; min-width: 0; }
+.character-identity-icons { display: flex; gap: 6px; }
+.character-identity-icon {
+  display: grid; place-items: center; width: clamp(24px, 2.2vw, 30px); aspect-ratio: 1;
+  border: 1px solid #ffffff45; border-radius: 6px; overflow: hidden; background: var(--container);
+}
+.character-identity-icon > :is(img,svg,.guild-symbol.forever-icon) { width: 100%; height: 100%; object-fit: cover; }
 .character-inspector-title .character-header-freshness { margin: 0 0 0 auto; align-self: flex-start; justify-content: flex-end; }
 .guild-app .character-header-freshness .character-refresh { padding: 5px 10px; border-radius: 8px; background: var(--hover); color: var(--accent); }
 .character-section-shortcuts { display: flex; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--line); }
@@ -2492,7 +2498,7 @@ body.guild-dashboard-active #raidPanel > .raid-content {
 
 .character-profile-hero .character-xp:not([hidden]) {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 12px;
-  width: min(100%, 340px); margin-top: 9px;
+  width: 100%; margin-top: 9px;
   font: 600 12px/1.4 var(--site-font); font-variant-numeric: tabular-nums;
   color: #cbd1dd;
 }

@@ -384,7 +384,10 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   dialog.setAttribute('aria-labelledby',title.id);
   const heading = raidElement('div',null,'character-inspector-title');
   const identity = raidElement('div');
-  identity.append(title,raidElement('p',[player.spec,player.class_name,player.role].filter(Boolean).join(' · '),'inspector-meta'));
+  const nameRow = raidElement('div',null,'character-name-row');
+  const badges = raidElement('div',null,'character-identity-icons');
+  nameRow.append(title,badges);
+  identity.append(nameRow);
 
   const progress = raidElement('div',null,'character-xp');
   identity.append(progress);
@@ -414,18 +417,42 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
     progress.append(raidElement('span',amount+' · '+percent),bar);
   }
   setLevel(player.level,player.experience);
-  const classArt = raidElement('div',null,'character-banner-art');
-  function showClass(className) {
-    classArt.setAttribute('data-wow-class',className || '');
-    classArt.replaceChildren(Object.hasOwn(armorySpecs,className)
-      ? guildIcon('class',className) : tablerIcon('shield'));
+  function showIdentity(className, character) {
+    badges.replaceChildren();
+    function badge(label, icon) {
+      const item = raidElement('span',null,'character-identity-icon');
+      item.title = label;
+      item.setAttribute('role','img');
+      item.setAttribute('aria-label',label);
+      item.append(icon);
+      badges.append(item);
+    }
+    const specs = Object.hasOwn(armorySpecs,className) ? armorySpecs[className] : [];
+    if (className) badge(className,guildIcon('class',className));
+    const race = character.race;
+    if (race) {
+      const slug = race.toLowerCase().replace(/[^a-z]/g,'');
+      const image = raidElement('img');
+      image.alt = '';
+      const gender = character.gender === 'FEMALE' ? 'female' : 'male';
+      image.addEventListener('error',()=>{
+        const fallback = () => image.replaceWith(tablerIcon('user-circle'));
+        if (!character.portrait) return fallback();
+        image.addEventListener('error',fallback,{once:true});
+        image.src = character.portrait;
+      },{once:true});
+      image.src = 'https://wow.zamimg.com/images/wow/icons/medium/achievement_character_'+slug+'_'+gender+'.jpg';
+      badge(race,image);
+    }
+    const match = specs.find(([name])=>name.toLowerCase() === (player.spec || '').toLowerCase());
+    if (match) badge(match[0],guildIcon('spec',match[0],'',className));
   }
-  showClass(player.class_name);
+  showIdentity(player.class_name,player);
   const freshness = raidElement('div',null,'character-header-freshness');
   const freshnessText = raidElement('span',player.armorySlug ? 'Loading Armory…' : '');
   const refreshButton = raidElement('button',null,'character-refresh');refreshButton.append(tablerIcon('refresh'),document.createTextNode('Refresh'));refreshButton.type='button';refreshButton.addEventListener('click',()=>target ? openCharacterSheet(player,event,organizer,{target,onClose}) : location.reload());
   freshness.append(freshnessText,refreshButton);
-  heading.append(classArt,identity);
+  heading.append(identity);
   heading.append(freshness);
   const header = raidElement('header',null,'character-profile-hero guild-page-heading');
   const inner = raidElement('div',null,'character-profile-grid');
@@ -635,8 +662,7 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
     const className = character.className || player.class_name;
     reviewIdentity = {...reviewIdentity,character:character.name || player.character,class:className,ruleset:event?.settings?.team?.ruleset || player.rulesetId || character.rulesetId || 2};
     if (reviewRequested) loadReview();
-    showClass(className);
-    identity.querySelector('.inspector-meta').textContent = [[player.spec,className].filter(Boolean).join(' '),character.race,character.guild].filter(Boolean).join(' · ');
+    showIdentity(className,character);
     freshnessText.textContent = [character.itemLevel != null ? 'Item level '+character.itemLevel : null,
       character.lastLogin ? 'Last seen '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(character.lastLogin)) : null].filter(Boolean).join(' · ');
     if (character.level != null) setLevel(character.level,character.experience);
