@@ -254,7 +254,7 @@ async function loadCharacter(env, slug, region = 'us') {
     experience: Number.isSafeInteger(profile.experience) && profile.experience >= 0 ? profile.experience : null,
     lastLogin:Number.isFinite(profile.last_login_timestamp) ? profile.last_login_timestamp : null,
     className: localized(profile.character_class?.name),
-    race: localized(profile.race?.name),
+    race: localized(profile.race?.name), raceId:profile.race?.id ?? null,
     gender: profile.gender?.type ?? null,
     faction: localized(profile.faction?.name),
     ruleset: localized(profile.ruleset?.name), rulesetId:profile.ruleset?.id ?? null,

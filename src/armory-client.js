@@ -136,17 +136,55 @@ export function renderArmoryProfile(character) {
     for (const item of equipped.values()) appendSlot(right,item.slot,item);
     sheet.append(left);
     const model = character.render || character.portrait;
-    if (model) {
+    // Forever Ultimate Calculator's public dressing-room embed. No member or character identifiers.
+    const race = character.raceId;
+    const body = {FEMALE:1,MALE:0}[character.gender];
+    const slots = 'HEAD NECK SHOULDER BACK CHEST SHIRT TABARD WRIST HANDS WAIST LEGS FEET FINGER_1 FINGER_2 TRINKET_1 TRINKET_2 MAIN_HAND OFF_HAND RANGED'.split(' ');
+    const worn = character.gear.map(item=>{
+      const index = slots.indexOf(item.slotType);
+      if (index < 0 || !Number.isSafeInteger(item.id) || item.id < 1) return '';
+      return String.fromCharCode(97+index)+item.id;
+    }).filter(Boolean).join('.');
+    const canPreview = [1,2,3,4,5,6,7,8,10,11].includes(race) && Number.isInteger(body) && worn;
+    if (model || canPreview) {
       const showcase = raidElement('div',null,'character-showcase');
       const image = raidElement('img');
       image.alt = character.name;
-      image.src = model;
       if (character.renderStyle === 'main-raw') image.className = 'character-model-raw';
-      image.addEventListener('error',()=>{
-        showcase.remove();
-        sheet.classList.remove('equipment-with-model');
-      },{once:true});
-      showcase.append(image);
+      const toggle = raidElement('button',null,'character-model-toggle');
+      toggle.type = 'button';
+      let frame;
+      function showModel(active) {
+        if (frame) frame.remove();
+        frame = null;
+        if (active) {
+          frame = raidElement('iframe');
+          frame.title = 'Interactive 3D gear preview for '+character.name;
+          frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+          frame.referrerPolicy = 'no-referrer';
+          frame.loading = 'lazy';
+          frame.src = 'https://mattjcr.github.io/wowforeverultimatecalculator/embed/?'+new URLSearchParams({r:String(race),a:String(body),g:worn});
+          showcase.append(frame);
+        }
+        image.hidden = active;
+        toggle.textContent = active ? 'Show portrait' : 'View in 3D';
+      }
+      if (model) {
+        image.addEventListener('error',()=>{
+          if (canPreview) { toggle.remove(); if (!frame) showModel(true); }
+          else { showcase.remove(); sheet.classList.remove('equipment-with-model'); }
+        },{once:true});
+        image.src = model;
+        showcase.append(image);
+      }
+      if (canPreview) {
+        if (model) {
+          toggle.addEventListener('click',()=>showModel(!frame));
+          showcase.append(toggle);
+        }
+        showModel(!model || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+        showcase.append(raidElement('small','3D gear preview · Default appearance','character-preview-caption'));
+      }
       sheet.classList.add('equipment-with-model');
       sheet.append(showcase);
     }
@@ -612,9 +650,8 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
       };
       window.addEventListener('popstate',restoreView);
     }
-    header.append(shortcuts);
     const pageLayout = raidElement('div',null,'character-page-layout');
-    pageLayout.append(pageContent);
+    pageLayout.append(shortcuts,pageContent);
     dialog.append(pageLayout);
   } else {
     overview.replaceChildren();
