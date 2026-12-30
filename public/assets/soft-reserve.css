@@ -450,7 +450,14 @@ body #sr .sheet-heading h1 { font:400 clamp(30px,3.6vw,54px)/1.14 var(--site-fon
 #sr .sheet-metrics dd { font:500 clamp(24px,2.6vw,38px)/1.15 var(--site-font); color:var(--ink); margin:0; }
 #sr .share-bar { padding:0 0 20px; margin:0 0 24px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; }
 #sr .share-bar label,#sr :is(#sr-results,#sr-raider-results,#sr-count,#sr-hard-count,.loot-source) { font:400 12px/1.55 var(--mono); color:var(--muted); }
-#sr .share-bar input { font:400 12px var(--mono); border:0; color:var(--muted); background:none; padding-inline:0; }
+#sr .share-bar label, #sr .share-bar input {
+  margin:0; padding:0; height:40px; font:400 12px/20px var(--mono); color:var(--muted);
+}
+#sr .share-bar label { align-items:center; }
+#sr .share-bar input { border:0; background:none; }
+@media (min-width:681px) {
+  #sr .share-bar :is(label,input) { align-self:baseline; }
+}
 #sr #sr-share { border-radius:3px; }
 #sr .workspace { gap:clamp(20px,3vw,44px); }
 #sr .workspace .panel { background:var(--panel); border:1px solid var(--edge); border-radius:4px; padding:clamp(16px,1.65vw,24px); }
