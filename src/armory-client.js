@@ -386,13 +386,34 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   const identity = raidElement('div');
   identity.append(title,raidElement('p',[player.spec,player.class_name,player.role].filter(Boolean).join(' · '),'inspector-meta'));
 
-  const level = raidElement('span',undefined,'character-banner-level');
-  function setLevel(value) {
-    level.textContent = value == null ? '' : 'Level '+value;
-    level.hidden = value == null;
-    if (value != null) level.setAttribute('aria-label','Level '+value);
+  const progress = raidElement('div',null,'character-xp');
+  identity.append(progress);
+  function setLevel(value, xp) {
+    // Forever XP to the next level, indexed by current level. Level 60 is capped.
+    const required = [
+      0, 400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500,
+      7600, 8800, 10100, 11400, 12900, 14400, 16000, 17700, 19400, 21300,
+      23200, 25200, 27300, 29400, 31700, 34000, 36400, 38900, 41400, 44300,
+      47400, 50800, 54500, 58600, 62800, 67100, 71600, 76100, 80800, 85700,
+      90700, 95800, 101000, 106300, 111800, 117500, 123200, 129100, 135100, 141200,
+      147500, 153900, 160400, 167100, 173900, 180800, 187900, 195000, 202300, 209800,
+    ][value];
+    progress.replaceChildren();
+    progress.hidden = !Number.isInteger(value) || value < 1;
+    if (progress.hidden) return;
+    progress.append(raidElement('strong','Level '+value));
+    if (!required || !Number.isSafeInteger(xp) || xp < 0 || xp > required) return;
+    const bar = raidElement('progress');
+    bar.max = required;
+    bar.value = xp;
+    const amount = xp.toLocaleString('en-US')+' / '+required.toLocaleString('en-US')+' XP';
+    const percent = Math.floor(1000*xp/required)/10+'%';
+    bar.setAttribute('aria-label','Experience toward level '+(value+1));
+    bar.setAttribute('aria-valuetext',amount+' ('+percent+')');
+    bar.title = (required-xp).toLocaleString('en-US')+' XP to level '+(value+1)+' · Last Armory snapshot';
+    progress.append(raidElement('span',amount+' · '+percent),bar);
   }
-  setLevel(player.level);
+  setLevel(player.level,player.experience);
   const classArt = raidElement('div',null,'character-banner-art');
   function showClass(className) {
     classArt.setAttribute('data-wow-class',className || '');
@@ -400,8 +421,6 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
       ? guildIcon('class',className) : tablerIcon('shield'));
   }
   showClass(player.class_name);
-  identity.prepend(raidElement('p','Solstice Guild','eyebrow'));
-  title.append(level);
   const freshness = raidElement('div',null,'character-header-freshness');
   const freshnessText = raidElement('span',player.armorySlug ? 'Loading Armory…' : '');
   const refreshButton = raidElement('button',null,'character-refresh');refreshButton.append(tablerIcon('refresh'),document.createTextNode('Refresh'));refreshButton.type='button';refreshButton.addEventListener('click',()=>target ? openCharacterSheet(player,event,organizer,{target,onClose}) : location.reload());
@@ -620,7 +639,7 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
     identity.querySelector('.inspector-meta').textContent = [[player.spec,className].filter(Boolean).join(' '),character.race,character.guild].filter(Boolean).join(' · ');
     freshnessText.textContent = [character.itemLevel != null ? 'Item level '+character.itemLevel : null,
       character.lastLogin ? 'Last seen '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(character.lastLogin)) : null].filter(Boolean).join(' · ');
-    if (character.level != null) setLevel(character.level);
+    if (character.level != null) setLevel(character.level,character.experience);
     const gear = character.gear;
     const stats = raidElement('div',null,'raid-stats');
     raidStats(stats,[

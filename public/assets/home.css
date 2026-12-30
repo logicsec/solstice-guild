@@ -2489,3 +2489,19 @@ body.guild-dashboard-active #raidPanel > .raid-content {
 .equipment-item-tooltip .tooltip-flavor { margin-top: 6px; color: #f4ce67; font-style: italic; }
 .equipment-item-tooltip .tooltip-durability { margin-top: 6px; color: #aaa8a4; }
 .equipment-item-tooltip .tooltip-requirement { margin-top: 8px; padding-top: 6px; border-top: 1px solid #464548; color: #f1ac58; }
+
+.character-profile-hero .character-xp:not([hidden]) {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 12px;
+  width: min(100%, 340px); margin-top: 9px;
+  font: 600 12px/1.4 var(--site-font); font-variant-numeric: tabular-nums;
+  color: #cbd1dd;
+}
+.character-xp strong { color: #f9bf59; }
+.character-xp span { margin-left: auto; }
+.character-xp progress {
+  display: block; width: 100%; height: 7px; appearance: none; overflow: hidden;
+  border: 0; border-radius: 5px; background: #353546; accent-color: #ad88ff;
+}
+.character-xp progress::-webkit-progress-bar { background: #353546; }
+.character-xp progress::-webkit-progress-value { background: linear-gradient(90deg,#8458d9,#c2a2ff); }
+.character-xp progress::-moz-progress-bar { background: linear-gradient(90deg,#8458d9,#c2a2ff); }

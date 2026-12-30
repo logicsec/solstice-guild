@@ -251,6 +251,7 @@ async function loadCharacter(env, slug, region = 'us') {
   ].map(([group,values])=>[group,values.filter(([,value])=>Number.isFinite(value))]).filter(([,values])=>values.length);
   return {
     slug, name, level: profile.level ?? null,
+    experience: Number.isSafeInteger(profile.experience) && profile.experience >= 0 ? profile.experience : null,
     lastLogin:Number.isFinite(profile.last_login_timestamp) ? profile.last_login_timestamp : null,
     className: localized(profile.character_class?.name),
     race: localized(profile.race?.name),

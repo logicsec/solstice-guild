@@ -25,6 +25,16 @@ test('embedded character sheet leaves the team page and navigation in place',()=
   assert.equal(location.href,'https://solsticeguild.net/?tool=raid&view=raiding&team=team-a');
   assert.ok(all(target).some(node=>node.textContent==='This character has no linked Armory profile.'));
   assert.ok(all(target).some(node=>node.tagName==='class' && node.textContent==='Warrior'));
+  for (const [level,experience,expected] of [[58,101150,202300],[59,0,209800],[60,0,null],[58,null,null],[58,202301,null]]) {
+    const panel=make('div');
+    open({character:'Example',class_name:'Warrior',level,experience},null,false,{target:panel});
+    const nodes=all(panel);
+    assert.ok(!nodes.some(n=>n.textContent==='Solstice Guild'));
+    assert.ok(nodes.some(n=>n.textContent==='Level '+level));
+    const bar=nodes.find(n=>n.tagName==='progress');
+    assert.equal(bar?.max ?? null,expected);
+    if (expected) assert.equal(bar.value,experience);
+  }
   const first=target.children[0];
   all(target).find(node=>node.className==='character-refresh').listeners.click();
   assert.notEqual(target.children[0],first,'refresh rerenders only the embedded sheet');
