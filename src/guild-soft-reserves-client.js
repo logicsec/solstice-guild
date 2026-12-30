@@ -31,7 +31,6 @@ export async function renderGuildSoftReserves(root,isCurrent) {
   const normalized=value=>String(value??'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'');
   const matches=(query,text)=>normalized(query).trim().split(/\s+/).every(term=>normalized(text).includes(term));
   function badge(text,kind){return node('span',text,'guild-sr-badge '+kind);}
-  function link(text,href){const a=node('a',text,'guild-sr-action');a.href=href;return a;}
   function action(text,fn,cls='guild-sr-action'){const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;}
   function detailAction(text,s,character=null){return action(text,()=>openDetail(s.id,character));}
   function itemChip(item) {
@@ -81,14 +80,14 @@ export async function renderGuildSoftReserves(root,isCurrent) {
     }
     if(!loot.length)lootList.append(node('p','No matching received loot. Organizers can import Gargul awards and match them to characters on a sheet.'));
   }
-  let detailGeneration=0, detailId=null;
+  let detailGeneration=0;
   function setSheetRoute(id) {
     const url=new URL(location.href);
     if(id)url.searchParams.set('sheet',id);else url.searchParams.delete('sheet');
     history.replaceState(null,'',url);
   }
   function showList(){
-    detailGeneration++;detailId=null;detailRoot.hidden=createRoot.hidden=true;
+    detailGeneration++;detailRoot.hidden=createRoot.hidden=true;
     detailRoot.replaceChildren();createRoot.replaceChildren();panel.hidden=lootPanel.hidden=false;setSheetRoute(null);load();
   }
   function createSheet() {
@@ -110,103 +109,34 @@ export async function renderGuildSoftReserves(root,isCurrent) {
     };
   }
   async function openDetail(id,preferred=null) {
-    const generation=++detailGeneration;detailId=id;setSheetRoute(id);
+    const generation=++detailGeneration;setSheetRoute(id);
     panel.hidden=lootPanel.hidden=createRoot.hidden=true;detailRoot.hidden=false;detailRoot.replaceChildren();
     const detail=node('section',null,'raid-card guild-sr-panel');detailRoot.append(detail);detail.append(node('p','Loading reserve sheet…'));
     const characterList=data?.characters??[];
     const summary=data?.sheets.find(s=>s.id===id);
     const initial=preferred||characterList.find(c=>summary?.players?.some(p=>p.own&&p.name.toLowerCase()===c.name.toLowerCase()))?.slug||characterList[0]?.slug||'';
-    const request=(params,body)=>guildRequest('/api/soft-reserve/'+id+'?guildHall=1'+(params?'&character='+encodeURIComponent(params):''),body);
-    try{
-      const sheet=await request(initial);
-      if(generation!==detailGeneration||!isCurrent())return;
+    const controller=new AbortController();
+    const observer=new MutationObserver(()=>{
+      if(!detail.isConnected){
+        controller.abort();
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.body,{childList:true,subtree:true});
+    try {
+      const {mountReserves}=await import('/assets/soft-reserve.js?v=21');
+      if(!isCurrent()||generation!==detailGeneration||controller.signal.aborted)return;
+      detail.className='guild-sheet';
+      detail.id='sr';
       detail.replaceChildren();
-      const header=node('div',null,'guild-sr-heading'),intro=node('div');
-      intro.append(node('h3',sheet.title),node('p',[sheet.raid,sheet.raidDate||'Date not set',sheet.limit+' SR per player',sheet.players.length+' raiders'].join(' · ')));
-      const tags=node('div',null,'guild-sr-badges');tags.append(badge(sheet.state[0].toUpperCase()+sheet.state.slice(1),sheet.state));if(sheet.past)tags.append(badge('Past · read only','past'));
-      header.append(intro,tags,action('Back to sheets',showList),link('Public sheet','/soft-reserve/'+id));detail.append(header);
-      const note=node('p');note.setAttribute('role','status');detail.append(note);
-      const mine=sheet.players.find(p=>p.mine);
-      const draft=sheet.state==='draft',past=sheet.past,organizer=sheet.owner;
-      const chosen=characterList.find(c=>c.slug===initial);
-      const sameName=sheet.players.find(p=>chosen&&p.name.toLowerCase()===chosen.name.toLowerCase());
-      const edit=(!past&&sheet.state==='open'&&!!chosen&&(!sameName||mine?.name===sameName.name)) || (!past&&draft&&organizer);
-      const selected=new Set(draft?sheet.hard:(mine?.picks??[]));
-      const catalog=new Map(sheet.items.map(row=>[row[0],row])), claimed=new Map();
-      for(const p of sheet.players)for(const pick of p.picks??[]){if(!claimed.has(pick))claimed.set(pick,[]);claimed.get(pick).push(p.name);}
-      if(!draft){
-        const ownControls=node('div',null,'guild-sr-filters');
-        const character=select('Your linked character',[['','Choose your character'],...characterList.map(c=>[c.slug,c.name])]);character.value=initial;
-        character.onchange=()=>openDetail(id,character.value);
-        ownControls.append(node('strong','Your character'),character);
-        if(!characterList.length)ownControls.append(node('small','Link a character under My characters to edit in Guild Hall.'));
-        if(sameName&&!mine)ownControls.append(node('small','This is an older private-link reservation. Open its original edit link while signed in and save to link it.'));
-        detail.append(ownControls);
-      }
-      if(organizer&&!past&&!draft){
-        const lock=action(sheet.state==='locked'?'Reopen reserves':'Lock reserves',async()=>{
-          if(!await showSolsticeDialog({title:sheet.state==='locked'?'Reopen reserves?':'Lock reserves?',message:'This changes whether raiders can update their picks.',confirmLabel:'Confirm'}))return;
-          try{await request(initial,{action:sheet.state==='locked'?'reopen':'lock',revision:sheet.revision});await openDetail(id,initial);}catch(e){note.textContent=e.message;}
-        });detail.append(lock);
-      }
-      const filterbar=node('div',null,'guild-sr-filters'),query=node('input');query.type='search';query.placeholder='Search item, boss or raider';query.setAttribute('aria-label','Search raid loot');
-      const bosses=select('Filter loot by boss',[['','All bosses'],...[...new Set(sheet.items.map(i=>i[2]))].map(b=>[b,b])]);
-      const status=select('Filter loot status',[['','All items'],['reserved','Reserved'],['hard','Hard reserves'],['available','Available']]);
-      filterbar.append(query,bosses,status);detail.append(node('h3',draft?'Hard reserves':'Raid loot'),filterbar);
-      const items=node('div',null,'guild-sr-list guild-sr-detail-items');detail.append(items);
-      const footer=node('div',null,'guild-sr-selection');
-      const picks=node('div',null,'guild-sr-my-picks');
-      footer.append(picks);detail.append(footer);
-      const submit=action(draft?'Save draft':'Save my reserves',async()=>{
-        submit.disabled=true;
-        try{
-          if(draft)await request(initial,{action:'draft',revision:sheet.revision,items:[...selected]});
-          else await request(initial,{action:'save',name:mine?.name||chosen?.name,revision:mine?.revision||0,items:[...selected]});
-          await openDetail(id,initial);
-        }catch(e){note.textContent=e.message;submit.disabled=false;}
-      },'raid-primary');
-      const publish=draft?action('Publish',async()=>{
-        if(!await showSolsticeDialog({title:'Publish this sheet?',message:'Anyone with the raid link can make reserves until the raid date passes.',confirmLabel:'Publish'}))return;
-        try{await request(initial,{action:'open',revision:sheet.revision,items:[...selected]});await openDetail(id,initial);}catch(e){note.textContent=e.message;}
-      },'raid-primary'):null;
-      if(edit){const buttons=node('div',null,'guild-sr-actions');buttons.append(submit);if(publish)buttons.append(publish);footer.append(buttons);}
-      function drawItems(){
-        items.replaceChildren();
-        const filtered=sheet.items.filter(row=>(!bosses.value||row[2]===bosses.value)&&(!status.value||
-          (status.value==='reserved'?claimed.has(row[0]):status.value==='hard'?sheet.hard.includes(row[0]):!claimed.has(row[0])&&!sheet.hard.includes(row[0])))&&matches(query.value,[row[1],row[2],row[0],...(claimed.get(row[0])??[])].join(' ')));
-        for(const row of filtered){
-          const entry=node('article',null,'guild-sr-row'),info=node('div');
-          info.append(itemChip({id:row[0],name:row[1],boss:row[2],quality:row[6],icon:row[7]}),node('small',row[2]));
-          const who=node('div');if(sheet.hard.includes(row[0])&&!draft)who.append(badge('HR','locked'));else who.append(node('small',(claimed.get(row[0])??[]).join(', ')||'Available'));
-          const buttons=node('div',null,'guild-sr-actions');
-          if(edit&&(draft||!sheet.hard.includes(row[0]))){const chosenItem=selected.has(row[0]);const b=action(chosenItem?'Remove':draft?'HR':'SR',()=>{if(chosenItem)selected.delete(row[0]);else if(draft||selected.size<sheet.limit)selected.add(row[0]);drawItems();});b.setAttribute('aria-pressed',String(chosenItem));b.disabled=!chosenItem&&!draft&&selected.size>=sheet.limit;buttons.append(b);}
-          entry.append(info,who,buttons);items.append(entry);
-        }
-        if(!filtered.length)items.append(node('p','No matching drops.'));
-        picks.replaceChildren(node('strong',draft?'Selected hard reserves': 'Your selected items'));for(const item of selected){const row=catalog.get(item);if(row)picks.append(itemChip({id:item,name:row[1],icon:row[7],quality:row[6],boss:row[2]}));}
-        submit.disabled=!draft&&!selected.size;
-      }
-      query.oninput=drawItems;bosses.onchange=status.onchange=drawItems;drawItems();
-      if(!draft){
-        const rosterPanel=node('section',null,'raid-card guild-sr-panel guild-sr-roster');
-        const roster=node('div',null,'guild-sr-list');
-        const rosterHeading=node('h3','Raiders');
-        rosterHeading.id='guild-sr-raiders-heading';
-        rosterPanel.setAttribute('aria-labelledby',rosterHeading.id);
-        rosterPanel.append(rosterHeading,roster);
-        detailRoot.append(rosterPanel);
-        if(!sheet.players.length)roster.append(node('p','No reservations yet.'));
-        for(const p of sheet.players){const row=node('article',null,'guild-sr-row');row.append(node('strong',p.name+(p.mine?' · You':'')),node('small',[p.spec,p.className].filter(Boolean).join(' ')));const choices=node('div',null,'guild-sr-my-picks');for(const id of p.picks??[]){const item=catalog.get(id);if(item)choices.append(itemChip({id,name:item[1],boss:item[2],quality:item[6],icon:item[7]}));}if(p.picks===null)choices.append(node('small','Hidden picks'));row.append(choices);roster.append(row);}
-      }
-      if(organizer&&!draft){
-        const awardPanel=node('section',null,'raid-card guild-sr-panel');awardPanel.append(node('h3','Received loot'),node('p','Import Gargul awards and link the recipients to guild characters.'));
-        const textarea=node('textarea');textarea.rows=4;textarea.placeholder='Paste Gargul export';textarea.setAttribute('aria-label','Gargul export');
-        const file=node('input');file.type='file';file.accept='.csv,.txt,.json,.tsv';file.setAttribute('aria-label','Upload Gargul export');file.onchange=async()=>{const f=file.files[0];if(f&&f.size<=100000)textarea.value=await f.text();};
-        const preview=node('div'),awards=node('div',null,'guild-sr-list');
-        async function loadAwards(){try{const values=await request(initial,{action:'awards'});if(generation!==detailGeneration)return;awards.replaceChildren();for(const a of values.awards){const row=node('div',null,'guild-sr-row'),item=catalog.get(a.item_id);row.append(node('strong',item?.[1]||'Item #'+a.item_id),node('span',a.recipient));const choices=select('Guild character for '+a.recipient,[['','Unlinked'],...values.characters.map(c=>[c.slug,c.name])]);choices.value=a.character_slug||'';choices.onchange=async()=>{try{await request(initial,{action:'link-award',awardKey:a.award_key,slug:choices.value||null});note.textContent='Loot character saved.';}catch(e){note.textContent=e.message;await loadAwards();}};row.append(choices);awards.append(row);}if(!values.awards.length)awards.append(node('p','No awards imported.'));}catch(e){note.textContent=e.message;}}
-        const inspect=action('Preview awards',async()=>{try{const text=textarea.value;const data=await request(initial,{action:'preview',text});preview.replaceChildren(...data.awards.map(a=>node('p',(catalog.get(a.item)?.[1]||'Item #'+a.item)+' → '+a.who)));preview.append(action('Import '+data.awards.length+' awards',async()=>{try{await request(initial,{action:'import',text});preview.replaceChildren();textarea.value='';file.value='';await loadAwards();}catch(e){note.textContent=e.message;}}));}catch(e){note.textContent=e.message;}});
-        awardPanel.append(file,textarea,inspect,preview,awards);detailRoot.append(awardPanel);loadAwards();
-      }
+      const query=new URLSearchParams({guildHall:'1'});
+      if(initial)query.set('character',initial);
+      await mountReserves(detail,{
+        id,slug:initial,characters:characterList,signal:controller.signal,
+        request:body=>guildRequest('/api/soft-reserve/'+id+'?'+query,body),
+        change:slug=>openDetail(id,slug),back:showList,
+      });
+      if(!controller.signal.aborted && !detail.querySelector('.workspace'))detail.append(action('Back to sheets',showList));
     }catch(e){if(generation===detailGeneration){detail.replaceChildren(node('p',e.message),action('Back to sheets',showList));}}
   }
   async function load(){

@@ -65,7 +65,7 @@ test('guild teams support bulk assignment, edits, mains/alts and enforce leader-
 
 class Element{
   constructor(tag='span',text=''){this.tagName=tag;this.textContent=text;this.children=[];this.dataset={};this.style={setProperty(){}};this.attributes={};this.listeners={};}
-  append(...items){this.children.push(...items.map(item=>typeof item==='string'?new Element('text',item):item));}
+  append(...items){for (const item of items) {const child=typeof item==='string'?new Element('text',item):item;child.parentElement=this;this.children.push(child);}}
   prepend(...items){this.children.unshift(...items);}
   replaceChildren(...items){this.children=[];this.append(...items);}
   add(option){this.append(option);}
@@ -74,7 +74,12 @@ class Element{
   showModal(){this.open=true;}
   close(){this.open=false;}
   focus(){}
-  querySelector(){return null;}
+  appendTag(tag){const child=new Element(tag);this.append(child);return child;}
+  createTHead(){return this.appendTag('thead');}
+  createTBody(){return this.appendTag('tbody');}
+  insertRow(){return this.appendTag('tr');}
+  insertCell(){return this.appendTag('td');}
+  querySelector(selector){return find(this,e=>selector.startsWith('.')?e.className===selector.slice(1):e.tagName===selector)??null;}
   querySelectorAll(){return [];}
 }
 const all=root=>[root,...root.children.flatMap(all)];
@@ -114,15 +119,15 @@ test('team workspace creates a team, assigns a guild character and updates the r
   find(root,e=>e.className==='team-filter-button').listeners.click();
   assert.equal(find(root,e=>e.className==='guild-roster-advanced team-filter-panel').hidden,false);
   const classFilter=find(root,e=>e.attributes['aria-label']==='Filter team roster by class');classFilter.value='Mage';classFilter.listeners.change();
-  assert.ok(find(root,e=>e.textContent==='Showing 1 of 2 guild characters.'));
+  assert.ok(find(root,e=>e.className==='team-list-count'&&e.textContent==='1 / 2'));
   const min=find(root,e=>e.attributes['aria-label']==='Minimum team character level');min.value='60';min.listeners.input();
   const max=find(root,e=>e.attributes['aria-label']==='Maximum team character level');max.value='60';max.listeners.input();
   const specFilter=find(root,e=>e.attributes['aria-label']==='Filter team roster by specialization');specFilter.value='Arcane';specFilter.listeners.change();
-  assert.ok(find(root,e=>e.textContent==='Showing 1 of 2 guild characters.'));
+  assert.ok(find(root,e=>e.className==='team-list-count'&&e.textContent==='1 / 2'));
   const raceFilter=find(root,e=>e.attributes['aria-label']==='Filter team roster by race');raceFilter.value='Dwarf';raceFilter.listeners.change();
-  assert.ok(find(root,e=>e.textContent==='Showing 0 of 2 guild characters.'));
+  assert.ok(find(root,e=>e.className==='team-list-count'&&e.textContent==='0 / 2'));
   find(root,e=>e.textContent==='Reset filters').listeners.click();
-  assert.ok(find(root,e=>e.textContent==='Showing 2 of 2 guild characters.'));
+  assert.ok(find(root,e=>e.className==='team-list-count'&&e.textContent==='2 / 2'));
   const workspace=find(root,e=>e.className==='team-workspace');
   const rows=find(root,e=>e.className==='team-table-scroll');rows.scrollTop=123;
   const before=location.href;

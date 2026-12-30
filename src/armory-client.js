@@ -55,7 +55,7 @@ export function renderArmoryProfile(character) {
   const weaponSlots = [['MAIN_HAND','Main Hand'],['OFF_HAND','Off Hand'],['RANGED','Ranged']];
   let tooltipCount = 0;
   const leftSlots = [['HEAD','Head'],['NECK','Neck'],['SHOULDER','Shoulder'],['BACK','Back'],['CHEST','Chest'],
-    ['TABARD','Tabard'],['SHIRT','Shirt'],['WRIST','Wrist']];
+    ['SHIRT','Shirt'],['TABARD','Tabard'],['WRIST','Wrist']];
   const rightSlots = [['HANDS','Hands'],['WAIST','Waist'],['LEGS','Legs'],['FEET','Feet'],['FINGER_1','First Ring'],
     ['FINGER_2','Second Ring'],['TRINKET_1','First Trinket'],['TRINKET_2','Second Trinket']];
   const slotKey = item => item.slotType || item.slot.toUpperCase().replace(/\s+/g,'_');
@@ -85,7 +85,8 @@ export function renderArmoryProfile(character) {
     const copy = raidElement('span',null,'character-slot-copy');
     const label = raidElement('strong',item.name);
     label.style.color = rarityColor(item.id,item.quality);
-    copy.append(label,raidElement('small',[item.slot,item.level != null ? 'iLvl '+item.level : ''].filter(Boolean).join(' · ')));
+    copy.append(label);
+    if (item.level != null) copy.append(raidElement('small','iLvl '+item.level));
     for (const enchant of item.enchants) {
       const description = enchant.replace(/^enchant(ed)?:\s*/i,'');
       copy.append(raidElement('small','Enchant: '+description,'character-slot-enchant'));
@@ -136,16 +137,13 @@ export function renderArmoryProfile(character) {
     for (const item of equipped.values()) appendSlot(right,item.slot,item);
     sheet.append(left);
     const model = character.render || character.portrait;
-    // Forever Ultimate Calculator's public dressing-room embed. No member or character identifiers.
+    // Wowhead expects inventory slots and appearance display IDs, not item IDs.
     const race = character.raceId;
     const body = {FEMALE:1,MALE:0}[character.gender];
-    const slots = 'HEAD NECK SHOULDER BACK CHEST SHIRT TABARD WRIST HANDS WAIST LEGS FEET FINGER_1 FINGER_2 TRINKET_1 TRINKET_2 MAIN_HAND OFF_HAND RANGED'.split(' ');
-    const worn = character.gear.map(item=>{
-      const index = slots.indexOf(item.slotType);
-      if (index < 0 || !Number.isSafeInteger(item.id) || item.id < 1) return '';
-      return String.fromCharCode(97+index)+item.id;
-    }).filter(Boolean).join('.');
-    const canPreview = [1,2,3,4,5,6,7,8,10,11].includes(race) && Number.isInteger(body) && worn;
+    const slots = {HEAD:1,SHOULDER:3,SHIRT:4,CHEST:5,WAIST:6,LEGS:7,FEET:8,WRIST:9,HANDS:10,BACK:16,TABARD:19,MAIN_HAND:21,OFF_HAND:22};
+    const items = character.gear.filter(item=>Number.isInteger(slots[item.slotType]) && Number.isSafeInteger(item.displayId) && item.displayId>0)
+      .map(item=>[slots[item.slotType],item.displayId]);
+    const canPreview = [1,2,3,4,5,6,7,8,10,11].includes(race) && Number.isInteger(body) && items.length>0;
     if (model || canPreview) {
       const showcase = raidElement('div',null,'character-showcase');
       const image = raidElement('img');
@@ -153,17 +151,34 @@ export function renderArmoryProfile(character) {
       if (character.renderStyle === 'main-raw') image.className = 'character-model-raw';
       const toggle = raidElement('button',null,'character-model-toggle');
       toggle.type = 'button';
-      let frame;
+      let frame,frameObserver;
       function showModel(active) {
+        frameObserver?.disconnect();
         if (frame) frame.remove();
         frame = null;
         if (active) {
           frame = raidElement('iframe');
           frame.title = 'Interactive 3D gear preview for '+character.name;
-          frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+          frame.setAttribute('sandbox','allow-scripts');
           frame.referrerPolicy = 'no-referrer';
           frame.loading = 'lazy';
-          frame.src = 'https://mattjcr.github.io/wowforeverultimatecalculator/embed/?'+new URLSearchParams({r:String(race),a:String(body),g:worn});
+          const config = JSON.stringify({id:race*2-1+body,items});
+          frame.srcdoc = `<!doctype html><style>body,html,#viewer{margin:0;width:100%!important;height:100%!important;overflow:hidden;color:#ccc}canvas{display:block;width:100%!important;height:100%!important;object-fit:contain}</style>
+            <div id="viewer"></div>
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"><\/script>
+            <script src="https://wow.zamimg.com/modelviewer/classicplus/deployment/viewer/35ee72d/viewer.min.js"><\/script>
+            <script src="/assets/character-viewer.js" data-model='${config}'><\/script>`;
+          // The embedded viewer can size its canvas in device pixels instead of CSS pixels.
+          if (typeof ResizeObserver !== 'undefined') {
+            const element=frame;
+            const syncSize=()=>{
+              const {clientWidth:width,clientHeight:height}=element;
+              if(width && height)element.contentWindow?.postMessage({type:'solstice-viewport',width,height},'*');
+            };
+            element.addEventListener('load',syncSize);
+            frameObserver=new ResizeObserver(syncSize);
+            frameObserver.observe(element);
+          }
           showcase.append(frame);
         }
         image.hidden = active;
@@ -183,7 +198,6 @@ export function renderArmoryProfile(character) {
           showcase.append(toggle);
         }
         showModel(!model || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-        showcase.append(raidElement('small','3D gear preview · Default appearance','character-preview-caption'));
       }
       sheet.classList.add('equipment-with-model');
       sheet.append(showcase);
@@ -265,6 +279,175 @@ export function renderArmoryProfile(character) {
   return {overview,equipment:sheet,professions,statistics:compact};
 }
 
+export function renderDetailedStats(character,spec) {
+  const items = new Map((character.statGroups ?? []).flatMap(group=>group.rows.map(item=>[item.label,item])));
+  const sheet = raidElement('section',null,'character-details');
+  sheet.setAttribute('aria-label','Detailed statistics');
+  const rule = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  rule.setAttribute('viewBox','0 0 220 20');
+  rule.setAttribute('aria-hidden','true');
+  const ornament = document.createElementNS(rule.namespaceURI,'path');
+  ornament.setAttribute('d','M3 10H85 C93 10 95 2 102 2 C110 2 110 18 102 18 C95 18 93 10 85 10 M217 10H135 C127 10 125 2 118 2 C110 2 110 18 118 18 C125 18 127 10 135 10');
+  ornament.setAttribute('fill','none');
+  ornament.setAttribute('stroke','currentColor');
+  ornament.setAttribute('stroke-width','1.3');
+  const diamonds = document.createElementNS(rule.namespaceURI,'path');
+  diamonds.setAttribute('fill','currentColor');
+  diamonds.setAttribute('d','M0 10l2 -2 2 2 -2 2Z M216 10l2 -2 2 2 -2 2Z M110 3l3 4 4 3 -4 3 -3 4 -3 -4 -4 -3 4 -3Z');
+  rule.append(ornament,diamonds);
+  const columns = raidElement('div',null,'detail-columns');
+  sheet.append(raidElement('p','Character sheet'),raidElement('h2','Detailed statistics'),rule,columns);
+  const number = new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+  function format(item) {
+    if (Array.isArray(item?.value)) return item.value.map(n=>number.format(n)).join(' – ');
+    return Number.isFinite(item?.value) ? number.format(item.value)+(item.format==='percent' ? '%' : '') : '—';
+  }
+  function group(title,fields) {
+    const column = raidElement('section');
+    const list = raidElement('dl');
+    column.append(raidElement('h3',title),list);
+    for (const field of fields) {
+      const [key,label=key] = Array.isArray(field) ? field : [field];
+      const item = items.get(key);
+      const row = raidElement('div');
+      const value = raidElement('dd',format(item));
+      if (title==='Attributes' && Number.isFinite(item?.base) && Number.isFinite(item.value) && item.value!==item.base) {
+        const bonus = item.value-item.base;
+        value.append(raidElement('small','('+number.format(item.base)+(bonus>0?' + ':' − ')+number.format(Math.abs(bonus))+')'));
+      }
+      row.append(raidElement('dt',label),value);
+      list.append(row);
+    }
+    columns.append(column);
+  }
+  group('Attributes',['Strength','Agility','Stamina','Intellect','Spirit']);
+  const cls = character.className;
+  const melee = ['Warrior','Rogue'].includes(cls) || (cls==='Druid' && spec==='Feral Combat') ||
+    (cls==='Paladin' && ['Protection','Retribution'].includes(spec)) || (cls==='Shaman' && spec==='Enhancement');
+  if (cls==='Hunter') {
+    group('Ranged',[['Ranged Attack Power','Attack power'],['Ranged Damage','Damage'],['Ranged Crit','Crit'],['Ranged Hit','Hit'],['Armor Penetration','Armor penetration']]);
+  } else if (melee) {
+    const fields = [['Attack Power','Attack power'],['Main Hand Damage','Damage'],['Main Hand Speed','Speed'],['Main Hand DPS','DPS'],['Melee Crit','Crit'],['Melee Hit','Hit']];
+    if (items.get('Off Hand Damage')?.value) fields.push(['Off Hand Damage','Off-hand damage']);
+    if (Number.isFinite(items.get('Expertise')?.value)) fields.push('Expertise');
+    group('Melee',fields);
+  } else {
+    group('Spells',[['Spell Power','Spell power'],['Spell Healing','Bonus healing'],['Spell Crit','Crit'],['Spell Hit','Hit'],['Spell Penetration','Spell penetration'],['Mana Regen','Mana regen'],['Mana Regen (Combat)','Combat regen']]);
+  }
+  const defenses = ['Armor','Defense','Dodge'];
+  if (['Warrior','Rogue','Paladin','Hunter','Shaman'].includes(cls)) defenses.push('Parry');
+  if (['Warrior','Paladin','Shaman'].includes(cls)) defenses.push('Block');
+  group('Defenses',defenses);
+  const resistances = raidElement('section',null,'detail-resistances');
+  resistances.append(raidElement('h3','Resistances'));
+  const schools = raidElement('dl');
+  for (const school of ['Fire','Nature','Frost','Shadow','Arcane']) {
+    const pair = raidElement('div');
+    pair.append(raidElement('dt',school),raidElement('dd',format(items.get(school+' Resistance'))));
+    schools.append(pair);
+  }
+  resistances.append(schools);
+  sheet.append(resistances);
+  return sheet;
+}
+
+export function renderJourney(character,spec,points,build,region,ornament,load) {
+  const root = raidElement('section',null,'character-journey');
+  root.setAttribute('aria-label','Journey');
+  const bold = text=>raidElement('strong',text);
+  const date = (day,full=false)=>new Date(day).toLocaleDateString('en-US',{
+    month:full?'long':'short',day:'numeric',year:full?'numeric':undefined,timeZone:'UTC'
+  });
+  const summary = raidElement('div',null,'journey-summary');
+  const identity = [character.level && 'level '+character.level,character.race,character.className].filter(Boolean).join(' ');
+  summary.append(bold(character.name),' is a '+identity+' in World of Warcraft: Forever');
+  if(character.faction) summary.append(', playing for the '+character.faction);
+  summary.append(' on the '+[region.toUpperCase(),character.ruleset].filter(Boolean).join(' ')+' server.');
+  if(character.guild) summary.append(' Member of ',bold(character.guild),'.');
+  if(spec) {
+    summary.append(' Main talent tree: ',bold(spec==='Shadow'?'Shadow Magic':spec));
+    if(build) summary.append(' ('+points.join('/')+')');
+    summary.append('.');
+  }
+  if(character.gearScore!=null) summary.append(' Gearscore ',bold(character.gearScore),'.');
+  if(character.itemLevel!=null) summary.append(' Item level ',bold(character.itemLevel),'.');
+  const trades = (character.professions ?? []).filter(p=>p.category!=='secondary').map(p=>{
+    const rank=p.skill!=null?p:p.tiers?.find(t=>t.skill!=null);
+    return p.name+(rank?' ('+rank.skill+(rank.maxSkill?'/'+rank.maxSkill:'')+')':'');
+  });
+  if(trades.length) summary.append(' Professions: '+new Intl.ListFormat('en').format(trades)+'.');
+  if(character.lastLogin) summary.append(' Last seen online on '+date(character.lastLogin,true)+'.');
+  root.append(raidElement('p','Journey'),raidElement('h2',character.name+' at a glance'),ornament,summary);
+  function heading(label,note) {
+    const header=raidElement('header');
+    header.append(raidElement('h3',label),raidElement('span',note));
+    return header;
+  }
+  const records=(character.journey ?? []).filter(row=>row.gear?.length);
+  const first=records[0], last=records.at(-1);
+  const history=raidElement('section',null,'journey-history');
+  root.append(history);
+  if(records.length<2) {
+    history.append(heading('History',''),raidElement('p','Gear changes will appear after two recorded equipment snapshots.'));
+  } else {
+    const metric=['gearScore','itemLevel'].find(key=>Number.isFinite(first[key]) && Number.isFinite(last[key]));
+    const label=metric==='gearScore'?'Gearscore':'Item level';
+    const delta=metric && last[metric]-first[metric];
+    history.append(heading('History',metric?label+' '+first[metric]+' → '+last[metric]+' since '+date(first.day):''));
+    const line=raidElement('div',null,'journey-period');
+    const meta=raidElement('div');
+    meta.append(bold(date(first.day)+' – '+(first.day.slice(0,7)===last.day.slice(0,7)?last.day.slice(-2):date(last.day))));
+    if(metric) meta.append(raidElement('span',(delta>0?'+':'')+delta+' '+label.toLowerCase()));
+    if(last.level) meta.append(raidElement('span','Level '+last.level));
+    const grid=raidElement('div',null,'journey-items');
+    for(const item of last.gear) {
+      const before=first.gear.find(old=>old.slotType===item.slotType);
+      if(!item.id || before?.id===item.id && (before.level==null || before.level===item.level)) continue;
+      const link=raidElement('a');
+      link.href='https://www.wowhead.com/forever/item='+item.id;
+      link.target='_blank';link.rel='noopener noreferrer';
+      const icon=raidElement('span');
+      setItemIcon(icon,item.id);
+      const copy=raidElement('div',null,'character-slot-copy');
+      const title=bold(item.name);
+      title.style.color=rarityColor(item.id,item.quality);
+      copy.append(title);
+      if(item.level!=null) copy.append(raidElement('small','iLvl '+(before?.level!=null?before.level+' → ':'')+item.level));
+      link.append(icon,copy);grid.append(link);
+    }
+    if(!grid.children.length) grid.append(raidElement('p','No equipment changes in this period.'));
+    line.append(meta,grid);history.append(line);
+  }
+  const runs=raidElement('section',null,'journey-dungeons');
+  runs.append(heading('Dungeons','Loading activity…'));
+  root.append(runs);
+  async function refresh() {
+    try {
+      const {dungeons,lifetime}=await load();
+      const completed=Array.isArray(dungeons);
+      const entries=completed?dungeons:(lifetime ?? []).filter(row=>/boss kills/i.test(row.group)&&row.value>0)
+        .map(row=>({name:row.name.replace(/ kills(?= |$)/i,''),count:row.value}));
+      const total=entries.reduce((sum,row)=>sum+row.count,0);
+      const note=completed?entries.length+' different dungeons completed, '+total+' runs in total':total+' boss kills recorded';
+      runs.replaceChildren(heading(completed?'Dungeons':'Dungeon boss kills',entries.length?note:'No dungeon activity reported.'));
+      const list=raidElement('dl');
+      for(const entry of entries) {
+        const row=raidElement('div');
+        const name=raidElement('dt',entry.name);
+        if(entry.day) name.append(raidElement('small',date(entry.day)));
+        row.append(name,raidElement('dd',entry.count));list.append(row);
+      }
+      runs.append(list);
+    } catch {
+      const retry=raidElement('button','Retry');
+      retry.type='button';retry.addEventListener('click',()=>{retry.disabled=true;refresh();});
+      runs.replaceChildren(heading('Dungeons','Activity unavailable.'),retry);
+    }
+  }
+  refresh();
+  return root;
+}
+
 export function renderCharacterTalents(character) {
   const panel = raidElement('section',null,'raid-card character-talents');
   panel.append(raidElement('h3','Talent Trees'));
@@ -281,43 +464,29 @@ export function renderCharacterTalents(character) {
   source.href = 'https://theforeverera.com/en/talents/';
   source.target = '_blank';
   source.rel = 'noopener noreferrer';
-  const buildSummary = raidElement('div',null,'character-talent-summary');
-  panel.append(buildSummary,builds,trees,detail,source);
+  panel.append(builds,trees,detail,source);
+  const specs = [...character.talents].sort((a,b)=>Number(b.active)-Number(a.active)).map(build=>{
+    const labels = new Map(layout.map(tree=>[tree[0].toLowerCase(),tree]));
+    const reported = new Map(build.trees.map(tree=>[tree.name.toLowerCase(),tree]));
+    for (const [key,tree] of reported) {
+      if (!labels.has(key)) labels.set(key,[tree.name,'',null,[]]);
+    }
+    return [...labels].map(([key,[name,,,nodes]])=>{
+      const tree = reported.get(key);
+      const points = tree?.points ?? tree?.talents.reduce((sum,talent)=>sum+talent.rank,0) ?? 0;
+      return {tree,name,nodes,points};
+    });
+  });
   function select(index) {
     for (const [i,button] of [...builds.children].entries()) button.setAttribute('aria-pressed',String(i === index));
     trees.replaceChildren();
-    detail.replaceChildren(raidElement('p','Hover over or select a talent to see what it does.'));
-    const build = character.talents[index];
-    const labels = new Map(layout.map(tree=>[tree[0].toLowerCase(),tree]));
-    for (const tree of build.trees) {
-      if (!labels.has(tree.name.toLowerCase())) labels.set(tree.name.toLowerCase(),[tree.name,'',null,[]]);
-    }
-    const reported = new Map(build.trees.map(tree=>[tree.name.toLowerCase(),tree]));
-    const pointsByTree = [...labels.keys()].map(key=>{
-      const tree = reported.get(key);
-      return tree?.points ?? tree?.talents.reduce((sum,talent)=>sum+talent.rank,0) ?? 0;
-    });
-    const totalPoints = pointsByTree.reduce((sum,points)=>sum+points,0);
-    const primaryIndex = pointsByTree.indexOf(Math.max(...pointsByTree));
-    const primaryName = totalPoints ? [...labels.values()][primaryIndex][0] : 'Talent build';
-    const summaryTitle = raidElement('div');
-    summaryTitle.append(raidElement('strong',primaryName),raidElement('span',pointsByTree.join('/')));
-    if (build.active) summaryTitle.append(raidElement('small','Active'));
-    buildSummary.replaceChildren(summaryTitle,raidElement('span',totalPoints+' points spent'));
-    for (const [key,[name,icon,art,nodes]] of labels) {
-      const tree = reported.get(key);
+    detail.replaceChildren();
+    for (const {tree,name,nodes,points} of specs[index]) {
       const learned = tree?.talents ?? [];
-      const points = tree?.points ?? learned.reduce((sum,talent)=>sum+talent.rank,0);
       const card = raidElement('section',null,'character-talent-tree');
 
       const title = raidElement('h4',name);
-      title.append(raidElement('span',points+' pts','character-talent-points'));
-      if (icon) {
-        const image = raidElement('img');
-        image.alt = '';
-        image.src = 'https://wow.zamimg.com/images/wow/icons/medium/'+icon+'.jpg';
-        title.prepend(image);
-      }
+      title.append(raidElement('span',String(points),'character-talent-points'));
       card.append(title);
       const grid = raidElement('div',null,'character-talent-grid');
       const matched = new Set();
@@ -371,7 +540,7 @@ export function renderCharacterTalents(character) {
           image.src = 'https://wow.zamimg.com/images/wow/icons/medium/'+asset+'.jpg';
           node.append(image);
         }
-        node.append(raidElement('span',rankText));
+        if (rank) node.append(raidElement('span',rankText));
         node.addEventListener('click',()=>detail.replaceChildren(raidElement('strong',talentName+' · '+rankLabel),
           ...(description ? [raidElement('p',description)] : [])));
         grid.append(node,tooltip);
@@ -385,17 +554,17 @@ export function renderCharacterTalents(character) {
       }
       trees.append(card);
     }
-    if (!labels.size) trees.append(raidElement('p','No talents reported for this build.'));
+    if (!specs[index].length) trees.append(raidElement('p','No talents reported for this build.'));
   }
-  for (const [i,build] of character.talents.entries()) {
-    const label = (['Primary','Secondary'][i] ?? 'Build '+(i+1))+(build.active ? ' · Active' : '');
+  for (const [i,spec] of specs.entries()) {
+    const label = i === 0 ? (character.talents.some(build=>build.active) ? 'Active spec' : 'Primary spec') : i === 1 ? 'Secondary spec' : 'Spec '+(i+1);
     const button = raidElement('button',label);
+    button.append(raidElement('span',spec.map(tree=>tree.points).join('/')));
     button.type = 'button';
     button.addEventListener('click',()=>select(i));
     builds.append(button);
   }
-  builds.hidden = character.talents.length < 2;
-  select(Math.max(0,character.talents.findIndex(build=>build.active)));
+  select(0);
   return panel;
 }
 
@@ -500,8 +669,7 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   showIdentity(player.class_name,player);
   const freshness = raidElement('div',null,'character-header-freshness');
   const freshnessText = raidElement('span',player.armorySlug ? 'Loading Armory…' : '');
-  const refreshButton = raidElement('button',null,'character-refresh');refreshButton.append(tablerIcon('refresh'),document.createTextNode('Refresh'));refreshButton.type='button';refreshButton.addEventListener('click',()=>target ? openCharacterSheet(player,event,organizer,{target,onClose}) : location.reload());
-  freshness.append(itemLevel,freshnessText,refreshButton);
+  freshness.append(itemLevel,freshnessText);
   const metrics = raidElement('div',null,'character-header-metrics');
   metrics.append(freshness,progress);
   heading.append(avatar,identity,metrics);
@@ -558,7 +726,7 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   const statisticsPanel = raidElement('aside',null,'character-gear-stats');
   statisticsPanel.setAttribute('aria-label','Character stats');
   const equipmentLayout = raidElement('div',null,'character-equipment-layout');
-  equipmentLayout.append(equipment,statisticsPanel);
+
   content.replaceChildren(equipmentLayout);
   const achievementsPanel = raidElement('div');
   const lifetimePanel = raidElement('div');
@@ -571,12 +739,13 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
     section.id = 'character-'+label.toLowerCase().replace(/ /g,'-');
     const cardHeader = raidElement('header',null,'character-section-header');
     cardHeader.append(raidElement('h2',label === 'Gear' ? 'Equipment' : label,'character-section-heading'));
-    if (label === 'Gear') cardHeader.append(plannerLink);
+    if (label === 'Gear' && player.armorySlug) cardHeader.append(plannerLink);
     if (label === 'Gear') {
       section.classList.add('character-equipment-section');
       const gearCard = raidElement('div',null,'character-equipment-card');
       gearCard.append(cardHeader,equipment);
-      equipmentLayout.replaceChildren(gearCard,statisticsPanel);
+      equipmentLayout.append(gearCard);
+      if (target) equipmentLayout.append(statisticsPanel);
       section.append(panel);
     } else section.append(cardHeader,panel);
     panel.classList.add('character-page-panel');
@@ -606,7 +775,8 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   dialog.append(header);
   if (player.armorySlug) {
     const pageContent = raidElement('div',null,'character-page-content');
-    const shortcuts = raidElement('nav',null,'character-section-shortcuts');
+    const shortcuts = raidElement('nav',null,target ? 'character-section-shortcuts' : 'character-view-switch');
+    const links = new Map();
     shortcuts.setAttribute('aria-label','Character sections');
     const aliases = {'raid-review':'raid-readiness',readiness:'raid-readiness',stats:'gear',equipment:'gear',journey:'activity',lifetime:'activity'};
     function requestedView() {
@@ -616,24 +786,30 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
     }
     function showView(key) {
       const selected = panels.find(({section})=>section.id === 'character-'+key) || panels[0];
-      panels.forEach(({section},index)=>{
+      panels.forEach(({section})=>{
         section.hidden = section !== selected.section;
-        const link = shortcuts.children[index];
+        const link = links.get(section);
+        if (!link) return;
         if (section.hidden) link.removeAttribute('aria-current');
         else link.setAttribute('aria-current','page');
       });
-      pageContent.replaceChildren(selected.section);
+      // Keep the viewer mounted so switching back preserves the loaded model.
+      if (target) pageContent.replaceChildren(selected.section);
+      else if (!selected.section.parentNode) pageContent.append(selected.section);
       loadSection(selected.panel);
     }
     for (const {section,panel} of panels) {
       const label = panel.getAttribute('aria-label');
       const key = section.id.slice('character-'.length);
+      if (!target && panel !== content && panel !== talents) continue;
       const url = new URL(location.href);
       url.hash = '';
       url.searchParams.set('tab',key);
       const link = raidElement('a');
       link.href = target ? '/character?'+new URLSearchParams({character:player.character,name:player.armorySlug,region:player.region||'us',tab:key,...(player.rulesetId ? {ruleset:player.rulesetId} : {}),...(event ? {raid:event.id} : {})}) : url.href;
-      link.append(characterSectionIcon(label),document.createTextNode(label === 'Gear' ? 'Equipment' : label));
+      links.set(section,link);
+      if (target) link.append(characterSectionIcon(label),document.createTextNode(label === 'Gear' ? 'Equipment' : label));
+      else link.textContent = panel === content ? 'Character' : 'Talents';
       link.addEventListener('click',e=>{
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
@@ -669,7 +845,8 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   const sidebar = siteShell?.querySelector('.raid-sidebar');
   if (siteShell) {
     siteShell.hidden = false;
-    siteShell.querySelector('.raid-content').append(dialog);
+    const contentRoot=siteShell.querySelector('.raid-content');
+    contentRoot.insertBefore(dialog,contentRoot.querySelector('#guildTermsFooter'));
     if (sidebar && !sidebar.dataset.characterNavigation) {
       sidebar.dataset.characterNavigation = 'true';
       sidebar.addEventListener('click',event=>{
@@ -703,9 +880,109 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
     equipment.replaceChildren(profile.equipment);
     equipment.hidden = content.hidden;
     content.replaceChildren(equipmentLayout);
-    const statsHeader = raidElement('header',null,'character-section-header');
-    statsHeader.append(raidElement('h3','Stats'));
-    statisticsPanel.replaceChildren(statsHeader,profile.statistics);
+    if (target) {
+      const statsHeader = raidElement('header',null,'character-section-header');
+      statsHeader.append(raidElement('h3','Stats'));
+      statisticsPanel.replaceChildren(statsHeader,profile.statistics);
+    } else {
+      const strip = raidElement('aside',null,'character-stat-strip');
+      strip.setAttribute('aria-label','Character overview');
+      const row = raidElement('div',null,'character-stat-strip-inner');
+      const build = character.talents?.find(entry=>entry.active) ?? character.talents?.[0];
+      const layout = foreverTalentLayout[character.className] ?? [];
+      const names = layout.length ? layout.map(tree=>tree[0]) : build?.trees.map(tree=>tree.name) ?? [];
+      const points = names.map(name=>{
+        const tree = build?.trees.find(entry=>entry.name.toLowerCase() === name.toLowerCase());
+        return tree?.points ?? tree?.talents.reduce((sum,talent)=>sum+talent.rank,0) ?? 0;
+      });
+      const spec = points.some(Boolean) ? names[points.indexOf(Math.max(...points))] : player.spec;
+      if (spec) {
+        const badge = raidElement('a',null,'character-spec-badge');
+        const link = dialog.querySelector('.character-view-switch a[href*="tab=talents"]');
+        badge.href = link.href;
+        badge.addEventListener('click',event=>{
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          link.click();
+        });
+        badge.append(guildIcon('spec',spec,'',character.className),raidElement('strong',spec === 'Shadow' ? 'Shadow Magic' : spec));
+        if (build) badge.append(raidElement('small','('+points.join('/')+')'));
+        row.append(badge);
+      }
+      const values = new Map((character.statGroups ?? []).flatMap(group=>group.rows.map(item=>[item.label,item.value])));
+      const stats = raidElement('dl');
+      const labels = Number.isFinite(values.get('Mana')) ? ['Health','Mana','Intellect','Stamina'] :
+        ['Health','Armor',['Hunter','Rogue'].includes(character.className) ? 'Agility' : 'Strength','Stamina'];
+      for (const label of labels) {
+        const value = values.get(label);
+        const tile = raidElement('div');
+        tile.append(raidElement('dt',label),raidElement('dd',Number.isFinite(value) ? value.toLocaleString('en-US') : '—'));
+        stats.append(tile);
+      }
+      row.append(stats);
+      strip.append(row);
+      const details = renderDetailedStats(character,spec);
+      const loadActivity = () => profileRequest('?name='+encodeURIComponent(player.armorySlug)+'&section=lifetime');
+      dialog.append(strip,details,renderJourney(character,spec,points,build,player.region || 'us',details.querySelector('svg').cloneNode(true),loadActivity));
+      const pair=raidElement('section',null,'character-skills');
+      pair.setAttribute('aria-label','Professions and reputation');
+      pair.append(raidElement('p','Progression'),raidElement('h2','Professions & reputation'),details.querySelector('svg').cloneNode(true));
+      const skillColumns=raidElement('div',null,'detail-columns');
+      const trades=raidElement('section');
+      trades.setAttribute('aria-label','Professions');
+      const skills=profile.professions.cloneNode(true);
+      for(const skill of skills.querySelectorAll('.character-profession-row')) {
+        const name=skill.querySelector('strong').textContent;
+        skill.prepend(professionIcon(name));
+        const bar=skill.querySelector('progress');
+        const score=skill.querySelector('div > span');
+        if(bar && score) score.textContent=bar.value+'/'+bar.max;
+      }
+      trades.append(raidElement('h3','Trade skills'),skills);
+      const factions=raidElement('section');
+      factions.setAttribute('aria-label','Reputation');
+      const standings=raidElement('div',null,'standing-list');
+      factions.append(raidElement('h3','Faction standings'),standings);
+      skillColumns.append(trades,factions);
+      pair.append(skillColumns);
+      dialog.append(pair);
+      async function loadStandings() {
+        standings.replaceChildren(raidElement('p','Loading reputation…'));
+        try {
+          const {reputations}=await profileRequest('?name='+encodeURIComponent(player.armorySlug)+'&section=reputations');
+          if (!dialog.isConnected) return;
+          if(!reputations?.length) {
+            standings.replaceChildren(raidElement('p',reputations?'No faction reputations reported.':'Reputation data is unavailable.'));
+            return;
+          }
+          const sorted=[...reputations].sort((a,b)=>b.tier-a.tier || (b.value??0)-(a.value??0));
+          const extra=raidElement('details');
+          const remaining=sorted.length-10;
+          const summary=raidElement('summary',remaining+' more faction'+(remaining===1?'':'s'));
+          extra.append(summary);
+          const top=raidElement('div',null,'standing-columns');
+          const rest=raidElement('div',null,'standing-columns');
+          extra.append(rest);
+          standings.replaceChildren(top);
+          for(const [i,item] of sorted.entries()) {
+            const row=raidElement('div',null,'standing-row');
+            row.dataset.tier=String(item.tier);
+            const score=raidElement('span');
+            score.append(raidElement('strong',item.standing));
+            if(item.max>0 && Number.isFinite(item.value)) score.append(raidElement('small',item.value.toLocaleString()+'/'+item.max.toLocaleString()));
+            row.append(raidElement('span',item.name),score);
+            (i<10?top:rest).append(row);
+          }
+          if(remaining>0) standings.append(extra);
+        } catch {
+          const retry=raidElement('button','Retry');
+          retry.type='button';
+          retry.addEventListener('click',loadStandings);
+          standings.replaceChildren(raidElement('p','Reputation data is unavailable.'),retry);
+        }
+      }
+      loadStandings();
+    }
 
     professions.replaceChildren(profile.professions);
     talents.replaceChildren(renderCharacterTalents(character));
@@ -736,32 +1013,12 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
 
 export async function renderArmory(root) {
   const card = raidElement('section',null,'raid-card armory-card');
-  card.append(raidElement('p','Blizzard Armory','eyebrow'),raidElement('h3','Link a character'),
-    raidElement('p','Enter your character’s first and last name. A link associates this character with your Discord account for raid sign-ups.'));
+  card.append(raidElement('h3','Link from the Armory'),
+    raidElement('p','Search by first and last name to link a character to your Discord account.'));
   const content = raidElement('div');
   card.append(content); root.append(card);
   try {
-    const {configured,characters} = await armoryRequest();
-    for (const entry of characters) {
-      const row = raidElement('div',null,'raid-row');
-      const title = raidElement('div');
-      title.append(raidElement('strong',entry.name),raidElement('small',[entry.class_name,entry.spec,entry.role].filter(Boolean).join(' · ')));
-      const unlink = raidElement('button','Unlink');
-      unlink.addEventListener('click',async()=>{
-        unlink.disabled = true;
-        try {
-          await armoryRequest('',{action:'unlink',slug:entry.slug});
-          row.remove();
-        } catch (error) { raidError(error); }
-        finally { unlink.disabled = false; }
-      });
-      const actions = raidElement('div',null,'profile-link-actions');
-      const view = raidElement('button','View Character');
-      view.type = 'button';
-      view.addEventListener('click',()=>openCharacterSheet({...entry,character:entry.name,armorySlug:entry.slug}));
-      actions.append(view,unlink);
-      row.append(title,actions); content.append(row);
-    }
+    const {configured} = await armoryRequest();
     if (!configured) { content.append(raidElement('p','Armory lookup requires Blizzard API credentials from your guild administrator.')); return; }
     const form = raidElement('form',null,'raid-form armory-search');
     function nameField(title, example) {

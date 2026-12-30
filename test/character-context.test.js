@@ -20,7 +20,8 @@ test('embedded character sheet leaves the team page and navigation in place',asy
   const location={hash:'',search:'',pathname:'/',href:'https://solsticeguild.net/?tool=raid&view=raiding&team=team-a'};
   const document={querySelector(){throw Error('Embedded sheet must not replace the page shell');},createTextNode:text=>new Element('text',text)};
   const make=(tag,text,cls)=>new Element(tag,text,cls);
-  const open=new Function('document','location','raidElement','tablerIcon','guildIcon','armorySpecs','guildRequest','armoryRequest','renderArmoryProfile','renderCharacterTalents','const characterSectionIcon=tablerIcon;return ('+openCharacterSheet.toString()+')')(document,location,make,()=>make('svg'),(kind,name)=>make(kind,name),{Warrior:[],Priest:[['Holy']]},()=>new Promise(()=>{}),async()=>({character:{name:'Example Priest',portrait:'https://example.org/avatar.jpg',itemLevel:47,race:'Human',gender:'FEMALE',guild:'Solstice',className:'Priest',level:58,experience:101150}}),()=>({}),()=>make('div'));
+  const requests=[];
+  const open=new Function('document','location','raidElement','tablerIcon','guildIcon','armorySpecs','guildRequest','armoryRequest','renderArmoryProfile','renderCharacterTalents','const characterSectionIcon=tablerIcon;return ('+openCharacterSheet.toString()+')')(document,location,make,()=>make('svg'),(kind,name)=>make(kind,name),{Warrior:[],Priest:[['Holy']]},()=>new Promise(()=>{}),async path=>{requests.push(path);return {character:{name:'Example Priest',portrait:'https://example.org/avatar.jpg',itemLevel:47,race:'Human',gender:'FEMALE',guild:'Solstice',className:'Priest',level:58,experience:101150}}},()=>({}),()=>make('div'));
   const target=make('div');let closed=0;
   open({character:'Manual Warrior',class_name:'Warrior',race:'Human',guild:'Solstice'},null,false,{target,onClose:()=>closed++});
   assert.equal(target.children[0].className,'character-page-root');
@@ -50,9 +51,11 @@ test('embedded character sheet leaves the team page and navigation in place',asy
   assert.equal(all(metrics).find(n=>n.tagName==='progress').value,101150);
   assert.equal(all(metrics).find(n=>n.className==='character-ilvl').textContent,'Item level 47');
   assert.ok(!nodes.some(n=>String(n.textContent).includes('Solstice')));
-  const first=target.children[0];
-  all(target).find(node=>node.className==='character-refresh').listeners.click();
-  assert.notEqual(target.children[0],first,'refresh rerenders only the embedded sheet');
+  assert.ok(!nodes.some(node=>node.className==='character-refresh'));
+  assert.deepEqual(requests,['?name=example-priest&region=us']);
+  open({character:'Example Priest',armorySlug:'example-priest',class_name:'Priest'},null,false,{target:panel});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(requests,['?name=example-priest&region=us','?name=example-priest&region=us']);
   target.children[0].close();
   assert.equal(closed,1);
   assert.equal(target.children[0].removed,true);

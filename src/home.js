@@ -18,10 +18,10 @@ const categoryLink = category => '/?category=' + encodeURIComponent(category) + 
 const dateLabel = date => new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'America/New_York' }).format(new Date(date));
 const loginLink = next => '/auth/discord?next=' + encodeURIComponent(next);
 const flyerStatuses = {Going:'Approved', Waitlist:'Waitlist', Pending:'Pending Approval', Bench:'Bench', Tentative:'Tentative'};
-const solsticeShieldUrl = '/assets/solstice-shield.svg';
-export const solsticeMark = '<img class="solstice-shield" src="' + solsticeShieldUrl + '" alt="" width="192" height="244">';
+const solsticeShieldUrl = '/assets/solstice-shield.svg?v=macwall1';
+export const solsticeMark = '<img class="solstice-shield" src="' + solsticeShieldUrl + '" alt="" width="100" height="100">';
 export const solsticeFavicon = '<link rel="icon" type="image/svg+xml" href="' + solsticeShieldUrl + '">';
-export const solsticeLockup = '<img class="solstice-wordmark-image" src="/assets/solstice-wordmark.svg" alt="Solstice Alliance Guild" width="1000" height="212">';
+export const solsticeLockup = '<img class="solstice-lockup" src="/assets/solstice-wordmark.svg?v=singularity2" alt="Solstice" width="224" height="34">';
 
 export const legalLinks = `<a href="/terms">Terms of Service</a> <a href="/privacy">Privacy Policy</a> ${settingsButton}`;
 
@@ -29,17 +29,54 @@ export function canEditArticles(env, session) {
   return Boolean(session && (env.CMS_ADMIN_DISCORD_IDS ?? '').split(',').map(id => id.trim()).includes(session.discord_id));
 }
 
+export const publicThemeScript = `<script>
+  (() => {
+    const root = document.documentElement;
+    const system = matchMedia('(prefers-color-scheme: light)');
+    const key = 'solstice.theme';
+    let choice;
+    try { choice = localStorage.getItem(key); } catch {}
+    const render = () => {
+      const mode = choice === 'light' || choice === 'dark' ? choice : system.matches ? 'light' : 'dark';
+      root.dataset.bsTheme = mode;
+      const button = document.getElementById('home-theme');
+      if (!button) return;
+      button.title = mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+      button.setAttribute('aria-label', button.title);
+      button.hidden = false;
+    };
+    render();
+    system.addEventListener('change', render);
+    document.addEventListener('DOMContentLoaded', () => {
+      render();
+      document.getElementById('home-theme').addEventListener('click', () => {
+        choice = root.dataset.bsTheme === 'dark' ? 'light' : 'dark';
+        render();
+        try { localStorage.setItem(key, choice); } catch {}
+      });
+    });
+  })();
+</script>`;
+export const publicThemeButton = `<button id="home-theme" type="button" hidden>
+  <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g>
+    <path class="moon" d="M21 14A9.2 9.2 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/>
+  </svg>
+</button>`;
+
 export function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-graphite-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-graphite-1" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-graphite-1&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
-  <header class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
-  <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
+  const themed = title === "Home" || title === "Soft Reserves";
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-14" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-14&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  <header id="top" class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
+  ${themed ? publicThemeButton : ''}
+  <button class="site-menu-toggle"  type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
     Menu
   </button>
-  <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : '<a href="/soft-reserve">Soft Reserves</a><a class="journal-link" href="/#chronicle">Chronicle</a>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
+  <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : (themed ? '' : '<a href="/soft-reserve">Soft Reserves</a>') + '<a class="journal-link" href="/#chronicle">Chronicle</a>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
   ${session ? '<a class="button discord" href="' + escape(hall) + '">Guild Hall</a>' : '<a class="button discord" href="' + escape(loginLink(next)) + '">Sign in with Discord</a>'}</nav></header>
   ${body}
-  ${raidView ? '' : `<footer><a class="brand" href="/">${solsticeLockup}</a><span>World of Warcraft: Forever · ${showRealm?'US Normal ':''}Alliance</span>${legalLinks}</footer>`}
+  ${raidView ? '' : `<footer>${themed ? '<a href="#top">Back to top ↑</a>' : '<a class="brand" href="/">'+solsticeLockup+'</a>'}<span>World of Warcraft: Forever · ${showRealm?'US Normal ':''}Alliance</span>${legalLinks}</footer>`}
   <script>
     (() => {
       const navigation = document.getElementById('site-navigation');
@@ -127,27 +164,31 @@ export async function publicHome(env, url, session) {
       ${index === 0 ? '<span class="text-link">Read article <span aria-hidden="true">→</span></span>' : ''}</div>
     </a></article>`;
   }).join('');
-  return html(shell('Home', `<main class="guild-home">
+  return html(shell('Home', `<main class="guild-home macwall-home">
   <section class="home-banner" aria-labelledby="home-title"><div class="home-banner-content"><div class="home-banner-copy">
-    <p class="eyebrow">World of Warcraft: Forever <span>·</span> US Normal Alliance</p>
-    <h1 id="home-title">Solstice</h1>
-    <p class="home-intro">An Alliance guild for the people you want beside you in Azeroth.</p>
+    <p class="eyebrow">World of Warcraft: Forever · US Normal</p>
+    <h1 id="home-title">Raid night<br><strong>starts here.</strong></h1>
+    <p class="home-intro">We’re an Alliance guild that runs dungeons, raids together, and helps new raiders gear up.</p>
     ${notice ? '<p class="notice" role="status">' + escape(notice) + '</p>' : ''}
-    <a class="button outline home-chronicle-link" href="#chronicle">Read the Chronicle <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#arrow-down"></use></svg></a>
     </div>
-    <aside class="home-about" aria-labelledby="about-title">
-      ${solsticeMark}
-      <p class="eyebrow">Alliance guild</p><h2 id="about-title">Life In Solstice</h2>
-      <p>We raid together, help each other get ready, and share what we learn along the way.</p>
-      <dl><div><dt>Game</dt><dd>WoW Forever</dd></div><div><dt>Server</dt><dd>US Normal</dd></div><div><dt>Faction</dt><dd>Alliance</dd></div></dl>
-    </aside>
+    <nav class="raid-links" aria-label="Raid tools">
+      <h2>Raid tools</h2>
+      ${[
+        ['Raid calendar','/?tool=raid&view=calendar','Find a raid and sign up'],
+        ['Soft Reserves','/soft-reserve','Reserve loot for your next run'],
+        ['Gear Planner','/gear-planner','Compare gear and plan upgrades']
+      ].map(([name,path,hint],i)=>`<a href="${escape(session || path==='/soft-reserve' ? path : loginLink(path))}">
+        <span class="tool-index" aria-hidden="true">0${i+1}</span>
+        <span><strong>${name}</strong><small>${hint}</small></span>
+        <span class="tool-arrow" aria-hidden="true">↗</span>
+      </a>`).join('')}
+    </nav>
   </div></section>
   <section class="chronicle home-journal" id="chronicle" aria-labelledby="chronicle-title">
-      <p class="eyebrow">From the guild</p><h2 id="chronicle-title">The Chronicle</h2>
-      <p class="section-intro">Raid stories, announcements, and news from Solstice.</p>
+      <div class="journal-top"><h2 id="chronicle-title">The Chronicle</h2>
       <nav class="chronicle-filters" aria-label="Chronicle categories">
         ${[null, ...articleCategories].map(label => `<a href="${label ? categoryLink(label) : '/#chronicle'}"${label === category ? ' aria-current="true"' : ''}>${escape(categoryLabel(label ?? 'All Posts'))}</a>`).join('')}
-      </nav>
+      </nav></div>
       <div class="news-grid chronicle-grid">${cards || (category ? '<p class="empty">No posts in this category yet.</p>' : '<p class="empty">Guild news and raid recaps will appear here as they’re published.</p>')}</div>
   </section>
   </main>`, { session, editor: canEditArticles(env, session), next }));

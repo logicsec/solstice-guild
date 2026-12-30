@@ -1,3 +1,4 @@
+import { modelAsset } from './model-assets.js';
 import { createReadStream } from 'node:fs';
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
@@ -19,6 +20,15 @@ if (!/^\d+$/.test(DISCORD_CLIENT_ID ?? '') || !authReady({ DB: true, DISCORD_CLI
 const DB = openSqlite(process.env.SQLITE_PATH ?? '/data/solstice.sqlite');
 const env = { DB, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID, CMS_ADMIN_DISCORD_IDS, BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, WCL_CLIENT_ID, WCL_CLIENT_SECRET, GUILD_CHAT_BOT_TOKEN, GUILD_CHAT_CHANNEL_ID };
 const assets = new Map([
+  ...['onyxia','barrow','hyjal'].map(raid => [
+    '/assets/chronicle-'+raid+'.jpg', ['chronicle-'+raid+'.jpg','image/jpeg']
+  ]),
+  ['/assets/fonts/Mono.ttf', ['fonts/Mono.ttf', 'font/ttf']],
+  ['/assets/fonts/Montserrat.ttf', ['fonts/Montserrat.ttf', 'font/ttf']],
+  ['/assets/fonts/jetbrainsmono-OFL.txt', ['fonts/jetbrainsmono-OFL.txt', 'text/plain; charset=utf-8']],
+  ['/assets/fonts/montserrat-OFL.txt', ['fonts/montserrat-OFL.txt', 'text/plain; charset=utf-8']],
+  ['/assets/character-viewer.js', ['character-viewer.js', 'text/javascript; charset=utf-8']],
+  ['/assets/solstice-title.svg', ['solstice-title.svg', 'image/svg+xml']],
   ['/assets/soft-reserve.js', ['soft-reserve.js', 'text/javascript; charset=utf-8']],
   ['/assets/soft-reserve-filters.js', ['soft-reserve-filters.js', 'text/javascript; charset=utf-8']],
   ['/assets/soft-reserve.css', ['soft-reserve.css', 'text/css; charset=utf-8']],
@@ -79,7 +89,9 @@ const server = createServer(async (req, res) => {
       }
       body = Buffer.concat(chunks);
     }
-    const response = await worker.fetch(new Request(url, { method, headers, body, duplex: 'half' }), env);
+    const response = method === 'GET' && url.pathname.startsWith('/modelviewer/v2/classicplus/')
+      ? await modelAsset(url.pathname)
+      : await worker.fetch(new Request(url, { method, headers, body, duplex: 'half' }), env);
     const cookies = response.headers.getSetCookie();
     for (const [name, value] of response.headers) if (name !== 'set-cookie') res.setHeader(name, value);
     if (cookies.length) res.setHeader('Set-Cookie', cookies);

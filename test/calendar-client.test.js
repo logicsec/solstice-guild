@@ -25,7 +25,7 @@ test('calendar renders one month grid, event previews and selectable days with m
     return {element:new Element('details',label),reset(){date=undefined;},focus(){},
       setValue(value){date=value;},hasDate:()=>Boolean(date),value:()=>date};
   };
-  const render=new Function('document','Option','createSchedulePicker','tablerIcon','return ('+renderGuildEvents.toString()+')')(document,Element,picker,()=>new Element('svg'));
+  const render=new Function('document','Option','createSchedulePicker','tablerIcon','matchMedia','return ('+renderGuildEvents.toString()+')')(document,Element,picker,()=>new Element('svg'),()=>({matches:false}));
   const root=new Element('main');
   const now=new Date(Date.now()+86400000);
   const title='Guild dungeon night';
@@ -41,7 +41,11 @@ test('calendar renders one month grid, event previews and selectable days with m
   const calendar=find(root,e=>e.className==='raid-card guild-events-calendar');
   assert.equal(root.children[0].children[0],calendar,'month calendar is the primary panel');
   const days=find(calendar,e=>e.className==='raid-calendar-days');
-  assert.equal(days.children.length,42);
+  const first=new Date(now.getFullYear(),now.getMonth(),1);
+  const last=new Date(now.getFullYear(),now.getMonth()+1,0);
+  const monday=new Date(first);monday.setDate(1-(first.getDay()+6)%7);
+  const sunday=new Date(last);sunday.setDate(last.getDate()+(7-last.getDay())%7);
+  assert.equal(days.children.length,1+Math.round((sunday-monday)/86400000),'grid spans complete weeks of the displayed month');
   const preview = find(days,e=>e.className==='guild-calendar-preview'&&e.textContent===title);
   assert.equal(preview.tagName,'a');
   assert.equal(preview.href,'/event/'+'f'.repeat(32));
@@ -71,7 +75,7 @@ test('calendar renders one month grid, event previews and selectable days with m
   }
   assert.deepEqual(raidChanges,raids.flatMap(raid=>[[raid.id,true],[raid.id,false]]));
   await signup.listeners.click();
-  assert.equal(find(footer,e=>e.className==='guild-event-count').textContent,'1 signed up');
+  assert.equal(find(footer,e=>e.className==='guild-event-count').textContent,'1 signed up · Signed up');
   week.children[0].listeners.click();
   assert.equal(week.children[0].attributes['aria-pressed'],'true');
 

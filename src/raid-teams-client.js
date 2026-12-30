@@ -13,7 +13,14 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
   const btn=(text,action,cls)=>{const node=el('button',text,cls);node.type='button';node.addEventListener('click',action);return node;};
   const icon=name=>tablerIcon(name);
   const banner=(title,description,actionLabel,onAction)=>{
-    if(renderRaidBanner)return renderRaidBanner(title,description,actionLabel,onAction);
+    if(renderRaidBanner){
+      const hero=renderRaidBanner(title,description,actionLabel,onAction);
+      hero.querySelector('.eyebrow').textContent='Raid management';
+      const words=title.trim().split(/\s+/);
+      const last=words.pop();
+      hero.querySelector('h2').replaceChildren(words.length?words.join(' ')+' ':'',el('strong',last));
+      return hero;
+    }
     const header=el('header',null,'guild-page-heading raid-section-banner');
     const intro=el('div');
     intro.append(el('p','Alliance Guild','eyebrow'),el('h2',title),el('p',description));
@@ -107,7 +114,11 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
   }
   async function loadProfiles(token){
     if(!data.members.length)return;
-    try{const result=await request('?team='+encodeURIComponent(teamId)+'&profiles=1');if(token!==revision||!isCurrent())return;const profiles=new Map(result.members.map(member=>[member.key,member]));for(const member of data.members){const profile=profiles.get(member.key);if(profile){member.level=profile.level;member.itemLevel=profile.itemLevel;}}if(section==='roster')for(const card of content.querySelectorAll('.team-summary'))card.replaceWith(summary());}catch{}
+    try{const result=await request('?team='+encodeURIComponent(teamId)+'&profiles=1');if(token!==revision||!isCurrent())return;const profiles=new Map(result.members.map(member=>[member.key,member]));for(const member of data.members){const profile=profiles.get(member.key);if(profile){member.level=profile.level;member.itemLevel=profile.itemLevel;}}if(section==='roster'){
+      for(const card of content.querySelectorAll('.team-summary'))card.replaceWith(summary());
+      const maxLevel=content.querySelector('.team-list-footer [data-max-level]');
+      if(maxLevel)maxLevel.textContent=data.members.filter(m=>m.level===60).length;
+    }}catch{}
   }
   function navigate(next){section=next;selected.clear();path();drawWorkspace();}
   function drawNavigation(){
@@ -127,13 +138,22 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
   function drawWorkspace(){
     if(!isCurrent())return;content.replaceChildren();const team=data.team;content.style.setProperty('--team-accent',team.accent);
     const teamContext=contextLabel(team)+' · WoW Forever';
-    content.append(banner(
+    const hero=banner(
       section==='planner'?'Group Planner':team.name,
       section==='planner'?team.name+' · '+teamContext:teamContext,
-    ));
+    );
+    const mains=data.members.filter(member=>member.isMain).length;
+    const totals=el('dl',null,'team-totals');
+    for(const [label,value] of [['Mains',mains+' / '+team.size],['Alts',data.members.length-mains],['Open spots',Math.max(0,team.size-mains)]]){
+      const stat=el('div');
+      stat.append(el('dt',label),el('dd',value));
+      totals.append(stat);
+    }
+    hero.append(totals);
+    content.append(hero);
     drawNavigation();const layout=el('div',null,'team-workspace');
     const panel=el('section',null,'team-panel');layout.append(panel);content.append(layout);
-    if(section==='planner'){renderPlanner?.(panel,teamId,data.members);return;}
+    if(section==='planner'){renderPlanner?.(panel,teamId,data.members,team.size);return;}
     if(section==='roster'){drawRoster(panel);return;}
     if(section==='schedule'){drawSchedules(panel);drawTeamEvents(panel);return;}
     const heading=el('header',null,'team-section-heading');const sectionTitle=el('h3');sectionTitle.append(icon({professions:'hammer',settings:'settings',setup:'clipboard-list'}[section]||'users'),el('span',{professions:'Professions',settings:'Settings',setup:'Set up your raid team'}[section]||'Roster'));heading.append(sectionTitle);panel.append(heading);
@@ -181,15 +201,21 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
   }
   function drawRoster(panel){
     const nav=tabs();
+    const list=el('section',null,'team-roster-main');
+    const top=el('header',null,'team-list-heading');
+    const count=el('span',null,'team-list-count');
+    count.setAttribute('role','status');
+    top.append(el('h3',tab==='team'?'Raiders':'Guild roster'),count);
     if(tab==='team'&&data.team.canEdit){
       const action=btn('Auto assign',autoAssign,'raid-primary');
       action.title='Fill missing specs and roles for the full team using active Armory talents.';
       action.disabled=saving||!data.members.some(member=>!member.spec||!member.role);
-      nav.append(action);
+      if(!action.disabled)top.append(action);
+      top.append(btn('+ Add raiders',()=>{tab='guild';query='';selected.clear();drawWorkspace();},'team-add'));
     }
-    panel.append(nav);const layout=el('div',null,'team-roster-layout');const list=el('div',null,'team-roster-main');layout.append(list,summary());panel.append(layout);
+    panel.append(summary(),nav,list);list.append(top);
     const tools=el('div',null,'team-roster-tools');const search=el('input');search.type='search';search.placeholder='Search name, class or spec';search.setAttribute('aria-label','Search team roster');search.value=query;const rows=el('div');
-    search.addEventListener('input',()=>{query=search.value;drawRows(rows);});tools.append(search);
+    search.addEventListener('input',()=>{query=search.value;drawRows(rows);});const box=el('label',null,'team-search');box.append(icon('search'),search);tools.append(box);
     const filterPanel=el('div',null,'guild-roster-advanced team-filter-panel');filterPanel.id='teamRosterFilters';filterPanel.hidden=!filtersOpen;
     const filterButton=btn('',()=>{filtersOpen=!filtersOpen;filterPanel.hidden=!filtersOpen;filterButton.setAttribute('aria-expanded',String(filtersOpen));},'team-filter-button');
     filterButton.setAttribute('aria-controls','teamRosterFilters');filterButton.setAttribute('aria-expanded',String(filtersOpen));
@@ -205,18 +231,32 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
     race.addEventListener('change',()=>{rosterFilters.race=race.value;apply();});className.addEventListener('change',()=>{rosterFilters.className=className.value;specOptions();apply();});spec.addEventListener('change',()=>{rosterFilters.spec=spec.value;apply();});minimum.addEventListener('input',()=>{rosterFilters.minLevel=minimum.value;apply();});maximum.addEventListener('input',()=>{rosterFilters.maxLevel=maximum.value;apply();});
     filterPanel.append(btn('Reset filters',()=>{for(const key of Object.keys(rosterFilters))rosterFilters[key]='';race.value='';className.value='';minimum.value='';maximum.value='';specOptions();apply();}));
 
-    if(tab==='team'){const select=el('select');select.setAttribute('aria-label','Group roster by');select.add(new Option('Role','role'));select.add(new Option('Guild rank','rank'));select.value=mode;select.addEventListener('change',()=>{mode=select.value;drawRows(rows);});tools.append(select);}
+    if(tab==='team'){const select=el('select');select.setAttribute('aria-label','Group roster by');select.add(new Option('By role','role'));select.add(new Option('By guild rank','rank'));select.value=mode;select.addEventListener('change',()=>{mode=select.value;drawRows(rows);});tools.append(select);}
     else tools.append(btn('Refresh guild roster',async()=>{try{status.textContent='Refreshing guild roster…';await request('?team='+teamId,{action:'refresh'});await load();}catch(error){status.textContent=error.message;}}));list.append(tools,filterPanel,rows);drawRows(rows);
+    const footer=el('footer',null,'team-list-footer');
+    const values=tab==='team'?data.members:data.roster.characters;
+    const assigned=new Set(data.members.flatMap(m=>[m.key,m.guildKey].filter(Boolean)));
+    const onTeam=values.filter(m=>assigned.has(m.key)).length;
+    const totals=tab==='team'
+      ? [['Characters',values.length],['Level 60',values.filter(m=>m.level===60).length],['Missing role',values.filter(m=>!m.role).length],['Missing spec',values.filter(m=>!m.spec).length]]
+      : [['Guild members',values.length],['On team',onTeam],['Unassigned',values.length-onTeam]];
+    for(const [label,value] of totals){
+      const cell=el('span',label),total=el('strong',value);if(label==='Level 60')total.dataset.maxLevel='';cell.append(total);footer.append(cell);
+    }
+    list.append(footer);
   }
   function identity(character){const node=el('span',null,'team-character-identity');node.dataset.wowClass=character.className;node.append(guildIcon('class',character.className));if(character.spec)node.append(guildIcon('spec',character.spec,'',character.className));const name=btn(character.name,()=>{if(openCharacter){characterTitle.textContent=character.name;openCharacter({...character,region:data.team.region||'us',rulesetId:data.team.ruleset},characterBody,()=>characterDialog.close());characterDialog.showModal();characterClose.focus();}else if(character.slug)location.href='/character?character='+encodeURIComponent(character.name)+'&name='+encodeURIComponent(character.slug);},'team-character-link');node.append(name);return node;}
   async function change(input){if(saving)return;saving=true;if(navigationRoot)navigationRoot.inert=true;status.textContent='Saving team…';for(const control of content.querySelectorAll('button,input,select'))control.disabled=true;try{await request('?team='+teamId,input);selected.clear();await load();return true;}catch(error){status.textContent=error.message;return false;}finally{saving=false;if(navigationRoot&&isCurrent())navigationRoot.inert=false;if(isCurrent()&&data)drawWorkspace();}}
   function drawRows(target){
     const scrollTop=target.querySelector('.team-table-scroll')?.scrollTop??0;
+    const count=target.parentElement.querySelector('.team-list-count');
+    count.textContent='';
     target.replaceChildren();const matches=character=>matchesGuildRosterFilter({...character,class_name:character.className},{...rosterFilters,query});
     if(tab==='guild'&&data.roster.source==='unlinked'){target.append(el('p','Link your in-game guild to choose its members.'),btn('Link guild',()=>navigate('setup')));return;}
     if(tab==='guild'){
       const pool=data.roster.characters.filter(matches);const assigned=new Set(data.members.flatMap(member=>[member.key,member.guildKey].filter(Boolean)));
-      const banner=el('div',null,'team-guild-banner');banner.append(el('strong',(data.roster.guild||'No guild linked')+' · '+contextLabel(data.team)),el('small',data.roster.characters.length+' characters found · '+data.members.filter(member=>member.inGuild).length+' assigned to this team'+(data.roster.updatedAt?' · Synced '+new Date(data.roster.updatedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'')));if(data.roster.warning)banner.append(el('p',data.roster.warning));target.append(banner,el('p','Showing '+pool.length+' of '+data.roster.characters.length+' guild characters.','team-filter-count'));
+      count.textContent=pool.length+' / '+data.roster.characters.length;
+      if(data.roster.warning)target.append(el('p',data.roster.warning));
       const bulk=el('div',null,'team-bulk-actions');bulk.append(el('strong',selected.size+' selected'));const assign=btn('Assign to team',()=>change({action:'assign',characters:[...selected]}));assign.disabled=!selected.size||!data.team.canEdit;bulk.append(btn('Clear',()=>{selected.clear();drawRows(target);}),assign);target.append(bulk);
       const scroller=el('div',null,'team-table-scroll');const table=el('table');const head=el('thead');const heading=el('tr');
       for(const label of ['', 'Character','Spec','Level','ILVL','Rank','Status',''])heading.append(el('th',label));head.append(heading);table.append(head);const body=el('tbody');
@@ -226,18 +266,42 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
       }
       table.append(body);scroller.append(table);target.append(scroller);scroller.scrollTop=scrollTop;if(!pool.length)target.append(el('p','No guild characters match your search.'));return;
     }
-    const members=data.members.filter(matches);target.append(el('p','Showing '+members.length+' of '+data.members.length+' team characters.','team-filter-count'));const buckets=mode==='role'?[...roles,'Not set']:[...new Set(members.map(member=>member.rank??'Unknown'))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
-    for(const key of buckets){const characters=members.filter(member=>mode==='role'?(member.role||'Not set')===key:(member.rank??'Unknown')===key);const group=el('section',null,'team-role-group');const heading=el('header');heading.dataset.role=key;heading.append(icon(mode==='role'?roleIcons[key]:'shield'),el('strong',mode==='role'?key.toUpperCase():key===0?'GUILD MASTER':'RANK '+key),el('small',String(characters.length)));if(data.team.canEdit)heading.append(btn('+ Add',()=>{tab='guild';query='';drawWorkspace();}));group.append(heading);
-      for(const member of characters){const row=el('div',null,'team-member-row');row.append(identity(member));const fields=el('div',null,'team-member-fields');
+    const members=data.members.filter(matches);
+    count.textContent=members.length+' / '+data.members.length;
+    const order=[...roles,'Not set'];
+    const rank=m=>mode==='role'?order.indexOf(m.role||'Not set'):Number(m.rank??999);
+    members.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+    const table=el('table',null,'team-list-table');
+    table.setAttribute('aria-label','Raiders');
+    const head=table.createTHead().insertRow();
+    for(const label of ['Character','Specialization','Role','Status','Actions']){
+      const th=el('th',label);th.scope='col';head.append(th);
+    }
+    const body=table.createTBody();
+    for(const member of members){
+        const row=body.insertRow();
+        const who=row.insertCell();
+        const person=identity(member);
+        const name=person.querySelector('button');
+        const info=el('span',null,'team-name');
+        const subtitle=[member.className,mode==='rank'?(member.rank===0?'Guild master':'Rank '+(member.rank??'—')):'',member.inGuild?'':'Outside guild'].filter(Boolean);
+        info.append(name,el('small',subtitle.join(' · ')));
+        person.append(info);who.append(person);
         const spec=el('select');spec.setAttribute('aria-label','Specialization for '+member.name);spec.add(new Option('Spec not set',''));for(const [name] of specs[member.className]??[])spec.add(new Option(name,name));spec.value=member.spec;spec.disabled=!data.team.canEdit;
         const role=el('select');role.setAttribute('aria-label','Role for '+member.name);role.add(new Option('Role not set',''));for(const name of roles)role.add(new Option(name,name));role.value=member.role;role.disabled=!data.team.canEdit;
         const update=(values)=>change({action:'update',character:member.key,spec:member.spec,role:member.role,isMain:member.isMain,...values});
         spec.addEventListener('change',()=>{const selection=specs[member.className].find(([name])=>name===spec.value);update({spec:spec.value,role:selection?.[1]??''});});role.addEventListener('change',()=>update({role:role.value}));
-        const main=btn(member.isMain?'★ Main':'Alt',()=>update({isMain:!member.isMain}),'team-main-toggle');main.disabled=!data.team.canEdit;main.setAttribute('aria-label',(member.isMain?'Mark as alt: ':'Mark as main: ')+member.name);main.setAttribute('aria-pressed',String(member.isMain));fields.append(spec,role,main);
-        if(data.team.canEdit)fields.append(btn('Remove',()=>change({action:'remove',character:member.key}),'team-remove'));row.append(fields);if(!member.inGuild)row.append(el('small','Not in the current guild roster.'));group.append(row);
-      }
-      target.append(group);
+        const main=btn(member.isMain?'Main':'Alt',()=>update({isMain:!member.isMain}),'team-main-toggle');main.disabled=!data.team.canEdit;main.setAttribute('aria-label',(member.isMain?'Mark as alt: ':'Mark as main: ')+member.name);main.setAttribute('aria-pressed',String(member.isMain));
+        for(const field of [spec,role,main])row.insertCell().append(field);
+        const actions=row.insertCell();
+        if(data.team.canEdit){
+          const remove=btn('',()=>change({action:'remove',character:member.key}),'team-remove');
+          remove.title='Remove '+member.name+' from team';
+          remove.setAttribute('aria-label',remove.title);
+          remove.append(icon('x'));actions.append(remove);
+        }
     }
+    if(members.length)target.append(table);
     if(data.members.length&&!members.length)target.append(el('p','No team characters match your filters.','teams-empty'));
     if(!data.members.length)target.append(el('p','Open Guild Roster and assign characters to build this raid team.','teams-empty'));
   }

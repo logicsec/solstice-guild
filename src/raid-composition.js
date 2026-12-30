@@ -162,13 +162,13 @@ export function compositionCapabilities(plan) {
   return {utility:entries.slice(0,8).map(map),single:entries.slice(8,11).map(map),cooldowns:entries.slice(11).map(map),debuffs:debuffs.map(map).filter(e=>e.count>0)};
 }
 
-export function renderRaidComposition(root, {specs, storageKey = 'solstice-composition-v1', request = null, raidNames = {}, roster = null, eventPlanner = null}) {
+export function renderRaidComposition(root, {specs, teamSize, storageKey = 'solstice-composition-v1', request = null, raidNames = {}, roster = null, eventPlanner = null}) {
   const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text != null)node.textContent=text;if(cls)node.className=cls;return node;};
   const button=(text,action,cls)=>{const node=make('button',text,cls);node.type='button';node.addEventListener('click',action);return node;};
   const heading=(text,icon)=>{const h=make('h3');h.append(tablerIcon(icon,'card-header-icon'),document.createTextNode(text));return h;};
   let initial=eventPlanner?.plan;
   if(!eventPlanner)try{initial=JSON.parse(solsticeLocalPreferences.getItem(storageKey));}catch{}
-  let model=createCompositionPlan(specs,initial,Boolean(eventPlanner));
+  let model=createCompositionPlan(specs,initial ?? {size:teamSize},Boolean(eventPlanner));
   const savedGroups=new Map(eventPlanner ? model.snapshot().players.map(player=>[player.character.key,player.group]) : []);
   let savingGroups=false;
   let locked=initial?.lockedId?{id:initial.lockedId,title:'Loading saved composition…'}:null;

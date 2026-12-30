@@ -220,6 +220,7 @@ async function loadCharacter(env, slug, region = 'us') {
   const rawRender = mediaUrl(['main-raw']);
   const gear = Array.isArray(equipment?.equipped_items) ? equipment.equipped_items.map(item=>({
     id: Number.isSafeInteger(item.item?.id) ? item.item.id : null,
+    displayId: item.appearance?.display_id ?? item.display_id ?? null,
     slotType: item.slot?.type ?? '',
     level: Number.isFinite(item.level?.value) ? item.level.value : null,
     slot: localized(item.slot?.name ?? item.slot?.type),
@@ -269,8 +270,8 @@ async function loadCharacter(env, slug, region = 'us') {
 async function characterJourney(db, character) {
   const day = new Date().toISOString().slice(0,10);
   const snapshot = {
-    level: character.level,
-    gear: character.gear?.map(({id,slotType,name,quality}) => ({id,slotType,name,quality})) ?? null,
+    level: character.level, itemLevel: character.itemLevel,
+    gear: character.gear?.map(({id,slotType,name,quality,level}) => ({id,slotType,name,quality,level})) ?? null,
     professions: character.professions?.map(({name,skill,tiers}) => ({
       name, skill: skill ?? (Math.max(0,...tiers.map(tier => tier.skill ?? 0)) || null),
     })) ?? null,

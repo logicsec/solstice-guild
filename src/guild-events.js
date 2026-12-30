@@ -161,7 +161,7 @@ export async function guildEventsApi(request, env, url, { discord_id: user, disp
     await ensureTeamRaidSchedule(db);
     const start = new Date(from).toISOString();
     const end = allUpcoming ? null : new Date(to).toISOString();
-    const raids = db.prepare(`SELECT id, flyer_id, title, starts_at, state, notes AS description,
+    const raids = db.prepare(`SELECT id, flyer_id, title, starts_at, state, instance, size, json_extract(settings, '$.waitlist') AS waitlist, notes AS description,
       json_extract(settings, '$.endsAt') AS ends_at, 'Raid' AS type, ${eventCreator}, (event.owner = ?) AS organizer,
       json_extract(settings, '$.team.id') AS team_id, json_extract(settings, '$.team.name') AS team_name,
       json_extract(settings, '$.teamSchedule.id') IS NOT NULL AS is_recurring,

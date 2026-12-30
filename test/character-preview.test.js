@@ -9,13 +9,15 @@ test('3D viewer uses numeric equipment only, with a still image alternative',()=
   const render=new Function('raidElement','raidStats','window','rarityColor','setItemIcon','attachCharacterTooltip',
     'return ('+renderArmoryProfile.toString()+')')(make,()=>{},{matchMedia:()=>({matches:false})},()=>'',()=>{},()=>{});
   const input={name:'Test Priest',raceId:1,gender:'FEMALE',render:'static.png',gear:[
-    {slotType:'HEAD',id:100,slot:'Head',name:'Helmet',details:[],enchants:[]},
-    {slotType:'MAIN_HAND',id:200,slot:'Main Hand',name:'Staff',details:[],enchants:[]}
+    {slotType:'HEAD',id:100,displayId:123,slot:'Head',name:'Helmet',details:[],enchants:[]},
+    {slotType:'MAIN_HAND',id:200,displayId:456,slot:'Main Hand',name:'Staff',details:[],enchants:[]}
   ]};
   const sheet=render(input).equipment;
   const model=sheet.children.find(n=>n.className==='character-showcase');
   const frame=model.children.find(n=>n.tag==='iframe');
-  assert.equal(frame.src,'https://mattjcr.github.io/wowforeverultimatecalculator/embed/?r=1&a=1&g=a100.q200');
+  assert.ok(frame.srcdoc.includes('wow.zamimg.com/modelviewer/classicplus/'));
+  assert.ok(frame.srcdoc.includes('{"id":2,"items":[[1,123],[21,456]]}'));
+  assert.ok(!frame.srcdoc.includes(input.name));
   const button=model.children.find(n=>n.tag==='button');
   button.click();
   assert.equal(frame.removed,true);

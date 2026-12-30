@@ -1,7 +1,7 @@
 import { tablerIcon } from '../public/assets/icons.js';
 import { createSchedulePicker } from './schedule-picker.js';
 
-export function renderGuildEvents(root, { eventTypes, raidInstances, request, createRaid, openRaid, changeRaidSignup, getActiveCharacter, loadTeams, agendaOnly = false, showAll = false, limit = Infinity, onViewAll }) {
+export function renderGuildEvents(root, { eventTypes, raidInstances, request, createRaid, openRaid, changeRaidSignup, getActiveCharacter, signupChoices, loadTeams, agendaOnly = false, showAll = false, limit = Infinity, onViewAll }) {
   const make = (tag, text, className) => {
     const element = document.createElement(tag);
     if (text !== undefined) element.textContent = text;
@@ -315,7 +315,8 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
 
   heading.tabIndex = -1;
   function drawAgenda() {
-    heading.textContent = 'Upcoming Events';
+    heading.textContent = !agendaOnly && selected !== null ? dayLabel.format(new Date(selected)) : 'Upcoming events';
+    if (!agendaOnly) viewAll.hidden = selected === null;
     rows.replaceChildren();
     weekStrip.replaceChildren();
     const activeDay = selected === null ? today : new Date(selected);
@@ -352,35 +353,80 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
         name.append(metadata);
         if (event.description) name.append(make('p',event.description,'guild-event-description'));
         function signupSummary() {
-          const parts = [event.type === 'Other' ? event.signups+' RSVPs' : event.signups ? event.signups+' signed up' : 'No sign-ups yet'];
+          const parts = [event.type === 'Raid' && event.size ? event.signups+' / '+event.size+' signed up' : event.type === 'Other' ? event.signups+' RSVPs' : event.signups ? event.signups+' signed up' : 'No sign-ups yet'];
           if (event.flyer_pending) parts.push(event.flyer_pending+' pending');
           if (event.my_status === 'Pending') parts.push('Your RSVP is pending');
-          if (event.my_status === 'Waitlist') parts.push('You’re on the waitlist');
+          if (event.my_status === 'Waitlist') parts.push('On waitlist');
           if (event.my_status === 'Going') parts.push('You’re going');
+          if (event.my_status === 'Bench') parts.push('On bench');
+          if (event.joined && !event.my_status) parts.push('Signed up');
           if (event.type === 'Other' && ['Late','Tentative','Absent'].includes(event.my_status)) parts.push('Your RSVP: '+event.my_status);
           return parts.join(' · ');
         }
         const count = make('small',signupSummary(),'guild-event-count');
         const isRaid = event.type === 'Raid';
         const canSignup = Date.parse(event.starts_at) > Date.now() && (!isRaid || event.state === 'Open');
-        const action = canSignup ? button(event.joined ? 'Leave' : 'Sign up',async () => {
+        const actionLabel = () => event.joined ? 'Leave' : isRaid && event.size && event.signups >= event.size && event.waitlist ? 'Join waitlist' : 'Sign up';
+        let picker;
+        async function saveSignup(choice) {
           action.disabled = true;
           status.textContent = '';
           try {
             const character = event.type === 'Other' && !event.joined ? await getActiveCharacter() : undefined;
             const result = isRaid
-              ? await changeRaidSignup(event.id,!event.joined)
+              ? await changeRaidSignup(event.id,!event.joined,choice)
               : await request('',{action:'signup',id:event.id,joined:!event.joined, ...(character ? {character} : {})});
             if (!result) return;
             Object.assign(event,result);
             for (const item of [...agendaEvents,...monthEvents].filter(item => item.id === event.id)) Object.assign(item,result);
-            action.textContent = result.joined ? 'Leave' : 'Sign up';
+            picker?.remove();
+            action.hidden = false;
+            action.textContent = actionLabel();
+            row.classList.toggle('is-joined',result.joined);
             count.textContent = signupSummary();
           } catch (error) {
-            status.textContent = error.message;
+            if (picker?.isConnected) picker.querySelector('[role=status]').textContent=error.message;
+            else status.textContent = error.message;
           } finally {
             action.disabled = false;
           }
+        }
+        const action = canSignup ? button(actionLabel(),async () => {
+          if (!isRaid || event.joined || !signupChoices) return saveSignup();
+          const {active,characters,specs} = await signupChoices();
+          if (!characters.length) return openRaid(event.id,true);
+          picker = make('form',undefined,'calendar-signup');
+          const character = make('select'), spec = make('select');
+          for (const player of characters) character.add(new Option(player.name+' · '+player.class_name,player.name));
+          if (active) character.value=active;
+          function updateSpecs() {
+            const player=characters[character.selectedIndex];
+            spec.replaceChildren();
+            for (const [name,role] of specs[player.class_name] || []) {
+              spec.add(new Option(name+' · '+(name===player.spec ? player.role : role),name));
+            }
+            if ([...spec.options].some(o=>o.value===player.spec)) spec.value=player.spec;
+            else spec.add(new Option('Saved role · '+player.role,'',true,true),0);
+          }
+          character.onchange=updateSpecs;
+          updateSpecs();
+          const cancel=button('Cancel',()=>{picker.remove();action.hidden=false;action.focus();});
+          const confirm=make('button',actionLabel()==='Join waitlist'?'Confirm waitlist':'Confirm signup');
+          confirm.type='submit';
+          picker.append(field('Character',character),field('Specialization',spec),cancel,confirm);
+          const feedback=make('span');
+          feedback.setAttribute('role','status');
+          picker.append(feedback);
+          picker.onsubmit=async e=>{
+            e.preventDefault();
+            confirm.disabled=cancel.disabled=true;
+            await saveSignup({character:character.value,spec:spec.value});
+            confirm.disabled=cancel.disabled=false;
+            if (action.hidden) spec.focus(); else action.focus();
+          };
+          action.hidden=true;
+          row.append(picker);
+          character.focus();
         }) : isRaid ? button('View raid',()=>openRaid(event.id,false)) : null;
         const row = make('article',undefined,'guild-event-row');
         row.style.setProperty('--event-color',eventTypes[event.type]);
@@ -388,6 +434,13 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
         main.append(name,time);
         const footer=make('div',undefined,'guild-event-footer');
         footer.append(count);
+        row.classList.toggle('is-joined',Boolean(event.joined));
+        if (!agendaOnly && isRaid && Object.hasOwn(raidInstances,event.instance)) {
+          const artwork=make('img',undefined,'calendar-art');
+          artwork.alt=''; artwork.loading='lazy'; artwork.src='/assets/raid-'+event.instance+'.webp';
+          artwork.onerror=()=>artwork.remove();
+          row.append(artwork);
+        }
         row.append(main,footer);
         if (event.flyer_signups?.length) {
           const people = make('details',undefined,'guild-event-signups');
@@ -459,7 +512,8 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
     days.replaceChildren();
     const first = firstVisibleDay();
     const groups = groupsFor(monthEvents);
-    for (let index = 0; index < 42; index++) {
+    const cells = Math.ceil(((month.getDay()+6)%7 + new Date(month.getFullYear(),month.getMonth()+1,0).getDate())/7)*7;
+    for (let index = 0; index < cells; index++) {
       const date = addDays(first,index);
       const events = groups.get(+date) ?? [];
       const day = button(String(date.getDate()),() => {
@@ -467,6 +521,7 @@ export function renderGuildEvents(root, { eventTypes, raidInstances, request, cr
         drawAgenda();
         drawCalendar();
         days.children[index].children[0].focus();
+        if (!agendaOnly && matchMedia('(max-width:1050px)').matches) heading.scrollIntoView({block:'nearest'});
       },dayLabel.format(date)+(events.length ? ', '+events.map(event => event.title).join(', ') : ''));
       day.replaceChildren(make('span',String(date.getDate()),'guild-calendar-date'));
       day.classList.toggle('outside-month',date.getMonth() !== month.getMonth());

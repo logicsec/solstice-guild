@@ -138,11 +138,12 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   for (const [,symbol] of plannerHtml.matchAll(/tabler-icons\.svg(?:\?[^#"]+)?#([a-z0-9-]+)/g)) assert.ok(tablerSprite.includes('id="'+symbol+'"'),'missing Tabler symbol '+symbol);
 
   assert.doesNotMatch(plannerHtml,/<div class="raid-nav-group">/);
-  assert.equal((plannerHtml.match(/<details class="guild-menu-group">/g) ?? []).length,1);
-  assert.match(plannerHtml,/<button data-raid-view="raiding">/);
-  const guildMenu=plannerHtml.match(/<details class="guild-menu-group">[\s\S]*?<\/details>/)[0];
-  assert.match(guildMenu,/guild-planner-link/);
   const menu=plannerHtml.match(/<nav id="raidMenu"[\s\S]*?<\/nav>/)[0];
+  assert.doesNotMatch(menu,/<details class="guild-menu-group"/);
+  assert.deepEqual([...menu.matchAll(/class="nav-caption">([^<]+)/g)].map(m=>m[1]),['Guild Hall','Raiding','Tools']);
+  assert.match(menu,/data-raid-view="raiding"/);
+  assert.match(menu,/data-raid-view="characters"/);
+  assert.match(menu,/guild-planner-link/);
   assert.doesNotMatch(menu,/data-raid-view="(?:readiness|signups|manage|discover)"/);
   const accountStart = plannerHtml.indexOf('id="discordAccountCard"');
   const accountPanel = plannerHtml.slice(accountStart,plannerHtml.indexOf('</aside>',accountStart));
@@ -788,7 +789,8 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const save = () => send('/cms', { method:'POST', headers:{ Cookie:cookie, Origin:origin }, body:article });
   assert.equal((await save()).status, 303);
   assert.doesNotMatch(await (await send('/')).text(), /First &amp; Dawn/);
-  const articleId = db.prepare('SELECT id FROM articles').get().id;
+  const articleId = db.prepare('SELECT id FROM articles WHERE title=? AND published_at IS NULL').get('First & Dawn').id;
+  const recapCount = db.prepare("SELECT COUNT(*) AS n FROM articles WHERE category='Raid recaps' AND published_at IS NOT NULL").get().n;
   assert.equal((await send('/chronicle/' + articleId)).status, 404);
   article.set('id',articleId);
   article.set('action','publish');
@@ -797,7 +799,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.match(await (await send('/')).text(), /First &amp; Dawn/);
   const published = await (await send('/chronicle/' + articleId)).text();
   assert.match(published, /Recent Posts/);
-  assert.match(published, /Raid Recaps<\/span><span>1/);
+  assert.ok(published.includes('Raid Recaps</span><span>'+(recapCount+1)+'</span>'));
   assert.match(await (await send('/?category=Raid%20recaps')).text(), /First &amp; Dawn/);
   assert.doesNotMatch(await (await send('/?category=Guides')).text(), /First &amp; Dawn/);
   assert.match(published, /Published by <strong>[^<]+<\/strong>/);

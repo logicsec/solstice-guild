@@ -57,6 +57,13 @@ test('production server serves theme and Tabler assets without authentication', 
   assert.equal(atlas.headers.get('content-type'),'image/webp');
   assert.equal(Buffer.from(await atlas.arrayBuffer()).toString('ascii',8,12),'WEBP');
 
+  for (const font of ['Montserrat.ttf','Mono.ttf']) {
+    const response=await fetch(base+'/assets/fonts/'+font);
+    assert.equal(response.status,200,font);
+    assert.equal(response.headers.get('content-type'),'font/ttf');
+    assert.equal(Buffer.from(await response.arrayBuffer()).readUInt32BE(0),0x00010000,font);
+  }
+
   for(const [asset,type,expected] of [
     ['soft-reserve.css','text/css','#sr .workspace'],
     ['soft-reserve.js','javascript','function renderSheet'],

@@ -2,8 +2,12 @@ import { showSolsticeDialog } from './solstice-dialog.js?v=2';
 import { guildIcon } from './icons.js';
 import { normalizeSearch as normalize, raidBosses, matchesBoss, filterRaider, rosterTotals } from './soft-reserve-filters.js?v=2';
 
-const $ = id => document.getElementById(id);
-const root = $('sr');
+const publicRoot = document.querySelector('body > #sr');
+if (publicRoot) mountReserves(publicRoot);
+
+export function mountReserves(root, guild = null) {
+const $ = id => root.querySelector('#'+id);
+const signal = guild?.signal;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const actionPaths = {
@@ -19,14 +23,15 @@ function icon(name) {
     `<use href="/assets/tabler-icons.svg?v=theme-3#${name}"></use>`;
   return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
 }
-const path = location.pathname.replace(/\/$/, '');
+const path = guild ? '/soft-reserve/'+guild.id : location.pathname.replace(/\/$/, '');
 const shared = location.origin + path;
-const requestedCharacter = new URLSearchParams(location.search).get('character');
-const historyOnly = new URLSearchParams(location.search).get('history') === '1';
+const requestedCharacter = guild ? guild.slug : new URLSearchParams(location.search).get('character');
+const historyOnly = !guild && new URLSearchParams(location.search).get('history') === '1';
 const quality = ['Poor','Common','Uncommon','Rare','Epic','Legendary'];
 let sheet, mine, draft, hardMode, locked, concealed, selected, byId, indexed, busy = false;
 
 async function api(body) {
+  if (guild) return guild.request(body);
   const res = await fetch('/api' + path + (requestedCharacter?'?character='+encodeURIComponent(requestedCharacter):''), body ? {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
   } : {});
@@ -125,16 +130,17 @@ function landing({raids,signedIn,sheets}) {
       <span class="raid-caption"><strong>${escape(raid.name)}</strong><small>${icon('users')} ${raid.size} players</small></span>
     </label>`).join('');
   $('sr-view').innerHTML = `<header class="sr-heading"><div><small>World of Warcraft · Forever</small>
-    <h1>Soft Reserves</h1></div></header>
+    <h1>Soft <strong>Reserves</strong></h1></div></header>
     <form id="sr-create" class="panel">
       <h2 id="sr-raid-label">Choose a raid</h2>
       <div class="raid-choices" role="radiogroup" aria-labelledby="sr-raid-label">${cards}</div>
-      <div class="create-fields">
+      <h2 id="sr-settings-label">Sheet details</h2>
+      <div class="create-fields" role="group" aria-labelledby="sr-settings-label">
         <label>Sheet name<input id="sr-title" maxlength="80" placeholder="Use raid name and date"></label>
         <label>Raid date<input type="date" id="sr-date" required value="${guildToday()}"></label>
         <label>Picks per player<select id="sr-limit">${[1,2,3,4,5].map(n=>'<option '+(n===2?'selected':'')+'>'+n+'</option>').join('')}</select></label>
       </div>
-      <div class="line create-actions"><p>${signedIn ? 'Your draft will appear in My sheets. Guild members can see its title and status.' : 'No login required. Save your private organizer link. Guild members can see draft titles and status, not contents.'}</p>
+      <div class="line create-actions"><p>${signedIn ? 'Guild members can see the draft title and status. Share the sheet after publishing.' : 'No login required. Save your private organizer link. Guild members can see draft titles and status, not contents.'}</p>
         <button class="primary">Create draft ${icon('arrow-right')}</button></div>
     </form>
     ${sheets.length ? sheetList(raids,sheets) : ''}`;
@@ -230,7 +236,7 @@ function bindOrganizer() {
     if (!await showSolsticeDialog({title:'Delete “'+sheet.title+'”?',danger:true,confirmLabel:'Delete sheet',
       message:'This disables all links to the sheet and removes it from My sheets. Imported Gargul awards are kept.'})) return;
     await api({action:'delete',revision:sheet.revision});
-    location.assign('/soft-reserve');
+    if (guild) guild.back(); else location.assign('/soft-reserve');
   });
   if ($('sr-edit-hard')) $('sr-edit-hard').onclick = () => run(async () => {
     if (!await discardChanges()) return;
@@ -335,6 +341,9 @@ async function loadRaiderDetails() {
 }
 
 function characterField() {
+  if (guild) return `<label>Your character<select id="sr-name" aria-label="Your linked character">
+    ${guild.characters.map(c=>`<option value="${escape(c.name)}" ${c.slug===guild.slug?'selected':''}>${escape(c.name)}</option>`).join('')}
+    </select></label>`;
   return `<div class="character-search">
     <label for="sr-name">Character name</label>
     <div class="character-input">
@@ -349,6 +358,15 @@ function characterField() {
 }
 
 function bindCharacterSearch() {
+  if (guild) {
+    const field = $('sr-name');
+    if (field) field.onchange = async () => {
+      const next = guild.characters.find(c=>c.name===field.value);
+      field.value = guild.characters.find(c=>c.slug===guild.slug)?.name || '';
+      if (!busy && next && await discardChanges()) guild.change(next.slug);
+    };
+    return;
+  }
   const search = $('sr-lookup');
   if (!search) return;
   const field = $('sr-name'), matches = $('sr-matches'), status = $('sr-match');
@@ -412,6 +430,11 @@ function bindCharacterSearch() {
 }
 
 function playerPanel() {
+  if (guild && !locked && !hardMode && !canReserve()) {
+    return `<section class="panel editor-box"><h2>Your reserves</h2>${guild.characters.length ?
+      characterField()+'<p>Use the original private edit link to link this reservation to your account.</p>' :
+      '<p>Link a character under My characters to reserve items.</p>'}</section>`;
+  }
   if (locked) return '';
   if (hardMode) return `<section class="panel editor-box">
     <div class="line"><h2>Hard reserves</h2><strong id="sr-hard-count"></strong></div>
@@ -426,7 +449,7 @@ function playerPanel() {
   return `<section class="panel editor-box"><div class="line"><h2>Your reserves</h2><strong id="sr-count"></strong></div>
     ${characterField()}
     <div id="sr-picks"></div><button class="primary" id="sr-save">${icon('save')}${mine?'Update':'Save'} reserves</button>
-     ${mine ? (sheet.privateEditLink ? '<button id="sr-private">Copy private edit link</button><p>Keep this link for another device. Anyone with it can change your picks.</p>' : '<p>Sign in with your Guild Hall account to edit this reservation on another device.</p>') :
+     ${guild ? '<p>Changes are saved to your linked character.</p>' : mine ? (sheet.privateEditLink ? '<button id="sr-private">Copy private edit link</button><p>Keep this link for another device. Anyone with it can change your picks.</p>' : '<p>Sign in with your Guild Hall account to edit this reservation on another device.</p>') :
       '<p>No login required. Save on this device, then copy your private edit link.</p>'}</section>`;
 }
 
@@ -439,8 +462,8 @@ function removePlayer(player) {
 }
 
 async function discardChanges() {
-  const saved = mine?.picks || [];
-  if (locked || (saved.length === selected.size && saved.every(id=>selected.has(id)) && (mine || !$('sr-name').value))) return true;
+  const saved = hardMode ? sheet.hard : mine?.picks || [];
+  if (locked || (saved.length === selected.size && saved.every(id=>selected.has(id)) && (guild || hardMode || mine || !$('sr-name')?.value))) return true;
   return showSolsticeDialog({title:'Discard unsaved changes?',message:'Your saved picks will stay on the sheet.',confirmLabel:'Continue',danger:true});
 }
 
@@ -483,11 +506,19 @@ function drawRaiders(keepScroll = false) {
       metric('Reserves',totals.reserves)+metric('Unique items',totals.items.length)+metric('Contested',totals.contested));
   const breakdown=$('sr-breakdown');
   breakdown.hidden=concealed || totals.hidden || !totals.items?.length;
+  if (breakdown.hidden) breakdown.setAttribute('aria-expanded','false');
+  $('sr-item-counts').hidden = breakdown.getAttribute('aria-expanded') !== 'true';
   $('sr-item-counts').innerHTML=breakdown.hidden ? '' : totals.items.map(([id,n])=>
     '<li><span>'+escape(byId.get(id)?.[1]??'Item #'+id)+'</span><strong>'+n+'</strong></li>').join('');
   $('sr-raider-results').textContent = count+' / '+sheet.players.length;
   $('sr-roster-empty').hidden = count>0;
   if (!keepScroll) roster.scrollTop=0;
+}
+
+function canReserve() {
+  if (!guild || hardMode) return true;
+  const chosen = guild.characters.find(c=>c.slug===guild.slug);
+  return chosen && !sheet.players.some(p=>!p.mine && p.name.toLowerCase()===chosen.name.toLowerCase());
 }
 
 function renderSheet(data, editHard = false) {
@@ -506,20 +537,26 @@ function renderSheet(data, editHard = false) {
     const tags = hard ? 'HR hard reserved' : people.length > 1 ? 'contested reserved' : people.length ? 'reserved' : 'available';
     return {row,hard,people,raiders,search:normalize([...row.slice(0,10),...Object.values(row[10]),quality[row[6]],sheet.raid,tags,...people,...raiders.map(p=>p.className)].join(' '))};
   });
-  $('sr-view').innerHTML = `<header class="sr-heading" style="background-image:linear-gradient(90deg,#1e1f27 30%,#1e1f2755),url('/assets/raid-${sheet.instance}.webp')">
-    <div><small>${escape(sheet.raid)} · <b class="guild-sr-badge ${sheet.state}">${sheet.state}</b></small>
+  $('sr-view').innerHTML = `<header class="sr-heading sheet-heading">
+    <div><small>${sheet.title.startsWith(sheet.raid) ? 'Soft Reserves' : escape(sheet.raid)} · <b class="guild-sr-badge ${sheet.state}">${sheet.state}</b></small>
     <h1 id="sr-sheet-title">${escape(sheet.title)}</h1>
     <div id="sr-date-line">${sheetDate()}</div>
-    <p>${sheet.limit} SR per player · ${sheet.players.length} raiders · ${sheet.hard.length} HR${sheet.blind && sheet.state!=='locked' ? ' · Hidden until lock' : ''}${sheet.past?' · Past · view only':''}</p></div>
+    ${sheet.past || historyOnly ? '<p>View only</p>' : ''}
+    ${sheet.blind && !locked ? '<p>Hidden until lock</p>' : ''}</div>
+    <dl class="sheet-metrics">
+      <div><dt>Raiders</dt><dd>${sheet.players.length}</dd></div>
+      <div><dt>SR per player</dt><dd>${sheet.limit}</dd></div>
+      <div><dt>Hard reserves</dt><dd>${sheet.hard.length}</dd></div>
+    </dl>
     </header>
     ${draft ? '' : `<div class="share-bar">
       <label for="sr-url">Raid link</label>
       <input readonly id="sr-url" value="${escape(shared)}" spellcheck="false">
       <button id="sr-share">${icon('clipboard-list')} Copy raid link</button>
     </div>`}
-    <div class="workspace"><aside>${hardMode ? '' : organizer()}${playerPanel()}</aside>
+    <div class="workspace"><aside>${playerPanel()}${hardMode ? '' : organizer()}</aside>
     <div class="sr-content"><section class="catalog panel guild-sr-panel"><div class="line"><h2>${hardMode ? 'Choose hard reserves' : 'Raid loot'}</h2><span id="sr-results"></span></div>
-    <div class="filters loot-filters guild-sr-filters"><label>${icon('search')}<input type="search" id="sr-query" aria-label="Search raid loot" placeholder="Search item, boss, stat, class, player or ID"></label>
+    <div class="filters loot-filters guild-sr-filters"><label>${icon('search')}<input type="search" id="sr-query" aria-label="Search raid loot" placeholder="Find loot, stats or players"></label>
     <select id="sr-filter" aria-label="Filter raid loot"><option value="all">All items</option><option value="hard">Hard reserves</option>
       ${sheet.catalog==='atlasloot' ? '<option value="tokens">Tier tokens</option>' : ''}
       ${!draft && !concealed ? '<option value="taken">Reserved</option><option value="contested">Contested</option><option value="free">Unreserved</option>' : ''}</select>${bossFilter('sr-boss','Filter raid loot by boss')}</div>
@@ -531,10 +568,16 @@ function renderSheet(data, editHard = false) {
     <div id="sr-roster"></div>
     <div class="sr-totals-bar">
       <div id="sr-totals" role="status" aria-atomic="true"></div>
-      <details id="sr-breakdown" hidden><summary>Item counts</summary>
-        <ul id="sr-item-counts" aria-label="Reserves by item"></ul>
-      </details>
+      <button type="button" id="sr-breakdown" hidden aria-expanded="false" aria-controls="sr-item-counts">Item counts</button>
+      <ul id="sr-item-counts" hidden aria-label="Reserves by item"></ul>
     </div></section>`}</div></div>`;
+  if (guild) {
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.textContent = '← Back to sheets';
+    back.onclick = async () => { if (!busy && await discardChanges()) guild.back(); };
+    ($('sr-url')?.parentElement || root.querySelector('.sheet-heading')).append(back);
+  }
   if (!draft) {
     $('sr-url').onclick = event => event.target.select();
     $('sr-share').onclick = () => run(()=>copy(shared,'Raid link copied.'));
@@ -550,6 +593,11 @@ function renderSheet(data, editHard = false) {
       ${!locked && (sheet.owner || p.mine) ? '<button data-remove="'+i+'" aria-label="Remove '+escape(displayName(p))+'">'+icon('x')+'</button>' : ''}</div>`).join('') +
       '<p class="empty" id="sr-roster-empty">'+(sheet.players.length?'No raiders match these filters.':'No reservations yet.')+'</p>';
     for (const button of root.querySelectorAll('[data-remove]')) button.onclick = () => removePlayer(sheet.players[button.dataset.remove]);
+    $('sr-breakdown').onclick = event => {
+      const list = $('sr-item-counts');
+      list.hidden = !list.hidden;
+      event.currentTarget.setAttribute('aria-expanded', String(!list.hidden));
+    };
     $('sr-raider-query').oninput = () => drawRaiders();
     $('sr-raider-boss').onchange = () => drawRaiders();
     drawRaiders();
@@ -566,7 +614,7 @@ function renderSheet(data, editHard = false) {
     await load('Draft saved. Its contents stay private until you publish it.');
   });
   if (editHard) $('sr-cancel-hard').onclick = () => renderSheet(data);
-  if (!locked) $('sr-save').onclick = () => run(async () => {
+  if (!locked && canReserve()) $('sr-save').onclick = () => run(async () => {
     const items = [...selected];
     if (editHard) {
       await api({action:'hard',items,revision:sheet.revision});
@@ -590,7 +638,7 @@ function renderSheet(data, editHard = false) {
         field.disabled = false;
         save.innerHTML = label;
       }
-      await load('Reserves saved. Copy your private edit link to edit on another device.');
+      await load('Reserves saved.');
     }
   });
   $('sr-query').oninput = () => drawLoot(true);
@@ -601,7 +649,7 @@ function renderSheet(data, editHard = false) {
 
 
 function drawPicks() {
-  if (!locked) {
+  if (!locked && canReserve()) {
     if (hardMode) {
       $('sr-hard-count').textContent = selected.size+' selected';
     } else {
@@ -702,10 +750,10 @@ root.addEventListener('click', event => {
 });
 document.addEventListener('pointerdown', event => {
   if (activeItem && !activeItem.contains(event.target)) hideTooltip();
-});
-document.addEventListener('keydown', event => { if (event.key === 'Escape') hideTooltip(); });
-document.addEventListener('scroll', hideTooltip, true);
-window.addEventListener('resize', hideTooltip);
+}, {signal});
+document.addEventListener('keydown', event => { if (event.key === 'Escape') hideTooltip(); }, {signal});
+document.addEventListener('scroll', hideTooltip, {capture:true,signal});
+window.addEventListener('resize', hideTooltip, {signal});
 
 // Try alternate CDN sizes before a local slot badge. Never display a broken image.
 const iconSizes = ['large','medium','small'];
@@ -752,7 +800,7 @@ function drawLoot(filterOnly = false, keepScroll = false) {
     const badge = hardMode ?
       (people.length ? '<span class="claimed">Has SR</span>' :
         `<button data-pick="${id}" aria-pressed="${picked}" aria-label="${picked?'Remove hard reserve for ':'Hard reserve '}${escape(name)}">${icon(picked?'check':'shield')}HR</button>`)
-      : hard || locked ? '' :
+      : hard || locked || !canReserve() ? '' :
       `<button data-pick="${id}" aria-pressed="${picked}" aria-label="${picked?'Remove ':'Reserve '}${escape(name)}"
         ${!picked && selected.size>=sheet.limit ? 'disabled' : ''}>${icon(picked?'check':'bookmark')}SR</button>`;
     const status = (hardMode ? picked : hard) ? '<span class="guild-sr-badge locked">HR</span>' :
@@ -772,7 +820,7 @@ function drawLoot(filterOnly = false, keepScroll = false) {
 }
 root.addEventListener('click', event => {
   const button = event.target.closest('[data-pick]');
-  if (!button || locked || busy) return;
+  if (!button || locked || busy || !canReserve()) return;
   const id = Number(button.dataset.pick);
   if (selected.has(id)) selected.delete(id);
   else if (hardMode || selected.size < sheet.limit) selected.add(id);
@@ -782,14 +830,15 @@ root.addEventListener('click', event => {
 
 async function load(message = '') {
   const data = await api();
+  if (signal?.aborted) return;
   if (path === '/soft-reserve') landing(data);
   else renderSheet(data);
   notice(message);
 }
 
 root.innerHTML = '<div id="sr-status" role="status" hidden></div><div id="sr-view"></div><div id="sr-tip" role="tooltip" hidden></div>';
-run(async () => {
-  const edit = location.hash.match(/^#(edit|manage)=([a-f0-9]{64})$/);
+return run(async () => {
+  const edit = !guild && location.hash.match(/^#(edit|manage)=([a-f0-9]{64})$/);
   if (edit) {
     history.replaceState(null,'',path);
     try { await api({action:edit[1]==='manage'?'manage':'resume',secret:edit[2]}); }
@@ -797,3 +846,5 @@ run(async () => {
   }
   await load();
 });
+
+}

@@ -36,9 +36,9 @@ import { renderRaidReserves, showReserveHistory } from './reserve-client.js';
 import { armoryApi, armorySpecs, guildProfessionSummary, linkedRosterProfiles, publicRosterProfile } from './armory.js';
 import { changePrep, prepTasks, prepCategories, schedulePrep } from './prep.js';
 import { renderTonight } from './tonight.js';
-import { attachCharacterTooltip, characterIcons, openCharacterSheet, professionIcon, renderArmory, renderArmoryConfirmation, renderArmoryProfile, renderCharacterTalents, renderCharacterAchievements, renderCharacterLifetime, renderCharacterReputations, characterSectionIcon } from './armory-client.js';
+import { attachCharacterTooltip, characterIcons, openCharacterSheet, professionIcon, renderArmory, renderArmoryConfirmation, renderArmoryProfile, renderDetailedStats, renderJourney, renderCharacterTalents, renderCharacterAchievements, renderCharacterLifetime, renderCharacterReputations, characterSectionIcon } from './armory-client.js';
 import { articleImagePage } from './article-images.js';
-import { articlePage, canEditArticles, cmsPage, publicEventPage, publicHome, publicRaidPage, publicTerms, publicPrivacy, legalLinks, solsticeFavicon, solsticeLockup, solsticeMark } from './home.js';
+import { articlePage, canEditArticles, cmsPage, publicEventPage, publicHome, publicRaidPage, publicTerms, publicPrivacy, legalLinks, solsticeFavicon, solsticeLockup, solsticeMark, publicThemeScript, publicThemeButton } from './home.js';
 import { authReady, discordAuth, renewSession, sameOriginWrite, sessionFor } from './auth.js';
 
 const auctionCategories = [
@@ -235,8 +235,11 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
       if (!saved || !raidClasses.includes(saved.class_name) || !raidRoles.includes(saved.role)) {
         return reply({ error: 'Choose an active character with a raid role.' }, 400);
       }
+      const spec = armorySpecs[saved.class_name]?.find(([name])=>name === input.spec);
+      if (input.spec !== undefined && !spec) return reply({error:'Choose a specialization for this class.'},400);
+      const role = spec && spec[0] !== saved.spec ? spec[1] : saved.role;
       await saveRaidSignup(db, raid, settings, user, {
-        character: saved.name, className: saved.class_name, role: saved.role, status: 'Going', flyerSpec: saved.spec || null, quick: true,
+        character: saved.name, className: saved.class_name, role, status: 'Going', flyerSpec: spec?.[0] || saved.spec || null, quick: true,
       });
     } else {
       await db.prepare(`UPDATE raid_signups SET status = 'Declined', group_no = NULL WHERE raid_id = ?1 AND member = ?2
@@ -351,7 +354,7 @@ async function raidApi(request, env, url, { discord_id: user, display_name: disp
 }
 
 const page = String.raw`<!doctype html>
-<html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${publicThemeScript}<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Solstice Guild</title>
 ${solsticeFavicon}
 <style>
@@ -519,16 +522,16 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 ${privacyScript}
-<link rel="stylesheet" href="/assets/home.css?v=solstice-graphite-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-graphite-1" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-graphite-1&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-2"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-16" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-16&amp;retry='+Date.now()"><link rel="stylesheet" href="/assets/soft-reserve.css?v=25"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
-<div><div class="eyebrow">Alliance Guild</div><h1 id="marketTitle">Auction House</h1><p>US Normal Alliance · Prices and market deals</p></div>
+<div><div class="eyebrow">Guild tools · US Normal</div><h1 id="marketTitle">Auction House</h1><p>Alliance listings and price history</p></div>
 <div class="hero-stats" aria-label="Market snapshot"><div><span>Priced items</span><strong id="pricedItems">—</strong></div><div><span>Source scan</span><strong id="scanTime">—</strong></div><div><span>Refresh</span><strong>10 min</strong></div></div>
 </section>
 <section id="auctionPanel" class="board" aria-label="Market listings">
 <form id="searchForm" class="auction-toolbar" role="search" aria-label="Auction House search">
-<span class="market-tag">Normal Alliance US</span>
+<span class="market-tag">Listings</span>
 <input id="query" type="search" aria-label="Item name or ID" placeholder="Search by item name or ID" autocomplete="off">
 <details class="filters" id="auctionFilters"><summary id="auctionFilterSummary">Filter</summary><div class="auction-filter-menu">
 <fieldset><legend>Rarity</legend><div class="auction-rarities"><label><input type="checkbox" name="auctionQuality" value="POOR"><span style="color:#aaa">Poor</span></label><label><input type="checkbox" name="auctionQuality" value="COMMON"><span style="color:#fff">Common</span></label><label><input type="checkbox" name="auctionQuality" value="UNCOMMON"><span style="color:#83df71">Uncommon</span></label><label><input type="checkbox" name="auctionQuality" value="RARE"><span style="color:#7ba7df">Rare</span></label><label><input type="checkbox" name="auctionQuality" value="EPIC"><span style="color:#c49aef">Epic</span></label><label><input type="checkbox" name="auctionQuality" value="LEGENDARY"><span style="color:#ffad58">Legendary</span></label><label><input type="checkbox" name="auctionQuality" value="ARTIFACT"><span style="color:#ebcf94">Artifact</span></label><label><input type="checkbox" name="auctionQuality" value="HEIRLOOM"><span style="color:#83d8db">Heirloom</span></label></div></fieldset>
@@ -600,22 +603,23 @@ ${privacyScript}
 <div id="category"></div>
 </aside>
 <div class="results">
-<p class="status" id="status" role="status">Loading the market feed…</p>
+
 <div id="auctionResultsScroll" class="scroll market-scroll" tabindex="0" role="region" aria-label="Auction House results"><table><thead><tr><th scope="col"><button type="button" data-auction-sort="name">Item</button></th><th scope="col"><button type="button" data-auction-sort="min">Lowest buyout</button></th><th scope="col"><button type="button" data-auction-sort="median">Scan median</button></th><th scope="col"><button type="button" data-auction-sort="week">7-day median</button></th><th scope="col"><button type="button" data-auction-sort="month">30-day median</button></th><th scope="col"><button type="button" data-auction-sort="quantity">Units listed</button></th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="status" id="status" role="status">Loading the market feed…</p>
 <div class="pager"><button id="previous">Previous</button><small id="count"></small><button id="next">Next</button></div>
 </div></div>
 </section>
 <section id="professionPanel" class="professions-page" aria-label="Professions" hidden>
-<header class="tool-page-heading guild-page-heading"><p class="eyebrow">Alliance Guild</p><h1>Professions</h1><p>Recipes, crafting margins, and materials · US Normal Alliance</p></header>
-<section class="profession-card profession-picker"><header class="tool-card-heading"><h2>Choose a profession</h2></header><div id="professionGrid" class="profession-grid" role="group" aria-label="Crafting professions"></div></section>
-<section class="profession-card profession-recipes"><header class="tool-card-heading"><h2 id="recipeHeading">Blacksmithing Recipes</h2><small>Prices from <a href="https://ahledger.com" target="_blank" rel="noopener noreferrer">AHledger</a> · Net sale includes the 5% Auction House fee.</small></header>
+<header class="tool-page-heading guild-page-heading"><div><p class="eyebrow">Guild tools · US Normal</p><h1>Professions</h1><p>Crafting costs and auction prices · Alliance</p></div><dl class="team-totals"><div><dt>Recipes</dt><dd id="totalCrafts">—</dd></div><div><dt>Profitable</dt><dd id="profitableCrafts">—</dd></div><div><dt>Materials</dt><dd id="totalMaterials">—</dd></div></dl></header>
+<section class="profession-card profession-picker"><div id="professionGrid" class="profession-grid" role="group" aria-label="Crafting professions"></div></section>
+<section class="profession-card profession-recipes"><header class="tool-card-heading"><h2 id="recipeHeading">Blacksmithing recipes</h2><small>Net sale reflects the 5% Auction House fee.</small></header>
 <div class="toolbar profession-filters">
 <div class="search"><label for="craftQuery">Search recipes and materials</label><input id="craftQuery" type="search" placeholder="Recipe or material name"></div>
 <div><label for="craftSort">Sort by</label><select id="craftSort"><option value="profit">Profit</option><option value="cost">Cost</option><option value="name">Name</option><option value="skill">Skill</option></select></div>
 <label class="toggle"><input id="profitable" type="checkbox"> Profitable only</label><button id="refreshCraft">Refresh</button>
 </div>
-<p id="craftStatus" class="status" role="status">Choose a profession to see prices.</p>
-<div class="market-scroll" tabindex="0" role="region" aria-labelledby="recipeHeading"><div class="recipe-columns" aria-hidden="true"><span>Recipe</span><span>Cost</span><span>Net sale</span><span>Profit</span><span>Skill</span></div><div id="craftRows" class="recipe-list"></div></div></section>
+
+<div class="market-scroll" tabindex="0" role="region" aria-labelledby="recipeHeading"><div class="recipe-columns" aria-hidden="true"><span>Recipe</span><span>Cost</span><span>Net sale</span><span>Profit</span><span>Skill</span></div><div id="craftRows" class="recipe-list"></div></div><div class="craft-foot"><span id="craftStatus" role="status">Loading recipes…</span><a href="https://ahledger.com" target="_blank" rel="noopener noreferrer">AHledger</a></div></section>
 <section class="profession-card profession-materials"><header class="tool-card-heading"><h2 id="materialHeading">Materials on the Auction House</h2><small>Listed reagents used by the selected profession.</small></header>
 <div class="scroll market-scroll" tabindex="0" role="region" aria-labelledby="materialHeading"><table><thead><tr><th scope="col">Material</th><th scope="col">Lowest unit buyout</th><th scope="col">Units listed</th><th scope="col">Recipes using it</th></tr></thead><tbody id="materialRows"></tbody></table></div></section>
 </section>
@@ -624,11 +628,22 @@ ${privacyScript}
 <div class="hero-stats" aria-label="Guild realm"><div><span>Region</span><strong>US</strong></div><div><span>Ruleset</span><strong>Normal</strong></div><div><span>Faction</span><strong>Alliance</strong></div></div>
 </section>
 <section id="raidPanel" class="raid-shell" hidden aria-label="Guild Hall">
-<aside class="raid-sidebar"><a class="brand guild-sidebar-brand" href="/?tool=raid&view=guildDashboard" aria-label="Solstice Guild Hall">${solsticeLockup}</a>
-<div class="guild-character-control"><button type="button" id="guildCharacterTrigger" class="guild-character-switch" role="combobox" aria-label="Active character" aria-haspopup="listbox" aria-expanded="false" aria-controls="guildCharacterOptions" disabled><span id="guildCharacterIcon" aria-hidden="true"></span><span class="guild-character-caption">Playing as</span><span id="guildCharacterName">Loading characters…</span><svg class="tabler-icon guild-character-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#chevron-down"></use></svg></button><select id="guildCharacter" aria-hidden="true" tabindex="-1" hidden disabled><option value="">Loading characters…</option></select><div id="guildCharacterOptions" role="listbox" aria-label="Your characters" hidden></div></div><button type="button" id="raidMenuToggle" aria-expanded="false" aria-controls="raidMenu">
+<aside class="raid-sidebar"><div class="nav-brand"><a class="brand guild-sidebar-brand" href="/" aria-label="Solstice home" title="Home">${solsticeLockup}</a><button id="navCompact" type="button" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button></div>
+<div class="guild-character-control"><button type="button" id="guildCharacterTrigger" class="guild-character-switch" role="combobox" aria-label="Active character" aria-haspopup="listbox" aria-expanded="false" aria-controls="guildCharacterOptions" disabled><span id="guildCharacterIcon" aria-hidden="true"></span><span class="guild-character-caption">Playing as</span><span id="guildCharacterName">Loading characters…</span><svg class="tabler-icon guild-character-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#chevron-down"></use></svg></button><select id="guildCharacter" aria-hidden="true" tabindex="-1" hidden disabled><option value="">Loading characters…</option></select><div id="guildCharacterOptions" role="listbox" aria-label="Your characters" hidden></div></div><button type="button" id="raidMenuToggle" aria-label="Guild Hall menu" aria-expanded="false" aria-controls="raidMenu">
 <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#menu-2"></use></svg>
 <span id="raidMenuLabel">Guild Hall menu</span><svg class="tabler-icon raid-menu-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#chevron-down"></use></svg>
-</button><nav id="raidMenu" aria-label="Guild Hall"><a href="/" class="guild-home-link"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#home"></use></svg>Home</a><details class="guild-menu-group"><summary><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#shield"></use></svg><span>Guild Hall</span><svg class="tabler-icon guild-menu-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#chevron-down"></use></svg></summary><div class="guild-menu-items"><button data-raid-view="guildDashboard"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#layout-dashboard"></use></svg>Guild Dashboard</button><button data-raid-view="calendar"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#calendar-event"></use></svg>Events</button><a href="/gear-planner" class="guild-planner-link"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#book"></use></svg>Gear Planner</a><button data-raid-view="softReserves" type="button"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#clipboard-list"></use></svg>Soft Reserves</button></div></details><button data-raid-view="raiding"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#swords"></use></svg><span>Raiding</span><svg class="tabler-icon raid-team-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#chevron-down"></use></svg></button><div id="raidTeamNavigation" role="group" aria-label="Raid team navigation" hidden></div><button id="professionTab" aria-pressed="false"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#flask"></use></svg>Professions</button><button id="auctionTab" aria-pressed="false"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#gavel"></use></svg>Auction House</button></nav><div class="guild-account"><div class="guild-discord-account"><button type="button" id="discordAccountTrigger" class="guild-discord-trigger" aria-expanded="false" aria-controls="discordAccountCard"><span class="guild-discord-icon-square"><svg class="tabler-icon guild-discord-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#brand-discord"></use></svg></span><span id="guildIdentity">Discord</span><span class="guild-discord-status" role="img" aria-label="Signed in with Discord"></span></button><section id="discordAccountCard" class="guild-discord-card" aria-label="Discord Account" hidden><header class="guild-discord-card-head"><span id="discordProfileAvatar" class="guild-discord-profile-avatar" aria-hidden="true">S</span><div><strong id="discordCardName">Discord</strong><span class="guild-discord-badge">Discord</span><small id="discordCardUsername"></small><p id="discordConnection">Connected</p></div></header><div id="discordAccountStats" class="guild-discord-stat-tiles"></div><nav class="guild-discord-card-menu" aria-label="Account"><button data-raid-view="characters"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#user-circle"></use></svg>My characters</button><button data-raid-view="guildDashboard"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#shield"></use></svg>Guild Dashboard</button><button data-raid-view="calendar"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#calendar-event"></use></svg>Events</button></nav><small id="discordStatsUpdated"></small><form method="post" action="/auth/logout"><button class="guild-signout" type="submit"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#logout"></use></svg>Sign Out</button></form></section></div></div></aside>
+</button><nav id="raidMenu" aria-label="Guild Hall"><div class="nav-caption">Guild Hall</div>
+<button data-raid-view="guildDashboard" title="Overview" aria-label="Overview"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#layout-dashboard"></use></svg>Overview</button>
+<button data-raid-view="calendar" title="Events" aria-label="Events"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#calendar-event"></use></svg>Events</button>
+<button data-raid-view="characters" title="My characters" aria-label="My characters"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#user-circle"></use></svg>My characters</button>
+<div class="nav-caption">Raiding</div>
+<button data-raid-view="raiding" title="Raid teams" aria-label="Raid teams"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#swords"></use></svg>Raid teams<svg class="tabler-icon raid-team-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#chevron-down"></use></svg></button>
+<div id="raidTeamNavigation" role="group" aria-label="Raid team navigation" hidden></div>
+<button data-raid-view="softReserves" type="button" title="Soft Reserves" aria-label="Soft Reserves"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#clipboard-list"></use></svg>Soft Reserves</button>
+<a href="/gear-planner" class="guild-planner-link" title="Gear Planner" aria-label="Gear Planner"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#book"></use></svg>Gear Planner</a>
+<div class="nav-caption">Tools</div>
+<button id="professionTab" aria-pressed="false" title="Professions" aria-label="Professions"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#flask"></use></svg>Professions</button>
+<button id="auctionTab" aria-pressed="false" title="Auction House" aria-label="Auction House"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#gavel"></use></svg>Auction House</button></nav><div class="guild-account">${publicThemeButton}<div class="guild-discord-account"><button type="button" id="discordAccountTrigger" class="guild-discord-trigger" aria-expanded="false" aria-controls="discordAccountCard"><span class="guild-discord-icon-square"><svg class="tabler-icon guild-discord-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#brand-discord"></use></svg></span><span class="discord-identity"><small>Discord</small><span id="guildIdentity">Account</span></span><span class="guild-discord-status" role="img" aria-label="Signed in with Discord"></span><svg class="account-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 10 5-5 5 5"/></svg></button><section id="discordAccountCard" class="guild-discord-card" aria-label="Discord Account" hidden><header class="guild-discord-card-head"><span id="discordProfileAvatar" class="guild-discord-profile-avatar" aria-hidden="true">S</span><div><strong id="discordCardName">Discord</strong><small id="discordCardUsername"></small><p id="discordConnection">Connected</p></div></header><nav class="guild-discord-card-menu" aria-label="Account"><button data-raid-view="characters"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#user-circle"></use></svg>My characters</button><button data-raid-view="guildDashboard"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#shield"></use></svg>Overview</button><button data-raid-view="calendar"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#calendar-event"></use></svg>Events</button></nav><form method="post" action="/auth/logout"><button class="guild-signout" type="submit"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#logout"></use></svg>Sign out</button></form></section></div></div></aside>
 <div class="raid-content">
 <header class="raid-heading guild-page-heading"><div><p class="eyebrow">Alliance Guild</p><h2 id="raidTitle" tabindex="-1">My sign-ups</h2><p id="raidSubtitle">World of Warcraft: Forever · US Normal Alliance</p></div><button id="newRaid" class="raid-primary"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#plus"></use></svg> New Raid</button></header>
 <p id="raidMessage" role="status"></p><a id="raidSignIn" class="raid-primary" target="_top" hidden>Sign in with Discord</a>
@@ -834,7 +849,7 @@ for (const [name, iconPath] of professionTiles) {
   button.addEventListener('click', () => {
     selectedProfession = name;
     for (const tile of professionGrid.children) tile.setAttribute('aria-pressed', String(tile === button));
-    byId('recipeHeading').textContent = name + ' Recipes';
+    byId('recipeHeading').textContent = name + ' recipes';
     loadCrafts();
   });
   professionGrid.append(button);
@@ -905,6 +920,7 @@ dealsToggle.addEventListener('click', () => {
   dealsPanel.hidden = !dealsPanel.hidden;
   byId('auctionListings').hidden = !dealsPanel.hidden;
   dealsToggle.setAttribute('aria-pressed', String(!dealsPanel.hidden));
+  dealsToggle.textContent=dealsPanel.hidden?'Market Deals':'← Back to listings';
   setDealType(dealType);
 });
 byId('auctionDealsTab').addEventListener('click', () => setDealType('auction'));
@@ -917,9 +933,11 @@ byId('dealSort').addEventListener('change', () => {
 
 function setView(view) {
   byId('marketFooter').hidden = view !== 'auction';
+  document.body.classList.toggle('auction-active',view === 'auction');
   const showProfessions = view === 'profession';
+  document.body.classList.toggle('professions-active',showProfessions);
   const showRaids = view === 'raid';
-  if (!showRaids) {document.body.classList.remove('guild-dashboard-active','raid-teams-active');byId('raidTeamNavigation').hidden=true;document.querySelector('[data-raid-view=raiding]').setAttribute('aria-expanded','false');}
+  if (!showRaids) {document.body.classList.remove('guild-dashboard-active','guild-calendar-active','raid-teams-active','characters-active','guild-sr-active');byId('raidTeamNavigation').hidden=true;document.querySelector('[data-raid-view=raiding]').setAttribute('aria-expanded','false');}
   byId('raidPanel').hidden = false;
   byId('sharedRaidContent').hidden = !showRaids;
   for (const [id,selected] of [['auctionTab',view === 'auction'],['professionTab',showProfessions]]) {
@@ -971,7 +989,11 @@ function renderCrafts() {
   const materialRows = byId('materialRows');
   craftRows.replaceChildren();
   materialRows.replaceChildren();
-  if (!craftData) return;
+  const totals=['totalCrafts','profitableCrafts','totalMaterials'];
+  if (!craftData) {
+    for(const id of totals)byId(id).textContent='—';
+    return;
+  }
   const search = byId('craftQuery').value.trim().toLowerCase();
   const matches = value => String(value ?? '').toLowerCase().includes(search);
   const listings = new Map(items.map(item => [item.id, item]));
@@ -988,8 +1010,11 @@ function renderCrafts() {
       materials.get(id).uses++;
     }
   }
+  const isProfitable=craft=>Number.isFinite(craft.margin) && craft.margin>0 && !craft.unpriced?.length;
+  const counts=[recipes.length,recipes.filter(isProfitable).length,scan?materials.size:null];
+  totals.forEach((id,i)=>{byId(id).textContent=counts[i]===null?'—':format.format(counts[i]);});
   const visibleCrafts = recipes.filter(craft => {
-    const profitable = Number.isFinite(craft.margin) && craft.margin > 0 && !craft.unpriced?.length;
+    const profitable = isProfitable(craft);
     return (!byId('profitable').checked || profitable) &&
       (matches(craft.recipe?.name) || matches(craft.result?.name) || craft.reagents?.some(reagent => matches(reagent.name)));
   });
@@ -1060,7 +1085,12 @@ function renderCrafts() {
     appendCell(row, format.format(material.listing.quantity));
     appendCell(row, format.format(material.uses));
   }
-  const status = [visibleCrafts.length + ' crafts', visibleMaterials.length + ' listed materials'];
+  if(!visibleMaterials.length){
+    const empty=materialRows.insertRow().insertCell();
+    empty.colSpan=4;
+    empty.textContent=!scan?'Waiting for auction prices.':search?'No listed materials match your search.':'No materials are listed for this profession.';
+  }
+  const status = [visibleCrafts.length + ' / ' + recipes.length + ' recipes'];
   if (craftData.pricesAsOf) status.push('Craft prices as of ' + new Date(craftData.pricesAsOf).toLocaleString());
   if (!scan) status.push('The market price table is unavailable. Listed materials will appear when the feed reconnects.');
   if (craftData.marketStatus !== 'scanned' && craftData.message) status.push(craftData.message);
@@ -1194,7 +1224,7 @@ function itemLabel(id, name, quality) {
   return label;
 }
 
-const qualityColors = { POOR:'var(--theme-secondary-color)', COMMON:'var(--theme-light-text-emphasis)', UNCOMMON:'var(--theme-success-text-emphasis)', RARE:'#7ba7df', EPIC:'var(--theme-purple-text-emphasis)', LEGENDARY:'var(--theme-warning-text-emphasis)', ARTIFACT:'var(--theme-warning-text-emphasis)', HEIRLOOM:'var(--theme-info-text-emphasis)' };
+const qualityColors = { POOR:'var(--theme-secondary-color)', COMMON:'var(--theme-light-text-emphasis)', UNCOMMON:'var(--theme-success-text-emphasis)', RARE:'var(--item-rare,#7ba7df)', EPIC:'var(--theme-purple-text-emphasis)', LEGENDARY:'var(--theme-warning-text-emphasis)', ARTIFACT:'var(--theme-warning-text-emphasis)', HEIRLOOM:'var(--theme-info-text-emphasis)' };
 function rarityColor(id, quality) {
   return qualityColors[String(itemQualities.get(Number(id)) ?? quality).toUpperCase()] || 'var(--ink)';
 }
@@ -1407,6 +1437,12 @@ function render() {
   const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
   pageIndex = Math.min(pageIndex, totalPages - 1);
   rows.replaceChildren();
+  if (!matches.length) {
+    const empty=rows.insertRow().insertCell();
+    empty.colSpan=6;
+    empty.className='auction-empty';
+    empty.textContent=loading?'Loading listings…':scan?'No items match your search and filters.':'Auction prices are unavailable.';
+  }
   for (const item of matches.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize)) {
     const row = rows.insertRow();
     row.insertCell().append(listingLink(item));
@@ -1414,10 +1450,10 @@ function render() {
     row.cells[1].className = discount(item) > 0 ? 'price is-sale' : 'price';
     row.insertCell().textContent = item.quantity == null ? '—' : format.format(item.quantity);
   }
-  byId('count').textContent = format.format(matches.length) + ' items · Page ' + (pageIndex + 1) + ' of ' + totalPages;
+  byId('count').textContent = format.format(matches.length) + (matches.length===1?' item':' items') + ' · Page ' + (pageIndex + 1) + ' of ' + totalPages;
   byId('previous').disabled = pageIndex === 0;
   byId('next').disabled = pageIndex + 1 >= totalPages;
-  status.textContent = [scan && !matches.length && 'No listings match these filters.', loading ? 'Loading the market feed…' : message, scan && 'Source scan ' + scan.toLocaleString(), lastFeedCheck && 'Checked ' + new Date(lastFeedCheck).toLocaleTimeString(), catalogState].filter(Boolean).join(' · ');
+  status.textContent = [loading ? 'Loading the market feed…' : message, scan && 'Source scan ' + scan.toLocaleString(), lastFeedCheck && 'Checked ' + new Date(lastFeedCheck).toLocaleTimeString(), catalogState].filter(Boolean).join(' · ');
   renderAuctionDeals();
   renderWeeklyGold();
 }
@@ -1671,11 +1707,16 @@ function raidError(error) {
   }
 }
 function raidReset(view, id) {
+  document.body.classList.toggle('guild-sr-active',view === 'softReserves');
+  document.body.classList.toggle('characters-active',view === 'characters');
+  document.querySelector('#sharedRaidContent > .raid-heading .eyebrow').textContent=view==='characters'?'Guild profile':view==='softReserves'?'Guild Hall':'Alliance Guild';
+  document.body.classList.toggle('guild-calendar-active',view === 'calendar');
   document.body.classList.toggle('guild-dashboard-active',view === 'guildDashboard');
   document.body.classList.toggle('raid-teams-active',view === 'raiding');
   document.querySelector('#sharedRaidContent > .raid-heading').hidden = view === 'guildDashboard' || view === 'raiding' || view === 'groupPlanner';
   byId('raidTeamNavigation').hidden = view !== 'raiding';
-  if(view === 'raiding') document.querySelector('.guild-menu-group').open=false;
+  if(view==='raiding' && document.body.classList.contains('nav-compact')) compactNav(false);
+
   document.querySelector('[data-raid-view=raiding]').setAttribute('aria-expanded',String(view === 'raiding'));
   document.querySelector('[data-raid-view=raiding]').setAttribute('aria-controls','raidTeamNavigation');
   raidView = view;
@@ -1688,14 +1729,16 @@ function raidReset(view, id) {
   }
   for (const node of document.querySelectorAll('[data-raid-tab]')) node.setAttribute('aria-current',String(node.dataset.raidTab === view));
   byId('raidDashboardControls').hidden = !dashboard;
-  byId('raidTitle').textContent = dashboard ? 'Raid Dashboard' : { raiding:'Raiding', groupPlanner:'Group Planner', signups:'My sign-ups', characters:'My characters', guildDashboard:'Guild Dashboard', guildChat:'Guild Chat', softReserves:'Soft Reserves', craftingDirectory:'Crafting Directory', calendar:'Events', discover:'Find a raid', manage:'Manage raids', new:'New Raid', detail:'Raid details' }[view];
+  byId('raidTitle').textContent = dashboard ? 'Raid Dashboard' : { raiding:'Raiding', groupPlanner:'Group Planner', signups:'My sign-ups', characters:'My characters', guildDashboard:'Overview', guildChat:'Guild Chat', softReserves:'Soft Reserves', craftingDirectory:'Crafting Directory', calendar:'Events', discover:'Find a raid', manage:'Manage raids', new:'New Raid', detail:'Raid details' }[view];
+  if (view === 'calendar') byId('raidTitle').replaceChildren(document.createTextNode('Guild '),raidElement('strong','events'));
   byId('raidMenuLabel').textContent = byId('raidTitle').textContent;
   byId('raidMenuToggle').setAttribute('aria-label','Guild Hall menu, current view: ' + byId('raidTitle').textContent);
   byId('raidMenuToggle').setAttribute('aria-expanded','false');
   byId('raidSubtitle').textContent = dashboard ? 'Choose a working raid to see its readiness, roster, preparation, and loot.' : {
+    characters:'Choose the character you use for raid sign-ups.',
     raiding:'Raid planning for Solstice.',
     guildDashboard:'See the guild’s class, role, and profession coverage.',
-    calendar:'Browse upcoming guild events and sign up.',
+    calendar:'All times shown in '+Intl.DateTimeFormat().resolvedOptions().timeZone,
     guildChat:'Recent messages from World of Warcraft guild chat.',
     softReserves:'Browse present and past reserve sheets and received loot.',
     craftingDirectory:'Find a guildmate who can craft what you need.',
@@ -1763,7 +1806,7 @@ function guildOverviewBanner(title, description, actionLabel, onAction, { stats 
 function renderGuildRoster(list, characters) {
   const search = raidElement('input');
   search.type = 'search';
-  search.placeholder = 'Search by character, class, spec, or role';
+  search.placeholder = 'Search characters, class or role';
   search.setAttribute('aria-label','Search guild characters');
   const filters = raidElement('div',null,'roster-filters');
   const sort = raidElement('select');
@@ -1890,13 +1933,13 @@ async function getActiveGuildCharacter() {
   await guildCharactersReady;
   return byId('guildCharacter').value;
 }
-async function changeEventRaidSignup(id, joined) {
-  const character = joined ? await getActiveGuildCharacter() : byId('guildCharacter').value;
+async function changeEventRaidSignup(id, joined, choice) {
+  const character = choice?.character || (joined ? await getActiveGuildCharacter() : byId('guildCharacter').value);
   if (joined && !character) {
     await openEventRaid(id,true);
     return;
   }
-  return raidRequest('/'+id,{action:'quick-signup',character,joined});
+  return raidRequest('/'+id,{action:'quick-signup',character,joined,spec:choice?.spec || undefined});
 }
 async function openEventRaid(id, signingUp) {
   await openRaidView('detail',id);
@@ -1927,7 +1970,7 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
       await renderRaidTeams(byId('raidList'),{
         request:(path,data)=>guildRequest('/api/raid-teams'+path,data),specs:armorySpecs,isCurrent:()=>revision===raidRevision,navigationRoot:byId('raidTeamNavigation'),raidInstances,renderRaidBanner:raidSectionBanner,openEvent:openEventRaid,changeRaidSignup:changeEventRaidSignup,
         openCharacter:(character,target,onClose)=>openCharacterSheet({...character,character:character.name,armorySlug:character.slug,class_name:character.className},null,false,{target,onClose}),
-        renderPlanner:(target,teamId,roster)=>renderRaidComposition(target,{specs:armorySpecs,roster,raidNames:compositionRaidNames,storageKey:teamId?'solstice-composition-v1:'+teamId:'solstice-composition-v1',request:data=>guildRequest('/api/raid-compositions',data)}),
+        renderPlanner:(target,teamId,roster,teamSize)=>renderRaidComposition(target,{teamSize,specs:armorySpecs,roster,raidNames:compositionRaidNames,storageKey:teamId?'solstice-composition-v1:'+teamId:'solstice-composition-v1',request:data=>guildRequest('/api/raid-compositions',data)}),
       });return;
     }
     if(view==='groupPlanner'){
@@ -1976,7 +2019,7 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
       const roster = raidElement('section',null,'raid-card guild-roster-directory');
       roster.id = 'guildRoster';
       roster.setAttribute('aria-labelledby','guildRosterTitle');
-      const heading = raidElement('h3','Guild Roster');
+      const heading = raidElement('h3','Guild roster');
       heading.id = 'guildRosterTitle';
       heading.tabIndex = -1;
       const rosterStatus = raidElement('p','Loading guild roster…');
@@ -1985,13 +2028,19 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
         heading.focus({preventScroll:true});
         roster.scrollIntoView({block:'start'});
       };
-      const hero = guildOverviewBanner('Life In Solstice','Meet the characters and trades that make up the guild.');
+      const hero = guildOverviewBanner('Guild Hall','',null,null,{stats:[
+        ['Characters',data.total],['Classes',data.classes.length],['Professions',data.professions?.length ?? '—']
+      ]});
+      hero.querySelector('.eyebrow').textContent='World of Warcraft · Forever';
+      hero.querySelector('h2').replaceChildren(document.createTextNode('Guild '),raidElement('strong','Hall'));
+      hero.querySelector('p:last-child')?.remove();
+      hero.querySelectorAll('dd svg').forEach(icon=>icon.remove());
       let selectedProfession = null;
       let filterRoster;
       const compositionCards = new Map();
       for (const [kind,title,entries,empty] of [
-        ['class','Class Composition',data.classes,'No characters added yet.'],
-        ['role','Role Composition',[...raidRoles,...(data.roles.some(([name])=>name==='Not set')?['Not set']:[])].map(role=>[role,data.roles.find(([name])=>name === role)?.[1] ?? 0]),'No roles assigned yet.'],
+        ['class','Class composition',data.classes,'No characters added yet.'],
+        ['role','Role composition',[...raidRoles,...(data.roles.some(([name])=>name==='Not set')?['Not set']:[])].map(role=>[role,data.roles.find(([name])=>name === role)?.[1] ?? 0]),'No roles assigned yet.'],
       ]) {
         const tile = raidElement('section',null,'raid-card guild-dashboard-tile');
         tile.dataset.kind = kind;
@@ -2016,7 +2065,8 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
       const coverage = raidElement('section',null,'raid-card guild-dashboard-tile');
       coverage.dataset.kind = 'profession';
       function drawCoverage(data){
-      coverage.replaceChildren(raidElement('h3','Profession Coverage'),
+      hero.querySelector('dl > div:last-child dd').textContent=data.pending?'—':data.professions.length;
+      coverage.replaceChildren(raidElement('h3','Profession coverage'),
         raidElement('p',data.pending?'Loading professions for '+data.total+' guild characters…':data.reviewed+' of '+data.total+' guild characters reported profession data.'));
       if(data.pending)return;
       for (const [category,label] of [['primary','Primary Professions'],['secondary','Secondary Professions']]) {
@@ -2073,24 +2123,82 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
       return;
     }
     if (view === 'characters') {
-      const { characters } = await raidRequest('characters');
+      const [data]=await Promise.all([raidRequest('characters'),guildCharactersReady]);
       if (revision !== raidRevision) return;
-      renderArmory(byId('raidList'));
-      for (const item of characters) {
-        const card = raidElement('div', null, 'raid-card');
-        card.append(raidElement('h3', item.name), raidElement('p', [item.class_name,item.spec,item.role].filter(Boolean).join(' · ')));
-        const edit = raidElement('button', 'Edit');
-        edit.addEventListener('click', () => {
-          characterForm.elements.name.value = item.name;
-          characterForm.elements.className.value = item.class_name;
-          characterForm.elements.spec.value = item.spec;
-          characterForm.elements.role.value = item.role;
-          showCharacterDialog(true);
-        });
-        card.append(edit);
-        byId('raidList').append(card);
+      applyCharacterChoices(data);
+      const root=byId('raidList');
+      const panel=raidElement('section',null,'character-roster');
+      const header=raidElement('header');
+      const list=raidElement('div');
+      const count=raidElement('span',null,'character-count');
+      const filter=raidElement('input');
+      filter.type='search';
+      filter.placeholder='Search by name, class, spec or role';
+      filter.setAttribute('aria-label','Search my characters');
+      header.append(raidElement('h3','Saved characters'),count);
+      const footer=raidElement('div',null,'team-list-footer');
+      const linked=guildCharacterChoices.filter(item=>item.armorySlug).length;
+      for(const [label,total] of [['Characters',guildCharacterChoices.length],['Armory linked',linked],['Manual',guildCharacterChoices.length-linked]]){
+        const cell=raidElement('span',label);
+        cell.append(raidElement('strong',String(total)));footer.append(cell);
       }
-      if (!characters.length) byId('raidList').append(raidElement('p', 'Save your first character to reuse it on sign-ups.'));
+      panel.append(header,filter,list,footer);
+      root.append(panel);
+      function draw(){
+        const query=filter.value.trim().toLowerCase();
+        const choices=guildCharacterChoices.filter(item=>[item.name,item.class_name,item.spec,item.role].some(value=>value?.toLowerCase().includes(query)));
+        count.textContent=choices.length+' / '+guildCharacterChoices.length;
+        list.replaceChildren();
+        if(!choices.length){
+          list.append(raidElement('p',guildCharacterChoices.length?'No characters match your search.':'Add a character or link one from the Armory to get started.'));
+          return;
+        }
+        const table=raidElement('table');
+        table.setAttribute('aria-label','Saved characters');
+        const headings=table.createTHead().insertRow();
+        for(const label of ['Character','Specialization','Role','Source','Actions']){
+          const th=raidElement('th',label);th.scope='col';headings.append(th);
+        }
+        const body=table.createTBody();
+        for(const item of choices){
+          const row=body.insertRow();
+          const person=raidElement('div',null,'saved-identity');
+          const name=raidElement('div');
+          name.append(raidElement('strong',item.name),raidElement('small',item.class_name));
+          person.append(characterIcons(item.class_name,item.spec),name);
+          row.insertCell().append(person);
+          for(const value of [item.spec,item.role,item.armorySlug?'Armory':'Manual'])row.insertCell().textContent=value||'—';
+          const actions=raidElement('div',null,'saved-actions');
+          row.insertCell().append(actions);
+          function action(label,handler){
+            const button=raidElement('button',label);
+            button.type='button';button.addEventListener('click',handler);actions.append(button);return button;
+          }
+          const choose=action('Use',()=>notifyGuildCharacter(item.name));
+          choose.dataset.pickCharacter=item.name;
+          if(item.armorySlug){
+            action('View',()=>openCharacterSheet({...item,character:item.name}));
+            const unlink=action('Unlink',async()=>{
+              if(!confirm('Unlink '+item.name+' from your Discord account?'))return;
+              unlink.disabled=true;
+              try{
+                await armoryRequest('',{action:'unlink',slug:item.armorySlug});
+                if(revision===raidRevision)await openRaidView('characters',null,false);
+              }catch(error){raidError(error);unlink.disabled=false;}
+            });
+          }else action('Edit',()=>{
+            characterForm.elements.name.value=item.name;
+            characterForm.elements.className.value=item.class_name;
+            characterForm.elements.spec.value=item.spec||'';
+            characterForm.elements.role.value=item.role;
+            showCharacterDialog(true);
+          });
+        }
+        list.append(table);
+        syncActiveCharacterRows(byId('guildCharacter').value);
+      }
+      filter.addEventListener('input',draw);draw();
+      renderArmory(root);
       return;
     }
     if (view === 'calendar') {
@@ -2099,7 +2207,8 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
         eventTypes: ${JSON.stringify(eventTypes)}, raidInstances,
         request: (path,data) => guildRequest('/api/guild-events'+path,data),
         loadTeams:()=>guildRequest('/api/raid-teams'),createRaid: data => raidRequest('',data),
-        openRaid: openEventRaid, changeRaidSignup:changeEventRaidSignup, getActiveCharacter:getActiveGuildCharacter, showAll:showAllEvents,
+        openRaid: openEventRaid, changeRaidSignup:changeEventRaidSignup, getActiveCharacter:getActiveGuildCharacter, showAll:true,
+        signupChoices:async()=>({active:await getActiveGuildCharacter(),characters:guildCharacterChoices,specs:armorySpecs}),
       });
       return;
     }
@@ -2201,6 +2310,8 @@ ${attachCharacterTooltip.toString()}
 ${renderArmoryProfile.toString()}
 ${characterIcons.toString()}
 const foreverTalentLayout = ${JSON.stringify(foreverTalentLayout)};
+${renderDetailedStats.toString()}
+${renderJourney.toString()}
 ${renderCharacterTalents.toString()}
 ${renderCharacterAchievements.toString()}
 ${renderCharacterLifetime.toString()}
@@ -2808,6 +2919,16 @@ for (const id of ['rosterFilter','rosterRole','rosterReadiness','rosterSearch'])
   });
 }
 byId('raidTab').addEventListener('click',()=>openRaidView('guildDashboard'));
+const compactButton = byId('navCompact');
+function compactNav(compact) {
+  document.body.classList.toggle('nav-compact',compact);
+  try { solsticeTabPreferences.setItem('solstice-compact',String(compact)); } catch {}
+  compactButton.title = compact ? 'Expand sidebar' : 'Collapse sidebar';
+  compactButton.setAttribute('aria-label',compactButton.title);
+  compactButton.setAttribute('aria-expanded',String(!compact));
+}
+try { if (solsticeTabPreferences.getItem('solstice-compact')==='true') compactNav(true); } catch {}
+compactButton.addEventListener('click',()=>compactNav(!document.body.classList.contains('nav-compact')));
 const raidMenuToggle = byId('raidMenuToggle');
 raidMenuToggle.addEventListener('click', () => {
   raidMenuToggle.setAttribute('aria-expanded', String(raidMenuToggle.getAttribute('aria-expanded') !== 'true'));
@@ -2828,6 +2949,8 @@ function showCharacterDialog(editing = false) {
   byId('characterFormMessage').textContent = '';
   characterForm.hidden = false;
   byId('characterDialog').showModal();
+  byId('closeCharacterDialog').setAttribute('aria-label',editing?'Close edit character':'Close add character');
+  characterForm.elements.name.readOnly=editing;
   characterForm.elements.name.focus();
 }
 byId('closeCharacterDialog').addEventListener('click',()=>byId('characterDialog').close());
@@ -2952,13 +3075,26 @@ function writeRoute(tool, view, raid, showAllEvents = false) {
   if (url.href !== location.href) history.pushState(null,'',url);
 }
 let guildCharacterChoices = [];
+function syncActiveCharacterRows(name){
+  for(const button of document.querySelectorAll('[data-pick-character]')){
+    const active=button.dataset.pickCharacter===name;
+    button.textContent=active?'Active':'Use';
+    button.setAttribute('aria-label',(active?'Active character: ':'Use ')+button.dataset.pickCharacter);
+    button.setAttribute('aria-pressed',String(active));
+    button.disabled=active;
+  }
+}
 function rememberGuildCharacter(name) {
   const character = guildCharacterChoices.find(item=>item.name === name);
   if (!character) return;
   byId('guildCharacterIcon').replaceChildren(characterIcons(character.class_name));
   byId('guildCharacter').value = name;
-  byId('guildCharacterName').textContent = name+(character.class_name ? ' · '+character.class_name : '');
-  byId('guildCharacterTrigger').setAttribute('aria-label','Active character: '+byId('guildCharacterName').textContent);
+  syncActiveCharacterRows(name);
+  byId('guildCharacterName').textContent = name;
+  document.querySelector('.guild-character-caption').textContent = character.class_name || 'Playing as';
+  const identity = name + (character.class_name ? ' · '+character.class_name : '');
+  byId('guildCharacterTrigger').title = identity;
+  byId('guildCharacterTrigger').setAttribute('aria-label','Active character: '+identity);
   for (const option of byId('guildCharacterOptions').children) option.setAttribute('aria-selected',String(option.dataset.name === name));
   try { solsticeLocalPreferences.setItem('solstice-active-character',name); } catch {}
 }
@@ -3031,19 +3167,24 @@ byId('guildCharacter').addEventListener('change',event=>{
   }
 });
 document.addEventListener('guild-character-selected',event=>notifyGuildCharacter(event.detail.name));
-async function loadGuildCharacterChoices() {
-  const picker = byId('guildCharacter');
-  try {
-    const data = await raidRequest('characters');
+function applyCharacterChoices(data){
+    const picker=byId('guildCharacter');
+    const current=picker.value;
     guildCharacterChoices = data.signupCharacters ?? data.characters ?? [];
     picker.replaceChildren();
     for (const item of guildCharacterChoices) picker.add(new Option(item.name+(item.class_name ? ' · '+item.class_name : ''),item.name));
     buildGuildCharacterOptions();
-    if (!guildCharacterChoices.length) { picker.add(new Option('Add a character',''));byId('guildCharacterName').textContent='Add a character';return; }
+    if (!guildCharacterChoices.length) { picker.disabled=true;byId('guildCharacterIcon').replaceChildren();byId('guildCharacterTrigger').disabled=true;byId('guildCharacterTrigger').setAttribute('aria-label','Add a character');picker.add(new Option('Add a character',''));byId('guildCharacterName').textContent='Add a character';return; }
     let stored;try { stored=solsticeLocalPreferences.getItem('solstice-active-character'); } catch {}
     const requested = new URLSearchParams(location.search).get('character');
-    const selected = guildCharacterChoices.find(item=>item.name.toLowerCase() === requested?.toLowerCase())?.name || guildCharacterChoices.find(item=>item.name === stored)?.name || guildCharacterChoices[0].name;
+    const selected = guildCharacterChoices.find(item=>item.name===current)?.name || guildCharacterChoices.find(item=>item.name.toLowerCase() === requested?.toLowerCase())?.name || guildCharacterChoices.find(item=>item.name === stored)?.name || guildCharacterChoices[0].name;
     picker.disabled = false;byId('guildCharacterTrigger').disabled=false;notifyGuildCharacter(selected);
+}
+async function loadGuildCharacterChoices() {
+  const picker = byId('guildCharacter');
+  try {
+    const data = await raidRequest('characters');
+    applyCharacterChoices(data);
   } catch { picker.replaceChildren(new Option('Characters unavailable',''));byId('guildCharacterName').textContent='Characters unavailable'; }
 }
 const guildCharactersReady = loadGuildCharacterChoices();
@@ -3066,7 +3207,7 @@ function route() {
       location.href = '/?tool='+({raidTab:'raid',auctionTab:'auction',professionTab:'profession'})[item.id];
     },true);
     document.querySelector('.guild-planner-link').setAttribute('aria-current','page');
-    document.querySelector('.guild-planner-link').closest('details').open = true;
+
     return;
   }
   if (location.pathname === '/character') {
@@ -3125,9 +3266,12 @@ function showDiscordAccount(open) {
   clearTimeout(discordHideTimer);
   discordCard.hidden = !open;
   discordTrigger.setAttribute('aria-expanded',String(open));
+  if (open && matchMedia('(max-width:900px)').matches) {
+    discordCard.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
 }
 discordCard.addEventListener('click',event=>{if (event.target.closest('[data-raid-view]')) showDiscordAccount(false);});
-const discordHover = matchMedia('(hover: hover)');
+const discordHover = matchMedia('(hover: hover) and (min-width:901px)');
 discordAccount.addEventListener('mouseenter', () => {
   if (discordHover.matches) showDiscordAccount(true);
 });
@@ -3156,19 +3300,12 @@ fetch('/api/session').then(response => response.ok ? response.json() : null)
     const username = session.username ? '@'+session.username : session.displayName;
     byId('guildIdentity').textContent = session.displayName || username;
     byId('discordCardName').textContent = session.displayName || username;
-    byId('discordCardUsername').textContent = username;
+    byId('discordCardUsername').textContent = session.username && session.displayName ? username : '';
     const profile = session.discordProfile;
     const server = profile?.server;
-    const stats = byId('discordAccountStats');
     const avatar=byId('discordProfileAvatar');avatar.textContent=(session.displayName||username||'S').charAt(0).toUpperCase();
     if(profile?.avatarUrl){const image=raidElement('img');image.src=profile.avatarUrl;image.alt='';image.addEventListener('error',()=>{image.remove();avatar.textContent=(session.displayName||'S').charAt(0).toUpperCase();},{once:true});avatar.replaceChildren(image);}
     byId('discordConnection').textContent=server?.name||'Connected to Solstice';
-    for (const [label,value] of [
-      ['Members',server?.memberCount == null ? '—' : '≈ '+server.memberCount.toLocaleString()],
-      ['Online',server?.onlineCount == null ? '—' : '≈ '+server.onlineCount.toLocaleString()],
-      ['Joined',profile?.joinedAt?new Intl.DateTimeFormat('en-US',{month:'short',year:'2-digit',timeZone:'America/New_York'}).format(new Date(profile.joinedAt)):'—'],
-    ]) {const tile=raidElement('div');tile.append(raidElement('strong',value),raidElement('small',label));stats.append(tile);}
-    byId('discordStatsUpdated').textContent = profile ? 'Server counts captured at sign-in.' : 'Sign in again to load Discord server details.';
   }).catch(()=>{
     byId('discordConnection').textContent = 'Account details unavailable';
   });
@@ -3176,6 +3313,7 @@ byId('refreshCraft').addEventListener('click', () => {
   loadCrafts();
   if (!loading) refresh();
 });
+byId('craftSort').addEventListener('change', renderCrafts);
 byId('craftQuery').addEventListener('input', renderCrafts);
 byId('profitable').addEventListener('change', renderCrafts);
 function refreshFeeds() {
@@ -3353,3 +3491,4 @@ export default {
     }
   },
 };
+export { page as previewShell };

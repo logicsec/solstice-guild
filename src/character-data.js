@@ -3,7 +3,9 @@ const stat = value => finite(value?.effective ?? value?.value ?? value);
 
 export function characterStatGroups(data) {
  const s = data ?? {};
- const row = (label,value,format='number') => ({label,value:stat(value),format});
+ const row = (label,value,format='number') => ({
+   label,value:stat(value),format,...(Number.isFinite(value?.base) ? {base:value.base} : {})
+ });
  const range = (label,low,high) => ({label,value:Number.isFinite(low) && Number.isFinite(high) ? [low,high] : null,format:'range'});
  return [
   {name:'Base',rows:[row('Health',s.health),row('Mana',s.power_type?.id === 0 || s.power_type?.name === 'Mana' ? s.power : s.mana),...['Strength','Agility','Intellect','Stamina','Spirit'].map(name=>row(name,s[name.toLowerCase()])),row('Mastery',s.mastery,'percent'),row('Movement speed',s.movement_speed,'percent')]},
