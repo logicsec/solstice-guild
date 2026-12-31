@@ -167,7 +167,7 @@ export function renderRaidComposition(root, {specs, initialPlan, teamSize, stora
   const button=(text,action,cls)=>{const node=make('button',text,cls);node.type='button';node.addEventListener('click',action);return node;};
   const heading=(text,icon)=>{const h=make('h3');h.append(tablerIcon(icon,'card-header-icon'),document.createTextNode(text));return h;};
   let initial=eventPlanner?.plan??initialPlan;
-  if(!eventPlanner&&!initialPlan)try{initial=JSON.parse(solsticeLocalPreferences.getItem(storageKey));}catch{}
+  if(storageKey&&!eventPlanner&&!initialPlan)try{initial=JSON.parse(solsticeLocalPreferences.getItem(storageKey));}catch{}
   let model=createCompositionPlan(specs,initial ?? {size:teamSize},Boolean(eventPlanner));
   const savedGroups=new Map(eventPlanner ? model.snapshot().players.map(player=>[player.character.key,player.group]) : []);
   let savingGroups=false;
@@ -382,7 +382,7 @@ export function renderRaidComposition(root, {specs, initialPlan, teamSize, stora
   }
 
   function persist(){
-    if(eventPlanner)return;
+    if(eventPlanner||!storageKey)return;
     try{
       solsticeLocalPreferences.setItem(storageKey,JSON.stringify({...model.snapshot(),lockedId:locked?.id??null}));
       savedLocally=true;
@@ -459,7 +459,7 @@ export function renderRaidComposition(root, {specs, initialPlan, teamSize, stora
     }
     const saveState=eventPlanner?(savingGroups?'Saving groups…':groupChanges().length?'Unsaved changes':'Saved to this event')
       :locked?'Locked: '+locked.title:savedLocally?'Saved in this browser':'Browser save unavailable';
-    saveStatus.textContent=assigned.length+' of '+plan.size+' placed · '+saveState;
+    saveStatus.textContent=assigned.length+' of '+plan.size+' placed'+(storageKey?' · '+saveState:'');
     if(eventPlanner)saveGroups.disabled=savingGroups||!groupChanges().length;
     for(const [value,item] of sizeButtons){
       item.disabled=Boolean(eventPlanner)||!!locked;

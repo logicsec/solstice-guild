@@ -1,8 +1,8 @@
 import {showSolsticeDialog} from './solstice-dialog.js?v=1';
 
-export function planControls(kind,snapshot,open){
+export function planControls(kind,snapshot,open,{shareOnly=false}={}){
   const el=id=>document.getElementById(id);
-  const sync=document.querySelector('.plan-actions').dataset.sync==='account';
+  const sync=!shareOnly&&document.querySelector('.plan-actions').dataset.sync==='account';
   const key='solstice-public-'+kind+'-plans';
   const status=text=>el('planStatus').textContent=text;
   const select=el('plans'),name=el('planName'),remove=el('deletePlan');
@@ -26,7 +26,7 @@ export function planControls(kind,snapshot,open){
     }
     open(plan);
   }
-  select.onchange=()=>{
+  if(!shareOnly)select.onchange=()=>{
     const entry=entries.find(e=>e.title===select.value);
     remove.hidden=!entry;
     if(entry){name.value=entry.title;load(entry.plan);status('Loaded '+entry.title+'.');}
@@ -50,22 +50,35 @@ export function planControls(kind,snapshot,open){
       status(action==='delete'?'Deleted saved copy.':sync?'Saved to your account.':'Saved in this browser.');
     }catch(e){status(e.message);}
   }
-  el('savePlan').onclick=()=>change('save');
-  remove.onclick=()=>change('delete');
-  el('sharePlan').onclick=async()=>{
-    const raw=JSON.stringify(snapshot());
+  if(!shareOnly){
+    el('savePlan').onclick=()=>change('save');
+    remove.onclick=()=>change('delete');
+  }
+  const share=el('sharePlan');
+  share.disabled=true;
+  share.onclick=async()=>{
+    const plan=snapshot();
+    const raw=JSON.stringify(plan);
     let hash='#plan='+encodeURIComponent(raw);
-    if(typeof CompressionStream==='function'){
+    if(kind==='talent'&&shareOnly)hash='#build='+plan.className+'.'+plan.ranks.join('').replace(/0+$/,'');
+    else if(typeof CompressionStream==='function'){
       const compressed=new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
       const bytes=new Uint8Array(await new Response(compressed).arrayBuffer());
       hash='#p='+btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_');
     }
     const link=location.origin+location.pathname+(kind==='gear'?'?public=1':'')+hash;
     try{await navigator.clipboard.writeText(link);status('Link copied. Anyone with it can open a copy.');}
-    catch{const input=document.createElement('input');input.readOnly=true;input.value=link;el('planStatus').replaceChildren(input);input.select();}
+    catch{const input=document.createElement('input');input.readOnly=true;input.setAttribute('aria-label','Copy this build link');input.value=link;el('planStatus').replaceChildren(input);input.select();}
   };
   async function start(){
   let shared=false;
+  if(kind==='talent' && shareOnly && location.hash.startsWith('#build=')){
+    try{
+      const [,className,digits]=/^#build=([a-zA-Z]+)\.([0-9]{0,200})$/.exec(location.hash);
+      load({className,digits});
+      return;
+    }catch{status('This link is invalid.');}
+  }
   if(/^#(plan|p)=/.test(location.hash)){
     try{
       if(location.hash.length>60000)throw Error();
@@ -83,11 +96,13 @@ export function planControls(kind,snapshot,open){
         }
         load(JSON.parse(await new Blob(chunks).text()));
       }else load(JSON.parse(decodeURIComponent(location.hash.slice(6))));
-      shared=true;status('Opened a shared copy. Save it to keep it.');
+      shared=true;if(shareOnly)return;
+      status('Opened a shared copy. Save it to keep it.');
       history.replaceState(null,'',location.pathname+location.search);
     }catch{status('This link is invalid.');}
   }
-  if(!shared)open();
+  if(!shared){open();if(shareOnly && /^#(build|plan|p)=/.test(location.hash))status('This link is invalid.');}
+  if(shareOnly)return;
   el('savePlan').disabled=true;
     try{
       entries=sync?await api():JSON.parse(solsticeLocalPreferences.getItem(key)||'[]');
@@ -95,5 +110,5 @@ export function planControls(kind,snapshot,open){
       el('savePlan').disabled=false;
     }catch{status('Saved plans unavailable. Reload to try again.');}
   }
-  start();
+  return start().finally(()=>{share.disabled=false;});
 }

@@ -106,7 +106,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal(visitor.headers.get('location'), '/?login=membership');
   const visitorCookie=visitor.headers.getSetCookie().find(value=>value.startsWith('__Host-solstice-session=')).split(';')[0];
   assert.equal((await send('/api/session',{headers:{cookie:visitorCookie}})).status,401);
-  assert.match(await (await send('/group-comp',{headers:{cookie:visitorCookie}})).text(),/data-sync="account"/);
+  assert.match(await (await send('/gear-planner?public=1',{headers:{cookie:visitorCookie}})).text(),/data-sync="account"/);
   isMember = true;
   assert.equal((await signIn('//bad.example/')).headers.get('location'), '/');
   const loginStarted = Date.now();

@@ -43,7 +43,7 @@ test('each public planner has one split-weight tool heading',async()=>{
     const response=path==='/character-lookup'?await characterLookup({},new URL('https://solsticeguild.net'+path),null):publicPlanner(path,null);
     const html=await response.text();
     assert.equal(html.match(/<h1\b/g)?.length,1,path);
-    assert.match(html,/<header class="tool-heading"><small>World of Warcraft · Forever<\/small><h1>\w+ <strong>\w+<\/strong>/);
+    assert.match(html,/<header class="tool-heading"><div><small>World of Warcraft · Forever<\/small><h1>\w+ <strong>\w+<\/strong>/);
   }
 });
 
@@ -62,4 +62,43 @@ test('public headers include character search without duplicating the lookup for
     assert.equal(html.match(/class="armory-search"/g)?.length,1);
     assert.match(html.split('</header>')[0],/class="armory-search"/);
   }
+});
+
+test('public gear totals belong to the header and only gear needs saved builds in this pair',async()=>{
+  const {publicPlanner}=await import('../src/public-planners.js');
+  const gear=await publicPlanner('/gear-planner',null).text();
+  assert.match(gear,/<header class="tool-heading">[^]*?id="buildSummary"><\/div><\/header>/);
+  assert.equal(gear.match(/id="buildSummary"/g)?.length,1);
+  assert.match(gear,/id="savePlan"/);
+  const group=await publicPlanner('/group-comp',{publicOnly:true}).text();
+  assert.doesNotMatch(group,/id="(savePlan|plans|planName)"|Save in this browser/);
+  assert.match(group,/id="sharePlan"/);
+  assert.match(group,/storageKey:null/);
+});
+
+test('copy links can reopen without reading or writing saved plans',async t=>{
+  const {planControls}=await import('../public/assets/public-plans.js');
+  const controls={sharePlan:{},planStatus:{}};
+  let link;
+  const previous={};
+  for(const [key,value] of Object.entries({
+    location:new URL('https://solsticeguild.net/group-comp'),
+    document:{getElementById:id=>controls[id]},
+    navigator:{clipboard:{writeText:async value=>{link=value}}}
+  })){
+    previous[key]=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(()=>{if(previous[key])Object.defineProperty(globalThis,key,previous[key]);else delete globalThis[key];});
+  }
+  const plan={size:20,players:[{className:'Priest',spec:'Holy',group:2}]};
+  let loaded;
+  const start=()=>planControls('group',()=>plan,value=>{loaded=value;},{shareOnly:true});
+  await start();
+  await controls.sharePlan.onclick();
+  location.hash=new URL(link).hash;
+  await start();
+  assert.deepEqual(loaded,plan);
+  location.hash='#plan='+encodeURIComponent(JSON.stringify(plan));
+  await start();
+  assert.deepEqual(loaded,plan);
 });

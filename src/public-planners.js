@@ -39,9 +39,9 @@ export async function personalPlans(request,db,url,account){
   }catch(e){return e instanceof SyntaxError?reply({},400):reply({error:'Plan storage unavailable.'},503);}
 }
 
-function toolHeader(title){
+function toolHeader(title,summary=''){
   const [first,last]=title.split(' ');
-  return `<header class="tool-heading"><small>World of Warcraft · Forever</small><h1>${first} <strong>${last}</strong></h1></header>`;
+  return `<header class="tool-heading"><div><small>World of Warcraft · Forever</small><h1>${first} <strong>${last}</strong></h1></div>${summary}</header>`;
 }
 
 export function publicPlanner(path,account){
@@ -54,6 +54,7 @@ export function publicPlanner(path,account){
     <button id="deletePlan" hidden>Delete</button>
     <span id="planStatus" role="status">${account?'Saved plans sync across devices.':'Save in this browser or sign in to sync.'}</span>
   </div>`;
+  const copyLink=`<button id="sharePlan"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l2-2"/></svg>Copy link</button>`;
   const content=talent?`
     <p class="tool-hint">Click to add points. Right-click or select Remove to refund them.</p>
     ${bar}<div id="character-talents" class="guild-app">
@@ -63,18 +64,20 @@ export function publicPlanner(path,account){
     <div class="character-talent-trees"></div></div><a href="https://theforeverera.com/en/talents/">Talent data from The Forever Era</a>
     <script type="module">import {builder} from '/assets/talent-builder.js';builder(${JSON.stringify(foreverTalentLayout).replaceAll('<','\\u003c')});</script>`:gear?gearPlannerPage(null,bar):`
     <p class="tool-hint">Choose a specialization, then place it in a group or use Auto-Optimize.</p>
-    ${bar}<div class="guild-app"><div id="raidList"></div></div>
+    <div id="planStatus" role="status"></div>
+    <div class="guild-app">${copyLink}<div id="raidList"></div></div>
     <script type="module">
       import {guildIcon,tablerIcon} from '/assets/icons.js?v=theme-3';
       import {showSolsticeDialog} from '/assets/solstice-dialog.js?v=1';
-      import {planControls} from '/assets/public-plans.js';
+      import {planControls} from '/assets/public-plans.js?v=2';
       ${[createCompositionPlan,compositionBuffs,compositionCapabilities,renderRaidComposition].join('\n')}
       let planner;
       planControls('group',()=>planner.model.snapshot(),initial=>{
-        planner=renderRaidComposition(document.getElementById('raidList'),{specs:${JSON.stringify(armorySpecs)},initialPlan:initial,storageKey:'solstice-public-comp'});
-      });
+        planner=renderRaidComposition(document.getElementById('raidList'),{specs:${JSON.stringify(armorySpecs)},initialPlan:initial,storageKey:null});
+        document.querySelector('#raidList .comp-actions').append(document.getElementById('sharePlan'));
+      },{shareOnly:true});
     </script>`;
-  return new Response(shell(title,'<main class="public-planner macwall-home">'+toolHeader(title)+content+'</main>',{session:account,next,themed:true}),
+  return new Response(shell(title,'<main class="public-planner macwall-home">'+toolHeader(title,gear?'<div class="build-summary" id="buildSummary"></div>':'')+content+'</main>',{session:account,next,themed:true}),
     {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
 }
 

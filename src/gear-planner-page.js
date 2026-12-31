@@ -8,7 +8,7 @@ if (!shell && !publicBar) return standalone;
 const styles = standalone.match(/<style>([\s\S]*?)<\/style>/)[1];
 let content = standalone.match(/<main>([\s\S]*?)<\/main>/)[1];
 if(publicBar){
-  content=content.replace(/<header class="planner-header guild-page-heading">[\s\S]*?<div class="build-summary" id="buildSummary"><\/div><\/header>/,'<div class="build-summary" id="buildSummary"></div>')
+  content=content.replace(/<header class="planner-header guild-page-heading">[\s\S]*?<div class="build-summary" id="buildSummary"><\/div><\/header>/,'')
     .replace(/<section class="panel" id="raidPlanning"[\s\S]*?<section class="planner-stats">/,publicBar+'<div class="layout"><aside class="panel planner-settings"><label>Specialization<input id="spec" maxlength="40" placeholder="Optional"></label><section class="planner-stats">');
   return '<style>@scope (.planner-page) {'+styles.replaceAll('.planner-page',':scope')+'}</style><div class="planner-page">'+content+'</div><script type="module" src="/assets/gear-planner.js?v=public-1"></script>';
 }

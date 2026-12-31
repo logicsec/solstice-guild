@@ -2707,3 +2707,12 @@ body.guild-app.public-sheet #raidPanel > .raid-content {width:100%;min-height:0;
  .site-header > .armory-search { order:3; width:min(100%,540px); margin:0 auto 4px }
  .armory-search input[type=search] { font-size:16px!important }
 }
+
+.public-planner .tool-heading:has(.build-summary) {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px}
+.public-planner .tool-heading .build-summary {display:flex;gap:clamp(14px,3vw,44px);text-align:right;margin:0}
+.public-planner .tool-heading .build-summary strong {display:block;font:500 clamp(22px,2.5vw,30px)/1.35 var(--site-font);letter-spacing:-.04em}
+.public-planner .tool-heading .build-summary span {display:block;font:500 clamp(9px,1vw,11px)/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.public-planner .comp-actions #sharePlan {display:inline-flex;align-items:center;gap:7px;padding-inline:14px;background:var(--accent);color:var(--surface);font-weight:650}
+.public-planner > #planStatus:not(:empty){margin-bottom:12px}
+.public-planner > #planStatus input{width:100%;padding:10px}
+@media(max-width:760px){.public-planner .tool-heading .build-summary{width:100%;justify-content:space-between}}
