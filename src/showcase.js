@@ -24,12 +24,15 @@ export async function showcase(db,recruitment) {
       <div class="meter" aria-hidden="true">${'<i class="lit"></i>'.repeat(n)}${'<i></i>'.repeat(max-n)}</div>
       <p>${summary}</p>${published.results.some(row=>row.id===id)?`<a href="/chronicle/${id}">Read recap ↗</a>`:''}</div></article>`).join('')}</div></div>
   </section>
-  <div class="duo" id="guild-summary"><section class="facts"><div class="journal-top"><h2>Guild at a glance</h2></div>
+  <section id="guild-summary" aria-labelledby="status-heading">
+    <div class="status-heading"><div><small>Forever at a glance</small><h2 id="status-heading">Guild status</h2></div></div>
+    <div class="duo"><section class="facts"><div class="status-title"><h3>Guild at a glance</h3><span>December 2026</span></div>
     <div class="numbers-wrap"><div class="wheel"><svg viewBox="0 0 160 160" aria-hidden="true">
       ${Array.from({length:total},(_,i)=>`<circle cx="80" cy="80" r="70" fill="none" pathLength="${total*10}" stroke="${i<kills?'var(--accent)':'var(--line)'}" stroke-width="8" stroke-dasharray="8.7 ${total*10-8.7}" transform="rotate(${i*360/total-90} 80 80)"/>`).join('')}
     </svg><strong>${Math.round(kills/total*100)}%</strong><small>Complete</small></div>
     <dl><div><dt>Bosses defeated</dt><dd>${kills} <span>/ ${total}</span></dd></div>
     <div><dt>Raids tracked</dt><dd>${raids.length}</dd></div>
     ${Number.isSafeInteger(count)?`<div><dt>Characters</dt><dd>${count}</dd></div>`:''}</dl></div>
-  </section>${recruitment}</div></div>`;
+  <a class="progress-link" href="#milestones">Explore raid progress ↑</a>
+  </section>${recruitment}</div></section></div>`;
 }

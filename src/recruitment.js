@@ -70,13 +70,14 @@ export async function recruitmentApi(request,env,session) {
 export function publicRecruitment({listings,settings},escape) {
   const rows=listings.filter(item=>item.isOpen && recruitmentRoles(item.className,item.spec).includes(item.role));
   if (!rows.length) return '';
-  const icons=['Druid','Hunter','Mage','Paladin','Priest','Rogue','Shaman','Warlock','Warrior'];
-  return `<section class="hiring" aria-labelledby="hiring-title"><div class="journal-top"><h2 id="hiring-title">Recruitment</h2>
-    ${validDiscord(settings?.discord)?'<a href="'+escape(settings.discord)+'" rel="noopener noreferrer" target="_blank">Apply on Discord ↗</a>':''}</div>
-    <ul>${rows.map(item=>{
-      const ix=icons.indexOf(item.className);
-      return `<li><i aria-hidden="true" class="guild-symbol forever-icon" style="background-position:${ix%6*20}% ${Math.floor(ix/6)*20}%"></i>
-        <div><strong>${escape(item.className)}</strong><small>${escape(item.spec)} · ${escape(item.role)}</small></div>
-        <span>${escape(item.priority)} priority</span></li>`;
-    }).join('')}</ul></section>`;
+  const colors={Druid:'#ff7c0a',Hunter:'#aad372',Mage:'#3fc7eb',Paladin:'#f48cba',Priest:'#eeeef2',Rogue:'#fff468',Shaman:'#337cff',Warlock:'#8788ee',Warrior:'#c69b6d'};
+  return `<section class="hiring" aria-labelledby="hiring-title">
+    <div class="status-title"><h3 id="hiring-title">Current recruitment</h3><span>Recruiting</span></div>
+    <p class="roster-status">Progression roster</p>
+    <ul>${rows.map(item=>`<li>
+      <i aria-hidden="true" style="--class-color:${colors[item.className]}"></i>
+      <div><strong>${escape(item.className)}</strong><small>${escape(item.spec)} · ${escape(item.role)}</small></div>
+      <span class="priority" data-priority="${escape(item.priority)}">${escape(item.priority)}</span></li>`).join('')}</ul>
+    ${validDiscord(settings?.discord)?'<a class="apply" href="'+escape(settings.discord)+'" rel="noopener noreferrer" target="_blank">Apply on Discord ↗</a>':''}
+    </section>`;
 }
