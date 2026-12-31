@@ -66,10 +66,17 @@ export const publicThemeButton = `<button id="home-theme" type="button" hidden>
   </svg>
 </button>`;
 
-export function shell(title, body, { session, editor, headerSearch = "", next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true, themed = title === "Home" || title === "Soft Reserves" } = {}) {
+export function armorySearch(query='') {
+  return `<form role="search" aria-label="Character lookup" class="armory-search" action="/character-lookup">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" aria-label="Search characters by first and last name" name="name" enterkeyhint="search" placeholder="Search characters by full name" maxlength="80" value="${escape(query)}" required>
+  </form>`;
+}
+
+export function shell(title, body, { session, editor, headerSearch, next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true, themed = title === "Home" || title === "Soft Reserves" } = {}) {
   return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-22" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-22&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=5">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header id="top" class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
-  ${headerSearch}
+  ${headerSearch ?? (raidView ? '' : armorySearch())}
   ${themed ? publicThemeButton : ''}
   <button class="site-menu-toggle"  type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>

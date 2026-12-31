@@ -2,7 +2,7 @@ import {sheetUtilities} from './sheet-utilities.js';
 import {attachCharacterTooltip, characterIcons, openCharacterSheet, professionIcon, renderArmoryProfile, renderDetailedStats, renderJourney, renderCharacterTalents, characterSectionIcon} from './armory-client.js';
 import {foreverTalentLayout} from './forever-talent-layout.js';
 import {lookupCharacter} from './armory.js';
-import {shell,escape} from './home.js';
+import {shell,escape,armorySearch} from './home.js';
 import {sameOriginWrite} from './auth.js';
 import {gearPlannerPage} from './gear-planner-page.js';
 import {armorySpecs} from './armory.js';
@@ -111,10 +111,6 @@ export async function characterLookup(env,url,account){
       </script>`;
   }
   const hasSheet=Boolean(c&&!c.error);
-  const search=`<form role="search" aria-label="Character lookup" class="armory-search" action="/character-lookup">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-    <input type="search" aria-label="Search characters by first and last name" name="name" enterkeyhint="search" placeholder="Search characters by full name" maxlength="80" value="${escape(query)}" required>
-  </form>`;
-  const body=`<main class="public-planner macwall-home lookup-page">${hasSheet?'':toolHeader('Character Lookup')+search}${result}</main>`;
-  return new Response(shell('Character Lookup',body,{session:account,headerSearch:hasSheet?search:'',next:url.pathname+url.search,themed:true}),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
+  const body=`<main class="public-planner macwall-home lookup-page">${hasSheet?'':toolHeader('Character Lookup')+armorySearch(query)}${result}</main>`;
+  return new Response(shell('Character Lookup',body,{session:account,headerSearch:hasSheet?armorySearch(query):'',next:url.pathname+url.search,themed:true}),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
 }
