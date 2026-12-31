@@ -67,7 +67,7 @@ export const publicThemeButton = `<button id="home-theme" type="button" hidden>
 </button>`;
 
 export function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true, themed = title === "Home" || title === "Soft Reserves" } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-19" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-19&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=4">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-19" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-19&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=5">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header id="top" class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   ${themed ? publicThemeButton : ''}
   <button class="site-menu-toggle"  type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
@@ -186,7 +186,7 @@ export async function publicHome(env, url, session) {
   ${await showcase(env.DB,publicRecruitment(await recruitmentData(env.DB,true),escape))}
   <script type="module" src="/assets/showcase.js?v=1"></script>
   <section class="dispatch" id="chronicle" aria-labelledby="chronicle-title">
-    <div class="dispatch-top"><div><p>Azeroth Dispatch</p>
+    <div class="status-heading"><div><small>Azeroth Dispatch</small>
       <h2 id="chronicle-title">${category ? escape(categoryLabel(category)) : 'Latest from Azeroth'}</h2></div>
       <button type="button" hidden id="dispatch-more" aria-controls="dispatch-grid" aria-expanded="false">View all news →</button>
     </div>

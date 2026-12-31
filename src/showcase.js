@@ -14,7 +14,7 @@ export async function showcase(db,recruitment) {
   const kills = raids.reduce((n,r)=>n+r[2],0);
   const numbers = (n,max)=>`<span class="numbers">${n}<small> / ${max}</small></span>`;
   return `<div id="collection">
-  <section id="milestones"><div class="journal-top"><h2>Raid progression</h2>
+  <section id="milestones" aria-labelledby="progress-heading"><div class="status-heading"><div><small>Boss kills</small><h2 id="progress-heading">Raid Progression</h2></div>
     <div id="tabs" role="group" aria-label="Select raid">${raids.map(([name,,n,max],i)=>
       `<button aria-pressed="${i===0}" aria-controls="progress-${i}">${name}${numbers(n,max)}</button>`).join('')}</div></div>
     <div id="stage"><div id="artwork" aria-live="polite">${raids.map(([name,art,n,max,id,summary],i)=>

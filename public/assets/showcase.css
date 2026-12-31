@@ -90,9 +90,9 @@ body .macwall-home .home-banner{background:var(--surface)}
 .status-heading,.status-title{display:flex;align-items:center;gap:18px}
 .status-heading{margin-bottom:clamp(28px,3vw,44px);gap:34px}
 .status-heading:after{content:"";flex:1;height:1px;background:var(--line)}
-.status-heading small,.status-title span,.roster-status,.priority,.progress-link,.hiring .apply{font:500 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.09em}
-.status-heading small{color:var(--accent);letter-spacing:.19em}
-#collection #status-heading{margin:7px 0 0;font-size:clamp(28px,3vw,40px);font-weight:600;letter-spacing:-.045em;line-height:1.1}
+.status-heading > div:first-child > small,.status-title span,.roster-status,.priority,.progress-link,.hiring .apply{font:500 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.09em}
+.status-heading > div:first-child > small{color:var(--accent);letter-spacing:.19em}
+.macwall-home .status-heading h2, #collection .status-heading h2{margin:7px 0 0;font-size:clamp(28px,3vw,40px);font-weight:600;letter-spacing:-.045em;line-height:1.1}
 #guild-summary .duo>section{position:relative;display:flex;flex-direction:column;min-width:0;width:100%;margin:0;padding:clamp(19px,2.2vw,34px);background:var(--container);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 #guild-summary .facts{background:radial-gradient(ellipse at 4% 55%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 65%),var(--container)}
 .status-title{justify-content:space-between;flex-wrap:wrap;gap:10px}
@@ -126,3 +126,16 @@ body .macwall-home .home-banner{background:var(--surface)}
 .hiring li .priority{flex:none;margin-left:auto}
 .hiring .roster-description{overflow-wrap:anywhere}
 @media(max-width:540px){.duo .hiring ul{gap:14px}.duo .hiring .apply{text-align:center}}
+
+.status-heading > :is(#tabs,#dispatch-more){order:1;flex-shrink:0}
+.status-heading:after{min-width:24px}
+@media(max-width:980px){
+ .status-heading{flex-wrap:wrap;gap:16px}
+ .status-heading > #tabs{flex-basis:100%}
+}
+@media(max-width:650px){
+ .status-heading{column-gap:12px}
+ .status-heading > #dispatch-more{flex-basis:100%;text-align:left}
+ .status-heading > div:first-child{max-width:calc(100% - 36px)}
+ .macwall-home .status-heading h2,#collection .status-heading h2{font-size:clamp(20px,7vw,28px)}
+}
