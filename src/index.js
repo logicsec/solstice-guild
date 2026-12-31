@@ -1,3 +1,5 @@
+import {publicPlanner,personalPlans,characterLookup} from './public-planners.js';
+import {loginPage} from './login.js';
 import { wowheadNews } from './wowhead-news.js';
 import { canRecruit, recruitmentApi, recruitmentRoles } from './recruitment.js';
 import { renderRecruitment } from './recruitment-client.js';
@@ -652,7 +654,7 @@ ${privacyScript}
 <header class="hall-toolbar"><div class="hall-location"><a href="/">Home</a><span aria-hidden="true">/</span><strong id="hallLocation">Overview</strong></div><div class="guild-account">${publicThemeButton}<div class="guild-discord-account"><button type="button" id="discordAccountTrigger" aria-label="Discord account" class="guild-discord-trigger" aria-expanded="false" aria-controls="discordAccountCard"><span class="guild-discord-icon-square"><svg class="tabler-icon guild-discord-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#brand-discord"></use></svg></span><span class="discord-identity"><small>Discord</small><span id="guildIdentity">Account</span></span><span class="guild-discord-status" role="img" aria-label="Signed in with Discord"></span><svg class="account-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 10 5-5 5 5"/></svg></button><section id="discordAccountCard" class="guild-discord-card" aria-label="Discord Account" hidden><header class="guild-discord-card-head"><span id="discordProfileAvatar" class="guild-discord-profile-avatar" aria-hidden="true">S</span><div><strong id="discordCardName">Discord</strong><small id="discordCardUsername"></small><p id="discordConnection">Connected</p></div></header><nav class="guild-discord-card-menu" aria-label="Account"><button data-raid-view="characters"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#user-circle"></use></svg>My characters</button><button data-raid-view="guildDashboard"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#shield"></use></svg>Overview</button><button data-raid-view="calendar"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#calendar-event"></use></svg>Events</button></nav><form method="post" action="/auth/logout"><button class="guild-signout" type="submit"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#logout"></use></svg>Sign out</button></form></section></div></div></header>
 <div class="raid-content">
 <header class="raid-heading guild-page-heading"><div><p class="eyebrow">Alliance Guild</p><h2 id="raidTitle" tabindex="-1">My sign-ups</h2><p id="raidSubtitle">World of Warcraft: Forever · US Normal Alliance</p></div><button id="newRaid" class="raid-primary"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#plus"></use></svg> New Raid</button></header>
-<p id="raidMessage" role="status"></p><a id="raidSignIn" class="raid-primary" target="_top" hidden>Sign in with Discord</a>
+<p id="raidMessage" role="status"></p><a id="raidSignIn" class="raid-primary" target="_top" hidden>Sign in</a>
 <div id="raidDashboardControls" class="raid-dashboard-controls raid-card" hidden>
 <label class="working-raid">Working Raid<select id="workingRaid" disabled><option>Loading raids…</option></select></label>
 <nav class="raid-dashboard-tabs" aria-label="Raid Dashboard Views">
@@ -1708,7 +1710,7 @@ function raidError(error) {
   byId('raidMessage').textContent = error.message;
   if (error.status === 401) {
     const link = byId('raidSignIn');
-    link.href = '/auth/discord?next=' + encodeURIComponent(location.pathname + location.search);
+    link.href = '/login?next=' + encodeURIComponent(location.pathname + location.search);
     link.hidden = false;
     byId('newRaid').hidden = true;
   }
@@ -2200,7 +2202,7 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
           if(item.armorySlug){
             action('View',()=>openCharacterSheet({...item,character:item.name}));
             const unlink=action('Unlink',async()=>{
-              if(!confirm('Unlink '+item.name+' from your Discord account?'))return;
+              if(!confirm('Unlink '+item.name+' from your Solstice account?'))return;
               unlink.disabled=true;
               try{
                 await armoryRequest('',{action:'unlink',slug:item.armorySlug});
@@ -3276,7 +3278,7 @@ async function keepSessionActive() {
     if (response.status === 401) {
       const status = document.querySelector('.guild-discord-status');
       status.dataset.expired = 'true';
-      status.setAttribute('aria-label','Discord sign-in expired');
+      status.setAttribute('aria-label','Sign-in expired');
       byId('discordConnection').textContent = 'Session Expired';
     }
   } catch { /* Retry on the next activity check. */ }
@@ -3328,6 +3330,15 @@ fetch('/api/session').then(response => response.ok ? response.json() : null)
     byId('guildIdentity').textContent = session.displayName || username;
     byId('discordCardName').textContent = session.displayName || username;
     byId('discordCardUsername').textContent = session.username && session.displayName ? username : '';
+    if(session.battleNet){
+      const trigger=byId('discordAccountTrigger');
+      trigger.setAttribute('aria-label','Solstice account');
+      byId('discordAccountCard').setAttribute('aria-label','Solstice account');
+      trigger.querySelector('small').textContent='Battle.net';
+      trigger.querySelector('use').setAttribute('href','/assets/tabler-icons.svg?v=theme-3#user-circle');
+      trigger.querySelector('.guild-discord-status').setAttribute('aria-label','Signed in with Battle.net');
+      byId('discordCardUsername').textContent='Battle.net';
+    }
     const profile = session.discordProfile;
     const server = profile?.server;
     const avatar=byId('discordProfileAvatar');avatar.textContent=(session.displayName||username||'S').charAt(0).toUpperCase();
@@ -3367,6 +3378,7 @@ export default {
     if (pathname === '/privacy' || pathname === '/privacy/') return publicPrivacy(request.method);
     if (pathname === '/terms' || pathname === '/terms/') return publicTerms(request.method);
     if (!authReady(env)) return new Response('Configure Discord and D1 before opening the guild site.', { status: 503 });
+    if (pathname==='/login') return loginPage(request,env,url);
     if (pathname.startsWith('/auth/')) {
       try { return await discordAuth(request, env, url); }
       catch { return Response.redirect(url.origin + '/?login=unavailable', 303); }
@@ -3374,9 +3386,16 @@ export default {
     let session;
     try { session = await sessionFor(request, env); }
     catch { return new Response('Guild session storage is unavailable.', { status: 503 }); }
+    const account=session;
+    if(account?.publicOnly)session=null;
+    if(pathname==='/character-lookup' && request.method==='GET')return characterLookup(env,url,account);
+    if(pathname==='/api/personal-plans')return personalPlans(request,env.DB,url,account);
+    if(request.method==='GET' && (pathname==='/talent-builder'||pathname==='/group-comp'||(pathname==='/gear-planner' && (!session||url.searchParams.has('public'))))){
+      return publicPlanner(pathname,account);
+    }
     const sr = pathname.match(/^\/(api\/)?soft-reserve(?:\/([a-f0-9]{32}))?\/?$/);
     if (sr) {
-      try { return await softReserves(request,env,url,session,Boolean(sr[1]),sr[2]); }
+      try { return await softReserves(request,env,url,account,Boolean(sr[1]),sr[2]); }
       catch { return Response.json({error:'Soft reserves are temporarily unavailable.'},{status:503,headers:{'Cache-Control':'no-store'}}); }
     }
     if (pathname==='/beta/logs' || pathname==='/beta/logs/' || pathname==='/api/beta/logs') return betaLogs(request,env,url,session);
@@ -3423,15 +3442,15 @@ export default {
       }
       if (pathname === '/cms') return await cmsPage(request, env, url, session);
       const article = pathname.match(/^\/chronicle\/([0-9a-f-]{36})$/);
-      if (article && request.method === 'GET') return await articlePage(env, article[1], session);
+      if (article && request.method === 'GET') return await articlePage(env, article[1], account);
       if (pathname === '/' && (!session || !url.searchParams.has('tool') || url.searchParams.has('login'))) {
-        return await publicHome(env, url, session);
+        return await publicHome(env, url, account);
       }
     } catch {
       return new Response('Guild Chronicle storage is unavailable. Check that migrations have run.', { status: 503 });
     }
-    if (!session && request.method === 'GET' && ['/character','/gear-planner'].includes(pathname)) return Response.redirect(url.origin+'/auth/discord?next='+encodeURIComponent(pathname+url.search),303);
-    if (!session) return Response.json({ error: 'Sign in with Discord to continue.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+    if (!session && request.method === 'GET' && ['/character','/gear-planner'].includes(pathname)) return Response.redirect(url.origin+'/login?next='+encodeURIComponent(pathname+url.search),303);
+    if (!session) return Response.json({ error: 'Sign in to continue.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
     if (pathname === '/gear-planner' && request.method === 'GET') return new Response(gearPlannerPage(page),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
     if (pathname === '/api/recruitment') {
       try { return await recruitmentApi(request,env,session); }
@@ -3461,9 +3480,10 @@ export default {
       try { return await guildRecords(request, env, url, session.discord_id); }
       catch { return Response.json({ error: 'Guild records are temporarily unavailable.' }, { status: 503 }); }
     }
+    if (pathname === '/api/guild-chat' && session.discord_id.startsWith('bnet:')) return Response.json({error:'Discord sign-in is required for guild chat.'},{status:403});
     if (pathname === '/api/guild-chat') return guildChatApi(request, env, session.discord_id);
     if (pathname === '/api/armory') {
-      try { return await armoryApi(request, env, url, session.discord_id); }
+      try { return await armoryApi(request, env, url, session.discord_id, session.profile); }
       catch { return Response.json({ error:'The Armory is temporarily unavailable.' }, { status:502, headers:{ 'Cache-Control':'no-store' } }); }
     }
     if (pathname === '/api/weekly-gold' && request.method === 'GET') {
@@ -3478,9 +3498,10 @@ export default {
     }
     if (pathname === '/api/session' && request.method === 'POST') {
       if (!sameOriginWrite(request,url)) return new Response('Invalid origin.',{status:403});
+      if(session.discord_id.startsWith('bnet:')) return new Response(null,{status:204});
       return renewSession(request,env);
     }
-    if (pathname === '/api/session') return Response.json({ canRecruit:canRecruit(env,session), displayName: session.display_name, username:session.username ?? null, discordProfile:session.profile ? JSON.parse(session.profile) : null }, { headers: { 'Cache-Control': 'no-store' } });
+    if (pathname === '/api/session') return Response.json({ battleNet:session.discord_id.startsWith("bnet:"), canRecruit:canRecruit(env,session), displayName: session.display_name, username:session.username ?? null, discordProfile:!session.discord_id.startsWith('bnet:') && session.profile ? JSON.parse(session.profile) : null }, { headers: { 'Cache-Control': 'no-store' } });
     if (pathname === '/api/guild-events') {
       try { return await guildEventsApi(request, env, url, session); }
       catch { return Response.json({ error: 'Event storage is unavailable.' }, { status: 503 }); }

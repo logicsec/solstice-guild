@@ -28,7 +28,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const origin = 'https://solsticeguild.net';
   const send = (path, options) => worker.fetch(new Request(origin + path, options), env);
   const invite = '/?tool=raid&raid=00000000-0000-4000-8000-000000000001';
-  assert.match(await (await send(invite)).text(), /Sign in with Discord/);
+  assert.match(await (await send(invite)).text(), /Sign in/);
   assert.equal((await send('/prices')).status, 401);
   assert.equal((await send('/api/raids', { headers: { 'oai-authenticated-user-id': 'fake' } })).status, 401);
 
@@ -76,6 +76,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
       assert.equal(options.body.get('redirect_uri'), origin + '/auth/discord/callback');
       return Response.json({ access_token: 'mock-token' });
     }
+    if(url==='https://discord.com/api/v10/users/@me')return Response.json({id:discordId,username:'visitor'});
     assert.equal(url, 'https://discord.com/api/v10/users/@me/guilds/20/member');
     assert.equal(options.headers.Authorization, 'Bearer mock-token');
     return isMember ? Response.json({ nick:'Raider', user: { id: discordId, username: 'raider_account' } }) : new Response(null, { status: 404 });
@@ -101,7 +102,11 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal(new URL(consentStart.headers.get('location')).searchParams.get('prompt'),'consent');
 
   isMember = false;
-  assert.equal((await signIn(invite)).headers.get('location'), '/?login=membership');
+  const visitor=await signIn(invite);
+  assert.equal(visitor.headers.get('location'), '/?login=membership');
+  const visitorCookie=visitor.headers.getSetCookie().find(value=>value.startsWith('__Host-solstice-session=')).split(';')[0];
+  assert.equal((await send('/api/session',{headers:{cookie:visitorCookie}})).status,401);
+  assert.match(await (await send('/group-comp',{headers:{cookie:visitorCookie}})).text(),/data-sync="account"/);
   isMember = true;
   assert.equal((await signIn('//bad.example/')).headers.get('location'), '/');
   const loginStarted = Date.now();
@@ -120,7 +125,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.match(await characterPage.text(),/character-page-root/);
   const loggedOutCharacter = await send('/character?name=astra-mortis');
   assert.equal(loggedOutCharacter.status,303);
-  assert.match(loggedOutCharacter.headers.get('location'),/auth\/discord\?next=/);
+  assert.match(loggedOutCharacter.headers.get('location'),/login\?next=/);
   assert.doesNotMatch(page,/<button data-raid-view="(?:guildChat|craftingDirectory)"/);
   const plannerPage = await send('/gear-planner',options);
   assert.equal(plannerPage.status,200);
@@ -312,7 +317,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   for (const status of ['Approved', 'Waitlist', 'Pending Approval']) {
     rosterTotal(raidFlyer, status, 0);
   }
-  assert.ok(raidFlyer.includes('/auth/discord?next='+encodeURIComponent(raidFlyerPath)));
+  assert.ok(raidFlyer.includes('/login?next='+encodeURIComponent(raidFlyerPath)));
   assert.equal((await signIn(raidFlyerPath)).headers.get('location'),raidFlyerPath);
   const emptyGroups = await (await send(groupsPath)).text();
   assert.match(emptyGroups,/aria-current="page">Groups<\/a>/);
@@ -802,6 +807,9 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((await save()).status, 303);
   assert.match(await (await send('/')).text(), /First &amp; Dawn/);
   const published = await (await send('/chronicle/' + articleId)).text();
+  const topNav = html => html.match(/<header id="top"[\s\S]*?<\/header>/)?.[0];
+  assert.match(topNav(published), /id="home-theme"/);
+  assert.equal(topNav(published),topNav(await (await send('/')).text()));
   assert.match(published, /Recent Posts/);
   assert.ok(published.includes('Raid Recaps</span><span>'+(recapCount+1)+'</span>'));
   assert.match(await (await send('/?category=Raid%20recaps')).text(), /First &amp; Dawn/);

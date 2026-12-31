@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {validRanks} from '../public/assets/talent-builder.js';
+import {foreverTalentLayout} from '../src/forever-talent-layout.js';
+import {characterLookup} from '../src/public-planners.js';
+test('all nine talent layouts allow first tier, reject skipped tiers and over-allocation',()=>{
+  assert.equal(Object.keys(foreverTalentLayout).length,9);
+  for(const trees of Object.values(foreverTalentLayout)){
+    const nodes=trees.flatMap(t=>t[3]);
+    const ranks=nodes.map(()=>0);
+    assert.ok(validRanks(trees,ranks));
+    ranks[nodes.findIndex(n=>n[2]===0)]=1;
+    assert.ok(validRanks(trees,ranks));
+    ranks[nodes.findIndex(n=>n[2]===1)]=1;
+    assert.ok(!validRanks(trees,ranks));
+    assert.ok(!validRanks(trees,nodes.map(n=>n[4])));
+  }
+  const trees=[['Test','','',[[1,'A',0,0,5],[2,'B',0,1,5],[3,'C',1,1,1,'',[],[[2,5]]]]]];
+  assert.ok(!validRanks(trees,[5,0,1]));
+  assert.ok(validRanks(trees,[0,5,1]));
+  assert.ok(!validRanks(trees,[0,6,0]));
+});
+test('public character lookup needs a full name and displays only public armory data',async t=>{
+  const env={BLIZZARD_CLIENT_ID:'lookup',BLIZZARD_CLIENT_SECRET:'test'};
+  const find=async name=>(await characterLookup(env,new URL('https://solsticeguild.net/character-lookup?name='+name),null)).text();
+  assert.match(await find('Astra'),/first and last/);
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.endsWith('/token'))return Response.json({access_token:'test',expires_in:100});
+    if(url.includes('/equipment'))return Response.json({equipped_items:[{name:'Test robe',slot:{name:'Chest'}}]});
+    if(url.includes('/specializations'))return Response.json({specialization_groups:[]});
+    return Response.json({name:'Astra',surname:'Everlight',character_class:{name:'Priest'},level:60,private:'never-display'});
+  });
+  const html=await find('Astra+Everlight');
+  assert.match(html,/Astra Everlight/);assert.match(html,/Test robe/);assert.doesNotMatch(html,/never-display/);
+});

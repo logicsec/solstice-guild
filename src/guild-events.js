@@ -118,7 +118,7 @@ export async function flyerWaitlistCharacters(db, member) {
 export async function joinFlyerWaitlist(env, event, session, form) {
   if (event.type !== 'Raid' || !flyerRsvpIsOpen(event)) return {error: 'Sign-ups are closed for this raid.', status: 409};
   const member = session?.discord_id;
-  if (!member) return {error: 'Sign in with Discord to join the waitlist.', status: 401};
+  if (!member) return {error: 'Sign in to join the waitlist.', status: 401};
   const saved = (await flyerWaitlistCharacters(env.DB, member)).find(char => char.name === form.get('savedCharacter'));
   if (!saved) return {error: 'Choose one of your saved characters.', status: 400};
   const result = await saveFlyerRaidRequest(env.DB, event.id, {

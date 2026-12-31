@@ -11,14 +11,14 @@ import { guildRoster, suggestGuildCharacters } from './raid-teams-api.js';
 import { raidReserves } from './reserves.js';
 import { sameOriginWrite } from './auth.js';
 
-const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 const articleCategories = ['Guild news', 'Raid recaps', 'Guides', 'Events'];
 const categoryLabel = category => category.replace(/\b[a-z]/gi, initial => initial.toUpperCase());
 const categoryLink = category => '/?category=' + encodeURIComponent(category) + '#chronicle';
 const dateLabel = date => new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'America/New_York' }).format(new Date(date));
-const loginLink = next => '/auth/discord?next=' + encodeURIComponent(next);
+const loginLink = next => '/login?next=' + encodeURIComponent(next);
 const flyerStatuses = {Going:'Approved', Waitlist:'Waitlist', Pending:'Pending Approval', Bench:'Bench', Tentative:'Tentative'};
 const solsticeShieldUrl = '/assets/solstice-shield.svg?v=macwall1';
 export const solsticeMark = '<img class="solstice-shield" src="' + solsticeShieldUrl + '" alt="" width="100" height="100">';
@@ -28,7 +28,7 @@ export const solsticeLockup = '<img class="solstice-lockup" src="/assets/solstic
 export const legalLinks = `<a href="/terms">Terms of Service</a> <a href="/privacy">Privacy Policy</a> ${settingsButton}`;
 
 export function canEditArticles(env, session) {
-  return Boolean(session && (env.CMS_ADMIN_DISCORD_IDS ?? '').split(',').map(id => id.trim()).includes(session.discord_id));
+  return Boolean(session && !session.publicOnly && (env.CMS_ADMIN_DISCORD_IDS ?? '').split(',').map(id => id.trim()).includes(session.discord_id));
 }
 
 export const publicThemeScript = `<script>
@@ -66,17 +66,16 @@ export const publicThemeButton = `<button id="home-theme" type="button" hidden>
   </svg>
 </button>`;
 
-export function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true } = {}) {
-  const themed = title === "Home" || title === "Soft Reserves";
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-17" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-17&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=3">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+export function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true, themed = title === "Home" || title === "Soft Reserves" } = {}) {
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-19" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-19&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=4">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header id="top" class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   ${themed ? publicThemeButton : ''}
   <button class="site-menu-toggle"  type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
     Menu
   </button>
-  <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : '<a class="journal-link" href="/#chronicle">Chronicle</a><a href="/soft-reserve">Soft Reserves</a>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
-  ${session ? '<a class="button discord" href="' + escape(hall) + '">Guild Hall</a>' : '<a class="button discord" href="' + escape(loginLink(next)) + '">Sign in with Discord</a>'}</nav></header>
+  <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : '<a class="journal-link" href="/#chronicle">Chronicle</a><div class="tool-menu"><button type="button" aria-controls="public-tool-links" aria-expanded="false">Tools</button><div id="public-tool-links" hidden><a href="/character-lookup">Character Lookup</a><a href="/talent-builder">Talent Builder</a><a href="/gear-planner?public=1">Gear Planner</a><a href="/group-comp">Group Comp</a><a href="/soft-reserve">Soft Reserves</a></div></div>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
+  ${session?.publicOnly ? '<form class="public-logout" method="post" action="/auth/logout"><button class="button discord">Sign out</button></form>' : session ? '<a class="button discord" href="' + escape(hall) + '">Guild Hall</a>' : '<a class="button discord" href="' + escape(loginLink(next)) + '">Sign in</a>'}</nav></header>
   ${body}
   ${raidView ? '' : `<footer>${themed ? '<a href="#top">Back to top ↑</a>' : '<a class="brand" href="/">'+solsticeLockup+'</a>'}<span>World of Warcraft: Forever · ${showRealm?'US Normal ':''}Alliance</span>${legalLinks}</footer>`}
   <script>
@@ -84,12 +83,24 @@ export function shell(title, body, { session, editor, next = '/?tool=raid', raid
       const navigation = document.getElementById('site-navigation');
       const header = navigation.closest('.site-header');
       const toggle = header.querySelector('.site-menu-toggle');
-      const close = () => toggle.setAttribute('aria-expanded', 'false');
+      const tools = navigation.querySelector('.tool-menu');
+      const trigger=tools?.querySelector('button');
+      const menu=document.getElementById('public-tool-links');
+      function expand(open){
+        if(!menu)return;
+        menu.hidden=!open;
+        trigger.setAttribute('aria-expanded',String(open));
+      }
+      trigger?.addEventListener('click',()=>expand(menu.hidden));
+      const close = () => { expand(false);toggle.setAttribute('aria-expanded', 'false'); };
+      document.addEventListener('pointerdown',e=>{if(tools && !tools.contains(e.target))expand(false);});
+      header.addEventListener('focusout',e=>{if(tools && e.relatedTarget && !tools.contains(e.relatedTarget))expand(false);});
       toggle.hidden = false;
       toggle.addEventListener('click', () => {
         toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
       });
       header.addEventListener('keydown', event => {
+        if(event.key==='Escape' && menu && !menu.hidden){expand(false);trigger.focus();return;}
         if (event.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') return;
         close();
         toggle.focus();
@@ -149,7 +160,7 @@ export async function publicHome(env, url, session) {
   const login = params.get('login');
   params.delete('login');
   const next = params.has('tool') || params.has('raid') ? '/?' + params : '/?tool=raid';
-  const notice = { membership: 'Use a Discord account that belongs to the Solstice server.', expired: 'Your sign-in expired. Please try again.', unavailable: 'Discord sign-in is temporarily unavailable.' }[login];
+  const notice = { membership: 'Signed in. You can use all public tools. Guild Hall requires verified Solstice membership.', expired: 'Your sign-in expired. Please try again.', unavailable: 'Discord sign-in is temporarily unavailable.' }[login];
   const requestedCategory = params.get('category');
   const category = articleCategories.includes(requestedCategory) ? requestedCategory : null;
   const { results } = await env.DB.prepare(`SELECT id, title, summary, published_at, body, body_format, category
@@ -562,8 +573,8 @@ function publicRaiderIcon(className, spec) {
 function flyerWaitlistForm(path, session, characters, signup) {
   const signupStatus = {Waitlist: 'You’re on the raid waitlist.', Pending: 'Your RSVP is pending approval.', Going: 'Your RSVP is approved.'};
   return `<div class="public-event-waitlist">
-    <h3>Discord waitlist</h3>
-    ${!session ? `<a class="button gold" href="${escape(loginLink(path + '?signup=1'))}">Sign in with Discord</a>`
+    <h3>Guild waitlist</h3>
+    ${!session ? `<a class="button gold" href="${escape(loginLink(path + '?signup=1'))}">Sign in</a>`
       : signup ? `<p>${escape(signupStatus[signup.status] || 'Your RSVP is saved.')}</p>`
       : characters.length ? `<form method="post" action="${path}#event-rsvp" class="public-event-form public-event-search">
         <input type="hidden" name="action" value="waitlist">
@@ -571,7 +582,7 @@ function flyerWaitlistForm(path, session, characters, signup) {
           ${characters.map(char => `<option value="${escape(char.name)}">${escape(char.name + ' · ' + char.role)}</option>`).join('')}
         </select></label>
         <button class="button gold" type="submit">Join waitlist</button>
-      </form>` : '<p>Add a character in <a href="/?tool=raid&amp;view=characters">Guild Hall</a> to join the Discord waitlist.</p>'}
+      </form>` : '<p>Add a character in <a href="/?tool=raid&amp;view=characters">Guild Hall</a> to join the Guild waitlist.</p>'}
   </div>`;
 }
 
@@ -740,7 +751,7 @@ export async function publicRaidPage(env, id, roles, session, requested) {
       <p class="eyebrow">Solstice raid · Guest view</p><h1>${escape(raid.title)}</h1>
       <p><time datetime="${escape(raid.starts_at)}">${escape(date)} Eastern</time> · ${escape(raid.state)}</p>
       <p>${roster.length} of ${escape(raid.size)} slots filled</p>
-      <p>Anyone with the link can view this roster. Solstice Discord members can RSVP in the Guild Hall.</p>
+      <p>Anyone with the link can view this roster. Solstice members can RSVP in the Guild Hall.</p>
     </div></section>
     <div class="chronicle home-journal public-raid-sections">
       <section class="public-raid-section" aria-labelledby="raid-composition">
@@ -775,7 +786,7 @@ function articleContent(article) {
 
 export async function articlePage(env, id, session) {
   const article = await env.DB.prepare('SELECT * FROM articles WHERE id = ? AND published_at IS NOT NULL').bind(id).first();
-  if (!article) return html(shell('Article Unavailable', '<main class="article-page chronicle-article"><h1>Article Unavailable</h1><a href="/#chronicle">Back to the Chronicle</a></main>', { session }), 404);
+  if (!article) return html(shell('Article Unavailable', '<main class="article-page chronicle-article"><h1>Article Unavailable</h1><a href="/#chronicle">Back to the Chronicle</a></main>', { session, themed:true }), 404);
   const [{ results: recent }, { results: counts }] = await Promise.all([
     env.DB.prepare(`SELECT id, title, published_at, body, body_format FROM articles
       WHERE published_at IS NOT NULL ORDER BY published_at DESC LIMIT 3`).bind().all(),
@@ -808,7 +819,7 @@ export async function articlePage(env, id, session) {
         `<li><a class="chronicle-category" href="${categoryLink(category)}"><span>${escape(categoryLabel(category))}</span><span>${counts.find(row => row.category === category)?.total ?? 0}</span></a></li>`
       ).join('')}</ul></section>
     </aside></div>
-  </main>`, { session, editor: canEditArticles(env, session) }));
+  </main>`, { session, themed:true, editor: canEditArticles(env, session) }));
 }
 
 export async function cmsPage(request, env, url, session) {

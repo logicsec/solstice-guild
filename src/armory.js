@@ -195,7 +195,7 @@ export async function findForeverCharacter(env, query) {
   return { error: 'Armory search is temporarily unavailable. Please try again.', status: 503 };
 }
 
-async function loadCharacter(env, slug, region = 'us') {
+async function loadCharacter(env, slug, region = 'us', lookup=false) {
   const token = await battleNetToken(env);
   const requestProfile = suffix => requestCharacterProfile(token,slug,suffix,10000,region);
   const response = await requestProfile('');
@@ -211,7 +211,7 @@ async function loadCharacter(env, slug, region = 'us') {
     } catch { return null; }
   }
   const [data, equipment, media, statistics, specializations, achievementSummary] = await Promise.all([
-    optional('/professions'), optional('/equipment'), optional('/character-media'), optional('/statistics'), optional('/specializations'), optional('/achievements'),
+    lookup?null:optional('/professions'), optional('/equipment'), lookup?null:optional('/character-media'), lookup?null:optional('/statistics'), optional('/specializations'), lookup?null:optional('/achievements'),
   ]);
   const professions = parseProfessions(data);
   const renders = Array.isArray(media?.assets) ? media.assets : [];
@@ -286,7 +286,7 @@ async function characterJourney(db, character) {
   return results.reverse().map(row => ({day:row.day,...JSON.parse(row.snapshot)}));
 }
 
-export async function armoryApi(request, env, url, member) {
+export async function armoryApi(request, env, url, member, sessionProfile=null) {
   const reply = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
   const db = env.DB;
   const configured = Boolean(env.BLIZZARD_CLIENT_ID && env.BLIZZARD_CLIENT_SECRET);
@@ -342,8 +342,10 @@ export async function armoryApi(request, env, url, member) {
     return reply({ ok: true });
   }
   if (!configured) return reply({ error: 'The guild administrator needs to configure Blizzard API credentials.' }, 503);
+  if(member.startsWith('bnet:') && !JSON.parse(sessionProfile||'{}').guildCharacters?.includes(slug))
+    return reply({error:'Choose a Solstice character verified on your Battle.net account.'},403);
   const existing = await db.prepare('SELECT member, role FROM armory_links WHERE slug = ?').bind(slug).first();
-  if (existing && existing.member !== member) return reply({ error: 'This character is already linked to another Discord account.' }, 409);
+  if (existing && existing.member !== member) return reply({ error: 'This character is already linked to another Solstice account.' }, 409);
   if (input.action !== 'link') return reply({ error: 'Unknown Armory action.' }, 400);
   const character = await loadCharacter(env, slug);
   if (!character) return reply({ error: 'Character not found in the Armory.' }, 404);
@@ -356,7 +358,7 @@ export async function armoryApi(request, env, url, member) {
   const result = await db.prepare(`INSERT INTO armory_links (slug, member, role, name, class_name, spec) VALUES (?,?,?,?,?,?)
     ON CONFLICT(slug) DO UPDATE SET role = excluded.role, name = excluded.name, class_name = excluded.class_name, spec = excluded.spec
     WHERE armory_links.member = excluded.member`).bind(slug, member, role, character.name, character.className, spec).run();
-  if (!result.meta.changes) return reply({ error: 'This character is already linked to another Discord account.' }, 409);
+  if (!result.meta.changes) return reply({ error: 'This character is already linked to another Solstice account.' }, 409);
   return reply({ ok: true });
 }
 
@@ -411,4 +413,18 @@ export async function fetchForeverGuild(env,region,guildSlug){
   const guild=await response.json();
   if(!localized(guild.name)||!Number.isInteger(guild.ruleset?.id))throw new Error('Blizzard did not return the guild ruleset. Try again later.');
   return {name:localized(guild.name),slug:guildSlug,ruleset:guild.ruleset.id};
+}
+
+const lookupCache=new Map();
+export async function lookupCharacter(env,name){
+  const slug=profileSlug(name);
+  if(!slug)return {error:'Enter a first and last name.'};
+  if(!env.BLIZZARD_CLIENT_ID||!env.BLIZZARD_CLIENT_SECRET)return {error:'Armory search is temporarily unavailable.'};
+  const key=env.BLIZZARD_CLIENT_ID+':'+slug;
+  const cached=lookupCache.get(key);
+  if(cached?.expires>Date.now())return cached.value;
+  const value=loadCharacter(env,slug,'us',true).catch(()=>({error:'Armory search is temporarily unavailable.'}));
+  lookupCache.set(key,{value,expires:Date.now()+60000});
+  if(lookupCache.size>300)lookupCache.delete(lookupCache.keys().next().value);
+  return value;
 }

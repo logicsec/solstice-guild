@@ -1,6 +1,6 @@
 # Solstice Guild
 
-A Discord-gated single-page app for World of Warcraft: Forever, US Normal Alliance. The app serves the SPA, proxies market data, and stores raid records in SQLite on Komodo or D1 on Cloudflare Workers. Navigation and browser history stay inside the SPA. GitHub stores the source and can deploy it through the included manual workflow.
+A guild member single-page app for World of Warcraft: Forever, US Normal Alliance. The app serves the SPA, proxies market data, and stores raid records in SQLite on Komodo or D1 on Cloudflare Workers. Navigation and browser history stay inside the SPA. GitHub stores the source and can deploy it through the included manual workflow.
 
 ## Included
 
@@ -71,7 +71,7 @@ The first deployment creates a fresh database. The existing hosted site's record
 
 ## Guild Chronicle
 
-The homepage and published articles are public. Guild Hall, market data and raid tools still require Discord login. To enable the article editor, set `CMS_ADMIN_DISCORD_IDS` to a comma-separated list of Discord **user** IDs in the Komodo stack environment. With Developer Mode enabled, right-click your Discord profile and select **Copy User ID**. This is separate from the Discord server ID.
+The homepage and published articles are public. Group Comp, Soft Reserves and Gear Planner are public. Guild Hall and market data require verified membership. To enable the article editor, set `CMS_ADMIN_DISCORD_IDS` to a comma-separated list of Discord **user** IDs in the Komodo stack environment. With Developer Mode enabled, right-click your Discord profile and select **Copy User ID**. This is separate from the Discord server ID.
 
 Redeploy the stack to apply the migration and environment setting. Sign in, then select **Article editor** on the homepage or go to `/cms`. Drafts are visible only in the editor. Publishing adds the article to the homepage and gives it a shareable link. Saving a published article as a draft takes it offline. Articles support plain text with blank lines between paragraphs.
 
@@ -126,3 +126,15 @@ version. Removed supplements stay available to protect existing reservations.
 Guild Hall → Recruitment manages the public homepage widget. Set RECRUITMENT_ADMIN_DISCORD_IDS to a comma-separated list of Discord user IDs. When unset or blank, the site uses CMS_ADMIN_DISCORD_IDS. A configured recruitment list replaces that fallback. Team permissions do not grant site-wide recruitment access.
 
 Migration 0042 starts empty. Only open positions appear on the homepage, ordered by priority. Closing the last one hides the entire section. An optional Discord invite or channel link is public whenever the section is visible.
+
+
+### Battle.net sign-in
+
+Register `https://solsticeguild.net/auth/battlenet/callback` as a redirect URI for the Blizzard API client configured in Komodo. Use the exact public origin for any other environment. The sign-in page is `/login`. It offers Discord and, when both Blizzard credentials are configured, Battle.net with `openid wow.profile`. No local passwords are stored.
+
+Guild Hall access through Battle.net requires a matching numeric character ID in the authenticated US Forever character list and the current Solstice roster on Normal (ruleset 2). Sessions expire after 24 hours without automatic renewal. Existing Discord profiles and their character links remain separate. Use Discord for Discord chat and Discord-ID-based administrator access. Verify the provider callback with a real guild member before announcing availability.
+
+
+### Public planners
+
+Migration 0044 adds personal_plans. Guests use /group-comp, /soft-reserve and /gear-planner?public=1. Browser saves require the planner preference. Shared links carry a copy in the fragment. Signed-in users can sync up to 50 builds, 50 talent allocations and 50 group plans per provider account. Public-only sessions are restricted to personal plans and public sheets. Member gear demand, event rosters and guild character links stay in Guild Hall.

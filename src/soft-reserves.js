@@ -69,13 +69,13 @@ function raiderDetails(env, {name,className,level}, cachedOnly = false) {
 export async function softReserves(request, env, url, session, api, id) {
   const db = env.DB, user = session?.discord_id;
   const guildMode = api && url.searchParams.get('guildHall')==='1';
-  if (guildMode && !user) return error('Sign in with Discord to continue.',401);
+  if (guildMode && (!user || session.publicOnly)) return error('Sign in to continue.',401);
   const read = request.method === 'GET' || request.method === 'HEAD';
   if (!read && (!api || request.method !== 'POST')) return error('Method not allowed.',405);
   if (!api) {
     const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=25">' +
       '<main id="sr"><p role="status">Loading soft reserves…</p></main>' +
-      '<script type="module" src="/assets/soft-reserve.js?v=21"></script>';
+      '<script type="module" src="/assets/soft-reserve.js?v=22"></script>';
     return new Response(request.method === 'HEAD' ? null : shell('Soft Reserves', body, {session,next:url.pathname,showRealm:false}),
       {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
   }
@@ -90,8 +90,8 @@ export async function softReserves(request, env, url, session, api, id) {
   }
   if (!id) {
     if (read) {
-      const sheets = user ? (await db.prepare('SELECT id,title,instance,state,created,raid_date AS raidDate FROM sr_sheets WHERE owner=? AND deleted_at IS NULL ORDER BY created DESC')
-        .bind(user).all()).results : [];
+      const sheets = user ? (await db.prepare('SELECT id,title,instance,state,created,raid_date AS raidDate FROM sr_sheets WHERE (owner=? OR id IN (SELECT sheet FROM sr_players WHERE member=?)) AND deleted_at IS NULL ORDER BY created DESC')
+        .bind(user,user).all()).results : [];
       return reply({signedIn:Boolean(user),sheets,raids:raidInstances});
     }
     const {instance, limit, raidDate} = input;
@@ -198,7 +198,7 @@ export async function softReserves(request, env, url, session, api, id) {
     if (resultProfile.error) return error(resultProfile.error,resultProfile.status);
     const {name,className} = resultProfile.character;
     const key = name.toLowerCase(), picks = JSON.stringify(items);
-    const linkedMember=await linkedReserveMember(db,user,name);
+    const linkedMember=session?.publicOnly ? user : await linkedReserveMember(db,user,name);
     if(guildMode && revision===0 && !linkedMember)return error('Link this character in Guild Hall before reserving.',403);
     const secret = random()+random();
     // The sheet revision prevents a concurrent HR edit from invalidating this selection.
@@ -225,11 +225,13 @@ export async function softReserves(request, env, url, session, api, id) {
   if (action === 'awards') {
     const [{results:awards},characters] = await Promise.all([
       db.prepare('SELECT award_key,item_id,recipient,awarded_at,offspec,character_slug FROM sr_awards WHERE sheet=? ORDER BY awarded_at DESC').bind(id).all(),
-      reserveCharacterDirectory(db)
+      !session||session.publicOnly ? [] : reserveCharacterDirectory(db)
     ]);
+    if(!session||session.publicOnly)for(const row of awards)delete row.character_slug;
     return reply({awards,characters});
   }
   if (action === 'link-award') {
+    if(!session||session.publicOnly)return error('Guild membership required.',403);
     const characters=await reserveCharacterDirectory(db);
     const slug=input.slug===null?null:characters.find(c=>c.slug===input.slug)?.slug;
     if(typeof input.awardKey!=='string'||input.awardKey.length>500||slug===undefined)return error('Choose a recorded award and a guild character.');

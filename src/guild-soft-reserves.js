@@ -26,7 +26,7 @@ function catalogFor(s){return (s.catalog==='forevermybis'?legacyReserveItems:res
 function itemSummary(byId,id){const row=byId.get(id);return row?{id,name:row[1],boss:row[2],quality:row[6],icon:row[7]}:{id,name:'Item #'+id};}
 export async function guildSoftReserves(request,env,url,session) {
   const db=env.DB,user=session?.discord_id;
-  if(!user)return reply({error:'Sign in with Discord to continue.'},401);
+  if(!user)return reply({error:'Sign in to continue.'},401);
   if(request.method!=='GET')return reply({error:'Method not allowed.'},405);
   // Draft metadata is visible to guild members for spam monitoring, but draft
   // contents and all private capabilities remain restricted to their organizer.

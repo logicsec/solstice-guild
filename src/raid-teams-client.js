@@ -446,7 +446,7 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
     const box=el('div',null,'team-setup');box.append(el('p','FIRST-TIME SETUP · WOW FOREVER','team-setup-eyebrow'),el('p','Link your guild, bring your raiders together, and get your raid nights on the calendar.'));
     const completed=[!!team.guildSlug,setup.joined,data.members.length>0,setup.schedules.length>0,setup.permissionConfirmed];
     const titles=['Link your guild','Add yourself to the team','Bring in your team','Set your raid times','Set what your team can do'];
-    const descriptions=['Bring in the guild roster from Battle.net.','Join this team with your Discord account.','Choose guild characters and share the team with your raiders.','Choose weekly raid nights and preview the dates.','Choose the permissions new team members receive.'];
+    const descriptions=['Bring in the guild roster from Battle.net.','Join this team with your Solstice account.','Choose guild characters and share the team with your raiders.','Choose weekly raid nights and preview the dates.','Choose the permissions new team members receive.'];
     const first=completed.findIndex(done=>!done);
     for(let index=0;index<5;index++){
       const step=el('details',null,'team-setup-step');step.open=index===first;step.dataset.complete=String(completed[index]);const summary=el('summary');summary.append(icon(completed[index]?'check':'user-circle'),el('strong',titles[index]),icon('chevron-down'));step.append(summary,el('p',descriptions[index]));
@@ -456,7 +456,7 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
       }else if(index===1){step.append(setup.joined?el('p','You are on this team.'):btn('Join this team',()=>change({action:'join'})));}
       else if(index===2){
         step.append(el('p',data.members.length+' characters assigned to this team.'));if(team.canEdit)step.append(btn('Choose guild members',()=>{tab='guild';navigate('roster');}));
-        const invite=el('input');invite.readOnly=true;const url=new URL(location.href);url.searchParams.set('section','setup');invite.value=url.href;invite.setAttribute('aria-label','Team link');step.append(invite,el('small','Share this link with Solstice Discord members. They sign in and choose Join this team.'));
+        const invite=el('input');invite.readOnly=true;const url=new URL(location.href);url.searchParams.set('section','setup');invite.value=url.href;invite.setAttribute('aria-label','Team link');step.append(invite,el('small','Share this link with Solstice members. They sign in and choose Join this team.'));
       }else if(index===3){
         for(const schedule of setup.schedules)step.append(el('p',schedule.kind+' · '+schedule.days.length+' nights a week · '+schedule.timezone));
         step.append(btn('Team schedule',()=>navigate('schedule')));

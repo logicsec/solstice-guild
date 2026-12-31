@@ -2,13 +2,14 @@ import { showSolsticeDialog } from './solstice-dialog.js?v=1';
 import { tablerIcon } from './icons.js?v=theme-3';
 import { gearItems, itemFitsSlot } from './gear-items.js';
 const slots=['Head','Neck','Shoulder','Back','Chest','Wrist','Hands','Waist','Legs','Feet','Finger 1','Finger 2','Trinket 1','Trinket 2','Main Hand','Off Hand','Ranged'];
+const isPublic=!!document.getElementById('planName');
 const $=id=>document.getElementById(id);
 let plannerCharacters=[],builds=[],current=null,catalog=gearItems,draft=new Map(),editingSlot=null,loading=false,loadVersion=0;
 const colors={2:'var(--theme-success-text-emphasis)',3:'var(--item-rare,#7ba7df)',4:'var(--theme-purple-text-emphasis)',5:'var(--theme-warning-text-emphasis)'};
 const statLabels={0:'Strength',1:'Agility',2:'Stamina',3:'Intellect',4:'Healing power',5:'Spell damage',13:'Spirit',14:'Attack power',17:'Hit rating',18:'Crit rating',19:'Haste rating',22:'Defense rating',27:'Armor',29:'Health',30:'Mana',31:'Mana per 5 sec'};
 const api=async(data,query='')=>{const r=await fetch('/api/gear-planner'+query,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:undefined);const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j};
 function element(tag,text,className){const node=document.createElement(tag);if(text!=null)node.textContent=text;if(className)node.className=className;return node}
-function message(s){$('plannerStatus').textContent=s}
+function message(s){if(isPublic){$('planStatus').textContent=s;return;}$('plannerStatus').textContent=s}
 function icon(item){const tile=element('span',null,'gear-icon');tile.append(tablerIcon('package'));if(item?.icon&&/^[a-z0-9_]+$/i.test(item.icon)){const img=element('img');img.src='https://wow.zamimg.com/images/wow/icons/medium/'+item.icon+'.jpg';img.alt='';img.className='gear-icon';img.loading='lazy';img.addEventListener('error',()=>img.replaceWith(tile),{once:true});return img}return tile}
 function updateCharacterReturn(){
  const link=$('plannerCharacterReturn'),name=$('character').value;
@@ -20,7 +21,7 @@ function updateCharacterReturn(){
  link.href='/character?'+params;link.textContent='Return to '+name;
 }
 function draw(){
- updateCharacterReturn();
+ if(!isPublic)updateCharacterReturn();
  $('slots').replaceChildren();
  const lookup=new Map(catalog.map(item=>[item.id,item]));
  for(const slot of slots){
@@ -39,7 +40,7 @@ function draw(){
  for(const [key,label] of Object.entries(statLabels)){if(!stats[key])continue;const row=element('div');row.append(element('span',label),element('strong',new Intl.NumberFormat().format(stats[key])));$('gearStats').append(row)}
  if(!$('gearStats').children.length)$('gearStats').append(element('p','Select gear to see equipment totals.','muted'));
  if(unknown)$('gearStats').append(element('p',unknown+' item(s) missing from catalog totals.','muted'));
- $('equipmentTitle').textContent=$('title').value.trim()||'Target gear';
+ $('equipmentTitle').textContent=$(isPublic?'planName':'title').value.trim()||'Target gear';
 }
 function openPicker(slot){editingSlot=slot;const item=draft.get(slot);$('pickerTitle').textContent=slot;$('itemSearch').value='';$('manualId').value=item?.item_id||'';$('manualName').value=item?.item_name||'';$('itemPriority').value=item?.priority||'Upgrade';$('itemAcquired').checked=!!item?.acquired;$('pickerError').textContent='';$('removeItem').disabled=!item;renderPicker();$('itemPicker').showModal();$('itemSearch').focus()}
 function renderPicker(){
@@ -75,8 +76,21 @@ function updateOptions(){const item=draft.get(editingSlot);if(item){item.priorit
 function selected(){return builds.find(b=>b.id===$('build').value)||null}
 function choose(){current=selected();draft=new Map((current?.items??[]).map(item=>[item.slot,{...item,acquired:!!item.acquired}]));$('title').value=current?.title||'';$('spec').value=current?.spec||'';draw()}
 async function load(){const version=++loadVersion,character=$('character').value;loading=true;$('save').disabled=true;try{if(!character){builds=[];current=null;draft.clear();$('build').replaceChildren(new Option('New build',''));draw();return}const data=await api(null,'?character='+encodeURIComponent(character));if(version!==loadVersion)return;builds=data.builds;$('build').replaceChildren(new Option('New build',''));for(const b of builds)$('build').add(new Option((b.is_active?'★ ':'')+b.title,b.id));$('build').value=builds[0]?.id||'';choose()}finally{if(version===loadVersion){loading=false;$('save').disabled=!$('character').value}}}
+if(isPublic){
+ const {planControls}=await import('./public-plans.js');
+ planControls('gear',()=>({spec:$('spec').value,items:[...draft.values()]}),plan=>{
+   if(plan && (!Array.isArray(plan.items)||plan.items.length>slots.length))throw Error('Invalid build.');
+   const items=(plan?.items||[]).map(item=>{
+     if(!slots.includes(item.slot)||!Number.isSafeInteger(item.item_id)||item.item_id<1||item.item_id>99999999)throw Error('Invalid item.');
+     return [item.slot,{slot:item.slot,item_id:item.item_id,item_name:String(item.item_name||'').slice(0,120),priority:['BiS','Upgrade','Optional'].includes(item.priority)?item.priority:'Upgrade',acquired:!!item.acquired}];
+   });
+   draft=new Map(items);$('spec').value=String(plan?.spec||'').slice(0,40);draw();
+ });
+ $('planName').oninput=draw;
+ $('catalogStatus').textContent='WoWSims Forever · '+catalog.length.toLocaleString()+' items';
+}else{
 $('character').addEventListener('change',()=>{document.dispatchEvent(new CustomEvent('guild-character-selected',{detail:{name:$('character').value}}));load().catch(e=>message(e.message))});
-document.addEventListener('guild-character-change',event=>{const name=event.detail.name;if ([...$('character').options].some(option=>option.value === name) && $('character').value !== name) {$('character').value=name;load().catch(e=>message(e.message));}});$('build').addEventListener('change',choose);$('title').addEventListener('input',()=>$('equipmentTitle').textContent=$('title').value.trim()||'Target gear');
+document.addEventListener('guild-character-change',event=>{const name=event.detail.name;if ([...$('character').options].some(option=>option.value === name) && $('character').value !== name) {$('character').value=name;load().catch(e=>message(e.message));}});$('build').addEventListener('change',choose);$('title').addEventListener('input',()=>$('equipmentTitle').textContent=$(isPublic?'planName':'title').value.trim()||'Target gear');
 $('save').addEventListener('click',async()=>{
  if(loading)return;
  $('save').disabled=true;
@@ -113,4 +127,6 @@ if(raidId){
    root.append(box);
   }
  }).catch(e=>{$('raidPlanningResults').textContent=e.message});
+}
+
 }

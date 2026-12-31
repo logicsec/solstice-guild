@@ -1,3 +1,4 @@
+import {fetchForeverGuild,fetchGuildRoster} from './armory.js';
 const sessionCookie = '__Host-solstice-session';
 const flowCookie = '__Host-solstice-oauth';
 const sessionSeconds = 24 * 60 * 60;
@@ -26,11 +27,11 @@ function redirect(location, cookies = []) {
   return new Response(null, { status: 303, headers });
 }
 
-function safeReturn(value, origin) {
+export function safeReturn(value, origin) {
   if (!value || value.length > 512 || !value.startsWith('/') || value.startsWith('//')) return '/';
   try {
     const url = new URL(value, origin);
-    if (url.origin !== origin || (!['/','/character','/gear-planner'].includes(url.pathname) && !/^\/soft-reserve(?:\/[0-9a-f]{32})?$/.test(url.pathname) && !/^\/raid\/[0-9a-f-]{36}$/.test(url.pathname) && !/^\/event\/[0-9a-f]{32}$/.test(url.pathname))) return '/';
+    if (url.origin !== origin || (!['/','/character','/gear-planner','/group-comp','/talent-builder','/character-lookup'].includes(url.pathname) && !/^\/soft-reserve(?:\/[0-9a-f]{32})?$/.test(url.pathname) && !/^\/raid\/[0-9a-f-]{36}$/.test(url.pathname) && !/^\/event\/[0-9a-f]{32}$/.test(url.pathname))) return '/';
     return url.pathname + url.search;
   } catch { return '/'; }
 }
@@ -46,8 +47,11 @@ export function authReady(env) {
 export async function sessionFor(request, env) {
   const token = cookie(request, sessionCookie);
   if (!/^[a-f0-9]{64}$/.test(token ?? '')) return null;
-  return env.DB.prepare('SELECT discord_id, display_name, username, profile FROM discord_sessions WHERE token_hash = ? AND expires_at > ?')
+  const row=await env.DB.prepare('SELECT discord_id, display_name, username, profile FROM discord_sessions WHERE token_hash = ? AND expires_at > ?')
     .bind(await hash(token), Date.now()).first();
+  // Only the public tools receive this account. Guild handlers receive null.
+  if(row?.discord_id.startsWith('public:'))return {...row,publicOnly:true,discord_id:row.discord_id.slice(7)};
+  return row;
 }
 
 export async function renewSession(request, env) {
@@ -82,6 +86,7 @@ export async function discordAuth(request, env, url) {
     return response;
   }
   if (request.method !== 'GET') return errorPage('Method not allowed.', 405);
+  if (url.pathname === '/auth/battlenet' || url.pathname === '/auth/battlenet/callback') return battleNetAuth(request,env,url);
   if (url.pathname === '/auth/discord') {
     const state = randomToken();
     const next = safeReturn(url.searchParams.get('next'), url.origin);
@@ -121,7 +126,14 @@ export async function discordAuth(request, env, url) {
   const response = await fetch('https://discord.com/api/v10/users/@me/guilds/' + env.DISCORD_GUILD_ID + '/member', {
     headers: { Authorization: 'Bearer ' + accessToken }, signal: AbortSignal.timeout(10000),
   });
-  if (response.status === 403 || response.status === 404) return redirect('/?login=membership', [clearFlow]);
+  if (response.status === 403 || response.status === 404) {
+    const me=await fetch('https://discord.com/api/v10/users/@me',{
+      headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(10000)
+    });
+    const identity=me.ok ? await me.json() : null;
+    if(!/^\d+$/.test(identity?.id??''))return redirect('/?login=unavailable',[clearFlow]);
+    return publicSession(env.DB,identity.id,identity.global_name||identity.username,next);
+  }
   if (!response.ok) return redirect('/?login=unavailable', [clearFlow]);
   const member = await response.json();
   if (!/^\d+$/.test(member.user?.id ?? '')) return redirect('/?login=unavailable', [clearFlow]);
@@ -142,12 +154,72 @@ export async function discordAuth(request, env, url) {
       onlineCount:guild.approximate_presence_count ?? null} : null,
     capturedAt:Date.now(),
   };
+  return createSession(env.DB,member.user.id,member.nick || member.user.global_name || member.user.username || 'Guild member',member.user.username || null,profile,next);
+}
+
+function publicSession(db,id,name,next) {
+  const path=new URL(next,'https://solsticeguild.net').pathname;
+  const target=path==='/gear-planner'||path==='/group-comp'||path.startsWith('/soft-reserve') ? next
+    : next.startsWith('/?tool=') ? '/?login=membership' : next;
+  return createSession(db,'public:'+id,name||'Player',null,{},target);
+}
+
+async function createSession(db,id,name,username,profile,next) {
   const session = randomToken();
   const now = Date.now();
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM discord_sessions WHERE expires_at <= ?').bind(now),
-    env.DB.prepare('INSERT INTO discord_sessions (token_hash, discord_id, display_name, expires_at, username, profile) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(await hash(session), member.user.id, member.nick || member.user.global_name || member.user.username || 'Guild member', now + sessionSeconds * 1000, member.user.username || null, JSON.stringify(profile)),
+  await db.batch([
+    db.prepare('DELETE FROM discord_sessions WHERE expires_at <= ?').bind(now),
+    db.prepare('INSERT INTO discord_sessions (token_hash, discord_id, display_name, expires_at, username, profile) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(await hash(session), id,name,now + sessionSeconds * 1000,username, JSON.stringify(profile)),
   ]);
-  return redirect(next, [clearFlow, setCookie(sessionCookie, session, sessionSeconds)]);
+  return redirect(next, [setCookie(flowCookie, "", 0), setCookie(sessionCookie, session, sessionSeconds)]);
+}
+
+async function battleNetAuth(request,env,url) {
+  const callback=url.origin+'/auth/battlenet/callback';
+  const unavailable=()=>redirect('/login?error=unavailable',[setCookie(flowCookie,'',0)]);
+  if(!env.BLIZZARD_CLIENT_ID || !env.BLIZZARD_CLIENT_SECRET)return unavailable();
+  if(url.pathname==='/auth/battlenet'){
+    const state=randomToken();
+    const next=safeReturn(url.searchParams.get('next')||'/?tool=raid',url.origin);
+    const params=new URLSearchParams({client_id:env.BLIZZARD_CLIENT_ID,redirect_uri:callback,
+      response_type:'code',scope:'openid wow.profile',state});
+    return redirect('https://oauth.battle.net/authorize?'+params,[setCookie(flowCookie,'bnet.'+state+'.'+encodeURIComponent(next),600)]);
+  }
+  const state=url.searchParams.get('state'), code=url.searchParams.get('code');
+  const flow=cookie(request,flowCookie);
+  if(!/^[a-f0-9]{64}$/.test(state||'') || !flow?.startsWith('bnet.'+state+'.') || !code)
+    return redirect('/login?error=expired',[setCookie(flowCookie,'',0)]);
+  try {
+    const next=safeReturn(decodeURIComponent(flow.slice(70)),url.origin);
+    const response=await fetch('https://oauth.battle.net/token',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+      headers:{Authorization:'Basic '+btoa(env.BLIZZARD_CLIENT_ID+':'+env.BLIZZARD_CLIENT_SECRET)},
+      body:new URLSearchParams({grant_type:'authorization_code',code,redirect_uri:callback})
+    });
+    if(!response.ok)return unavailable();
+    const {access_token:token}=await response.json();
+    if(typeof token!=='string'||!token)return unavailable();
+    const get=async endpoint=>{
+      const r=await fetch(endpoint,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(10000)});
+      if(!r.ok)throw new Error('Cannot verify membership');
+      return r.json();
+    };
+    const identity=await get('https://oauth.battle.net/userinfo');
+    if(!/^\d+$/.test(identity.sub||''))return unavailable();
+    const id='bnet:'+await hash('us:'+identity.sub);
+    const basic=()=>publicSession(env.DB,id,'Battle.net player',next);
+    const [account,guild,roster]=await Promise.all([
+      get('https://us.api.blizzard.com/profile/user/wow?namespace=profile-forever-us&locale=en_US'),
+      fetchForeverGuild(env,'us','solstice'),fetchGuildRoster(env)
+    ]).catch(()=>[]);
+    if(!Array.isArray(account?.wow_accounts)||
+       guild.ruleset!==2||guild.name.toLowerCase()!=='solstice'||roster.guild.toLowerCase()!=='solstice')return basic();
+    const ids=new Set(account.wow_accounts.flatMap(a=>a.characters??[])
+      .filter(c=>Number.isSafeInteger(c?.id)&&c.id>0&&(!c.ruleset||c.ruleset.id===2)).map(c=>'blizzard:'+c.id));
+    const matches=roster.characters.filter(c=>ids.has(c.key));
+    if(!matches.length)return basic();
+    return await createSession(env.DB,id,matches[0].name,null,
+      {guildCharacters:matches.map(c=>c.slug)},next);
+  } catch {return unavailable();}
 }

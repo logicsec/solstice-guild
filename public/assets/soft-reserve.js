@@ -191,8 +191,8 @@ function organizer() {
       <textarea id="sr-export" rows="4" maxlength="100000" aria-label="Gargul awards" placeholder="dateTime,character,itemID,offspec,id"></textarea>
       <button id="sr-preview">Preview awards</button><div id="sr-preview-list"></div>
     </details>
-    <details id="sr-awards-details"><summary>Received loot · link to guild characters</summary>
-      <p>Imported awards are matched by exact character name when possible. Review or assign unmatched awards here.</p>
+    <details id="sr-awards-details"><summary>Received loot</summary>
+      <p>Review imported awards for this raid.</p>
       <button type="button" id="sr-awards-refresh">${icon('refresh')} Refresh awards</button>
       <div id="sr-saved-awards"></div></details>${managementActions()}</div>`;
 }
@@ -259,7 +259,7 @@ function bindOrganizer() {
     const target=$('sr-saved-awards');
     target.innerHTML=awards.map((award,i)=>`<div class="sr-award-row">
       <div><strong>${escape(byId.get(award.item_id)?.[1] || 'Item #'+award.item_id)}</strong><small>${escape(award.recipient)} · ${escape(award.awarded_at)}</small></div>
-      <select data-award-index="${i}" aria-label="Guild character for ${escape(award.recipient)}">
+      <select ${characters.length?"":"hidden disabled"} data-award-index="${i}" aria-label="Guild character for ${escape(award.recipient)}">
       <option value="">Unlinked</option>
       ${characters.map(c=>`<option value="${escape(c.slug)}" ${award.character_slug===c.slug?'selected':''}>${escape(c.name)}</option>`).join('')}</select></div>`).join('')||'<p>No imported loot yet.</p>';
     for(const select of target.querySelectorAll('[data-award-index]')) select.onchange=()=>run(async()=>{
@@ -449,7 +449,7 @@ function playerPanel() {
   return `<section class="panel editor-box"><div class="line"><h2>Your reserves</h2><strong id="sr-count"></strong></div>
     ${characterField()}
     <div id="sr-picks"></div><button class="primary" id="sr-save">${icon('save')}${mine?'Update':'Save'} reserves</button>
-     ${guild ? '<p>Changes are saved to your linked character.</p>' : mine ? (sheet.privateEditLink ? '<button id="sr-private">Copy private edit link</button><p>Keep this link for another device. Anyone with it can change your picks.</p>' : '<p>Sign in with your Guild Hall account to edit this reservation on another device.</p>') :
+     ${guild ? '<p>Changes are saved to your linked character.</p>' : mine ? (sheet.privateEditLink ? '<button id="sr-private">Copy private edit link</button><p>Keep this link for another device. Anyone with it can change your picks.</p>' : '<p>Sign in with the same account to edit this reservation on another device.</p>') :
       '<p>No login required. Save on this device, then copy your private edit link.</p>'}</section>`;
 }
 

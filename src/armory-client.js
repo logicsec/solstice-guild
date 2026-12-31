@@ -1014,7 +1014,7 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
 export async function renderArmory(root) {
   const card = raidElement('section',null,'raid-card armory-card');
   card.append(raidElement('h3','Link from the Armory'),
-    raidElement('p','Search by first and last name to link a character to your Discord account.'));
+    raidElement('p','Search by first and last name to link a character to your Solstice account.'));
   const content = raidElement('div');
   card.append(content); root.append(card);
   try {
