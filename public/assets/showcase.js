@@ -10,9 +10,9 @@ tabs.forEach(tab => tab.onclick = () => {
 const hero=document.querySelector('.macwall-home .home-banner')
 const canvas=document.createElement('canvas')
 canvas.className='solar';canvas.setAttribute('aria-hidden','true');hero.prepend(canvas);document.documentElement.classList.add("js-ready")
-const c=canvas.getContext('2d'),toggle=document.querySelector('#motion')
+const c=canvas.getContext('2d')
 if(!c)return;
-toggle.checked=!matchMedia('(prefers-reduced-motion: reduce)').matches
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let t=0,last=0,id,w,h
 const {sin,cos,PI}=Math
 function paint(now){
@@ -49,10 +49,10 @@ function paint(now){
  const X=origin+sin(7*i)*h*.7+f*h*.18,Y=base-h*.73*f
  glow(X,Y,1.4+2*(1+sin(i)),.52*sin(PI*f)**2)
  }
- c.restore();if(toggle.checked)id=requestAnimationFrame(paint)
+ c.restore();if(!reducedMotion.matches)id=requestAnimationFrame(paint)
 }
 function start(){cancelAnimationFrame(id);last=0;paint(performance.now())}
-toggle.onchange=start
+reducedMotion.addEventListener('change',start)
 new ResizeObserver(()=>{
  w=hero.clientWidth;h=hero.clientHeight
  const d=Math.min(devicePixelRatio,1.5)

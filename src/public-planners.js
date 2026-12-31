@@ -57,15 +57,15 @@ export function publicPlanner(path,account){
   const copyLink=`<button id="sharePlan"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l2-2"/></svg>Copy link</button>`;
   const content=talent?`
     <div id="character-talents" class="guild-app">
-    <div class="plan-actions talent-actions"><label>Class<select id="talentClass" aria-label="Class">${Object.keys(foreverTalentLayout).map(c=>'<option>'+c+'</option>') .join('')}</select></label>
+    <div class="plan-actions talent-actions"><div id="talentClass" role="group" aria-label="Choose class"></div>
     <strong id="points"></strong><button id="refund" aria-pressed="false">Remove</button><button id="resetRanks">Reset points</button>${copyLink}</div>
     <div id="planStatus" role="status"></div>
     <p id="talentDetail" aria-live="polite">Choose a talent to see its effects.</p>
     <div class="character-talent-trees"></div></div><a href="https://theforeverera.com/en/talents/">Talent data from The Forever Era</a>
-    <script type="module">import {builder} from '/assets/talent-builder.js?v=2';builder(${JSON.stringify(foreverTalentLayout).replaceAll('<','\\u003c')});</script>`:gear?gearPlannerPage(null,bar):`
+    <script type="module">import {builder} from '/assets/talent-builder.js?v=3';builder(${JSON.stringify(foreverTalentLayout).replaceAll('<','\\u003c')});</script>`:gear?gearPlannerPage(null,bar):`
     <p class="tool-hint">Choose a specialization, then place it in a group or use Auto-Optimize.</p>
     <div id="planStatus" role="status"></div>
-    <div class="guild-app">${copyLink}<div id="raidList"></div></div>
+    <div class="guild-app"><div id="raidList"></div></div>
     <script type="module">
       import {guildIcon,tablerIcon} from '/assets/icons.js?v=theme-3';
       import {showSolsticeDialog} from '/assets/solstice-dialog.js?v=1';
@@ -74,10 +74,12 @@ export function publicPlanner(path,account){
       let planner;
       planControls('group',()=>planner.model.snapshot(),initial=>{
         planner=renderRaidComposition(document.getElementById('raidList'),{specs:${JSON.stringify(armorySpecs)},initialPlan:initial,storageKey:null});
-        document.querySelector('#raidList .comp-actions').append(document.getElementById('sharePlan'));
+        document.getElementById('sharePlan').before(...document.querySelector('#raidList .comp-actions').children);
       },{shareOnly:true});
     </script>`;
-  return new Response(shell(title,'<main class="public-planner macwall-home">'+toolHeader(title,gear?'<div class="build-summary" id="buildSummary"></div>':'')+content+'</main>',{session:account,next,themed:true}),
+  const headerContent=gear?'<div class="build-summary" id="buildSummary"></div>':
+    talent?'':`<div class="comp-actions" role="group" aria-label="Composition actions">${copyLink}</div>`;
+  return new Response(shell(title,'<main class="public-planner macwall-home">'+toolHeader(title,headerContent)+content+'</main>',{session:account,next,themed:true}),
     {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
 }
 

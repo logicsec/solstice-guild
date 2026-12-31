@@ -1,3 +1,4 @@
+import {guildIcon} from './icons.js?v=theme-3';
 import {planControls} from './public-plans.js?v=2';
 
 export function validRanks(trees,ranks){
@@ -15,8 +16,8 @@ export function validRanks(trees,ranks){
 export function builder(layout){
   const el=id=>document.getElementById(id);
   const list=document.querySelector('.character-talent-trees');
-  const select=el('talentClass'),refund=el('refund'),detail=el('talentDetail');
-  let trees,nodes,ranks,buttons,totals;
+  const picker=el('talentClass'),refund=el('refund'),detail=el('talentDetail');
+  let activeClass,trees,nodes,ranks,buttons,totals;
   function preview(index,change){
     const next=ranks.slice();next[index]+=change;
     return validRanks(trees,next)?next:null;
@@ -30,7 +31,7 @@ export function builder(layout){
   function draw(){
     el('planStatus').replaceChildren();
     const total=ranks.reduce((a,b)=>a+b,0);
-    el('points').textContent=total+' / 51 points · '+(51-total)+' available';
+    el('points').textContent=activeClass+' · '+total+' / 51 points · '+(51-total)+' available';
     let i=0;
     trees.forEach((tree,t)=>{
       const start=i;i+=tree[3].length;
@@ -57,7 +58,9 @@ export function builder(layout){
       plan={className,ranks:Array.from(plan.digits.padEnd(count,'0'),Number)};
     }
     if(plan&&!validRanks(data,plan.ranks))throw Error('Invalid allocation');
-    select.value=className;trees=data;nodes=trees.flatMap(tree=>tree[3]);
+    activeClass=className;
+    for(const choice of picker.children)choice.setAttribute('aria-pressed',String(choice.value===className));
+    trees=data;nodes=trees.flatMap(tree=>tree[3]);
     ranks=plan?plan.ranks.slice():nodes.map(()=>0);
     buttons=[];totals=[];list.replaceChildren();
     detail.textContent='Click to add points. Right-click or select Remove to refund them.';
@@ -89,12 +92,20 @@ export function builder(layout){
     draw();
   }
   const drafts=new Map();
-  select.onchange=()=>{
-    const name=select.value;
-    drafts.set(Object.keys(layout).find(key=>layout[key]===trees),ranks);
-    open({className:name,ranks:drafts.get(name)||layout[name].flatMap(tree=>tree[3].map(()=>0))});
-  };
+  for(const name of Object.keys(layout)){
+    const choice=document.createElement('button');
+    choice.type='button';
+    choice.title=choice.value=name;
+    choice.setAttribute('aria-label',name);
+    choice.append(guildIcon('class',name));
+    choice.onclick=()=>{
+      if(!activeClass||activeClass===name)return;
+      drafts.set(activeClass,ranks);
+      open({className:name,ranks:drafts.get(name)||layout[name].flatMap(tree=>tree[3].map(()=>0))});
+    };
+    picker.append(choice);
+  }
   refund.onclick=()=>refund.setAttribute('aria-pressed',String(refund.getAttribute('aria-pressed')!=='true'));
   el('resetRanks').onclick=()=>{ranks.fill(0);draw();detail.textContent='All points refunded.';};
-  planControls('talent',()=>({className:select.value,ranks:ranks.slice()}),open,{shareOnly:true});
+  planControls('talent',()=>({className:activeClass,ranks:ranks.slice()}),open,{shareOnly:true});
 }

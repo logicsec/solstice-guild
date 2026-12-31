@@ -74,7 +74,7 @@ function armorySearch(query='') {
 }
 
 export function shell(title, body, { session, editor, characterQuery, next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true, themed = true } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-25" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-25&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=5">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-26" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-26&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=6">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header id="top" class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   ${armorySearch(characterQuery)}
   ${themed ? publicThemeButton : ''}
@@ -192,7 +192,7 @@ export async function publicHome(env, url, session) {
     </div>
   </div></section>
   ${await showcase(env.DB,publicRecruitment(await recruitmentData(env.DB,true),escape))}
-  <script type="module" src="/assets/showcase.js?v=1"></script>
+  <script type="module" src="/assets/showcase.js?v=2"></script>
   <section class="dispatch" id="chronicle" aria-labelledby="chronicle-title">
     <div class="status-heading"><div><small>Azeroth Dispatch</small>
       <h2 id="chronicle-title">${category ? escape(categoryLabel(category)) : 'Latest from Azeroth'}</h2></div>
@@ -208,7 +208,6 @@ export async function publicHome(env, url, session) {
     </a></article></template>
     <script type="module" src="/assets/dispatch.js?v=2"></script>
   </section>
-  <label id="switch"><input type="checkbox" id="motion">Motion</label>
   </main>`, { session, editor: canEditArticles(env, session), next }));
 }
 

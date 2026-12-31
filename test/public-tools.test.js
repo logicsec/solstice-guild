@@ -72,7 +72,7 @@ test('public gear totals belong to the header and only gear needs saved builds i
   assert.match(gear,/id="savePlan"/);
   const group=await publicPlanner('/group-comp',{publicOnly:true}).text();
   assert.doesNotMatch(group,/id="(savePlan|plans|planName)"|Save in this browser/);
-  assert.match(group,/id="sharePlan"/);
+  assert.match(group.split('<header class="tool-heading">')[1].split('</header>')[0],/class="comp-actions".*id="sharePlan"/);
   assert.match(group,/storageKey:null/);
 });
 
