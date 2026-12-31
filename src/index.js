@@ -3289,8 +3289,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname } = url;
-    if (pathname === '/privacy' || pathname === '/privacy/') return publicPrivacy(request.method);
-    if (pathname === '/terms' || pathname === '/terms/') return publicTerms(request.method);
+    if (pathname === '/privacy' || pathname === '/privacy/') return publicPrivacy(request.method,await sessionFor(request,env).catch(()=>null));
+    if (pathname === '/terms' || pathname === '/terms/') return publicTerms(request.method,await sessionFor(request,env).catch(()=>null));
     if (!authReady(env)) return new Response('Configure Discord and D1 before opening the guild site.', { status: 503 });
     if (pathname==='/login') return loginPage(request,env,url);
     if (pathname.startsWith('/auth/')) {

@@ -50,12 +50,16 @@ test('each public planner has one split-weight tool heading',async()=>{
 test('public headers include character search without duplicating the lookup form',async()=>{
   const {shell}=await import('../src/home.js');
   for(const title of ['Home','Soft Reserves','Raid Recap']){
-    const header=shell(title,'').split('</header>')[0];
+    const header=shell(title,'',{raidView:title==='Raid Recap'}).split('</header>')[0];
+    assert.match(header,/Chronicle.*Tools/);
+    assert.match(header,/id="home-theme"/);
+    assert.doesNotMatch(header,/href="\/character-lookup"/);
     assert.match(header,/class="armory-search" action="\/character-lookup"/);
     assert.match(header,/type="search"[^>]+name="name"/);
   }
   for(const query of ['', '?name=Astra']){
     const html=await (await characterLookup({},new URL('https://solsticeguild.net/character-lookup'+query),null)).text();
     assert.equal(html.match(/class="armory-search"/g)?.length,1);
+    assert.match(html.split('</header>')[0],/class="armory-search"/);
   }
 });

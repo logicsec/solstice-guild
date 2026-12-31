@@ -356,7 +356,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
     .run(JSON.stringify({Tank:1,Healer:2,'Melee DPS':3,'Ranged DPS':4}),inlineId);
   assert.match(await (await send(raidFlyerPath)).text(),/Short 1 tank, 2 healer, 3 melee, 4 ranged/);
   db.prepare('UPDATE raids SET settings=? WHERE id=?').run(storedTargets,inlineId);
-  assert.doesNotMatch(raidFlyer,/Confirmed Roster|Raid Composition|Soft Reserves|Gear/);
+  assert.doesNotMatch(raidFlyer.split("</header>").slice(1).join(""),/Confirmed Roster|Raid Composition|Soft Reserves|Gear/);
   const searchFlyer = async (path, name) => (await send(path+'?'+new URLSearchParams({character:name}))).text();
   const flyerSignup = (path, { character = 'astra-mortis', spec = 'Arcane', role = 'Ranged DPS', originHeader = origin, cookie = '' } = {}) =>
     send(path,{method:'POST',headers:{Origin:originHeader,Cookie:cookie},body:new URLSearchParams({character,spec,role})});
@@ -608,7 +608,8 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
     assert.match(memberPage,/Confirmed Roster/);
     assert.match(memberPage,/view=detail&amp;raid=/);
     assert.match(memberPage,/>Guild Hall</);
-    assert.doesNotMatch(memberPage,/Chronicle|Sign in with Discord|Save RSVP/);
+    assert.match(memberPage,/Chronicle.*Tools/);
+    assert.doesNotMatch(memberPage,/Sign in with Discord|Save RSVP/);
   }
   assert.match(await (await send('/?tool=raid&view=detail&raid='+id,options)).text(),/Invite link/);
   assert.equal((await send(raid)).status,401);
@@ -654,7 +655,8 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.match(pendingPublic.headers.get('x-robots-tag'),/noindex/);
   const pendingPage = await pendingPublic.text();
   assert.match(pendingPage,/No players have been confirmed/);
-  assert.doesNotMatch(pendingPage,/Chronicle|>Guild Hall</);
+  assert.match(pendingPage,/Chronicle.*Tools/);
+  assert.doesNotMatch(pendingPage,/>Guild Hall</);
   assert.doesNotMatch(pendingPage,/Astra Mortis/);
   assert.match(pendingPage,new RegExp('next='+encodeURIComponent(publicPath)));
   assert.equal((await post(raid, { action: 'review', member: '31', status: 'Going' }, member)).status, 403);

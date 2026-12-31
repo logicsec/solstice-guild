@@ -2,7 +2,7 @@ import {sheetUtilities} from './sheet-utilities.js';
 import {attachCharacterTooltip, characterIcons, openCharacterSheet, professionIcon, renderArmoryProfile, renderDetailedStats, renderJourney, renderCharacterTalents, characterSectionIcon} from './armory-client.js';
 import {foreverTalentLayout} from './forever-talent-layout.js';
 import {lookupCharacter} from './armory.js';
-import {shell,escape,armorySearch} from './home.js';
+import {shell,escape} from './home.js';
 import {sameOriginWrite} from './auth.js';
 import {gearPlannerPage} from './gear-planner-page.js';
 import {armorySpecs} from './armory.js';
@@ -111,6 +111,6 @@ export async function characterLookup(env,url,account){
       </script>`;
   }
   const hasSheet=Boolean(c&&!c.error);
-  const body=`<main class="public-planner macwall-home lookup-page">${hasSheet?'':toolHeader('Character Lookup')+armorySearch(query)}${result}</main>`;
-  return new Response(shell('Character Lookup',body,{session:account,headerSearch:hasSheet?armorySearch(query):'',next:url.pathname+url.search,themed:true}),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
+  const body=`<main class="public-planner macwall-home lookup-page">${hasSheet?'':toolHeader('Character Lookup')+(query?'':'<p class="tool-hint">Enter a character’s first and last name in the search bar above, then press Enter.</p>')}${result}</main>`;
+  return new Response(shell('Character Lookup',body,{session:account,characterQuery:query,next:url.pathname+url.search,themed:true}),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
 }

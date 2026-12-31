@@ -66,23 +66,23 @@ export const publicThemeButton = `<button id="home-theme" type="button" hidden>
   </svg>
 </button>`;
 
-export function armorySearch(query='') {
+function armorySearch(query='') {
   return `<form role="search" aria-label="Character lookup" class="armory-search" action="/character-lookup">
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
     <input type="search" aria-label="Search characters by first and last name" name="name" enterkeyhint="search" placeholder="Search characters by full name" maxlength="80" value="${escape(query)}" required>
   </form>`;
 }
 
-export function shell(title, body, { session, editor, headerSearch, next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true, themed = title === "Home" || title === "Soft Reserves" } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-22" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-22&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=5">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+export function shell(title, body, { session, editor, characterQuery, next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true, themed = true } = {}) {
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-23" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-23&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=5">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header id="top" class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
-  ${headerSearch ?? (raidView ? '' : armorySearch())}
+  ${armorySearch(characterQuery)}
   ${themed ? publicThemeButton : ''}
   <button class="site-menu-toggle"  type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
     Menu
   </button>
-  <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : '<a class="journal-link" href="/#chronicle">Chronicle</a><div class="tool-menu"><button type="button" aria-controls="public-tool-links" aria-expanded="false">Tools</button><div id="public-tool-links" hidden><a href="/character-lookup">Character Lookup</a><a href="/talent-builder">Talent Builder</a><a href="/gear-planner?public=1">Gear Planner</a><a href="/group-comp">Group Comp</a><a href="/soft-reserve">Soft Reserves</a></div></div>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
+  <nav id="site-navigation" aria-label="Main navigation"><a class="journal-link" href="/#chronicle">Chronicle</a><div class="tool-menu"><button type="button" aria-controls="public-tool-links" aria-expanded="false">Tools</button><div id="public-tool-links" hidden><a href="/talent-builder">Talent Builder</a><a href="/gear-planner?public=1">Gear Planner</a><a href="/group-comp">Group Comp</a><a href="/soft-reserve">Soft Reserves</a>${editor ? '<a href="/cms">Article Editor</a>' : ''}</div></div>
   ${session?.publicOnly ? '<form class="public-logout" method="post" action="/auth/logout"><button class="button discord">Sign out</button></form>' : session ? '<a class="button discord" href="' + escape(hall) + '">Guild Hall</a>' : '<a class="button discord" href="' + escape(loginLink(next)) + '">Sign in</a>'}</nav></header>
   ${body}
   ${raidView ? '' : `<footer>${themed ? '<a href="#top">Back to top ↑</a>' : '<a class="brand" href="/">'+solsticeLockup+'</a>'}<span>World of Warcraft: Forever · ${showRealm?'US Normal ':''}Alliance</span>${legalLinks}</footer>`}
@@ -133,13 +133,13 @@ function html(body, status = 200) {
   } });
 }
 
-export function publicPrivacy(method) {
-  if (method === 'GET') return html(shell('Privacy Policy', privacyArticle));
+export function publicPrivacy(method, session) {
+  if (method === 'GET') return html(shell('Privacy Policy', privacyArticle,{session}));
   if (method === 'HEAD') return html(null);
   return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
 }
 
-export function publicTerms(method) {
+export function publicTerms(method, session) {
   if (!['GET', 'HEAD'].includes(method)) {
     return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
   }
@@ -160,7 +160,7 @@ export function publicTerms(method) {
       <h2>Moderation, changes, and questions</h2>
       <p>Guild officers may remove content or restrict access for violations of these terms. If you have a question, want to report misuse, or would like an access decision reviewed, contact a Solstice guild officer in game or in the guild Discord. We will publish revisions on this page and update the effective date.</p>
     </div>
-  </article></main>`));
+  </article></main>`,{session}));
 }
 
 export async function publicHome(env, url, session) {

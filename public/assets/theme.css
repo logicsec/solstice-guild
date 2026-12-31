@@ -1448,7 +1448,7 @@ body .site-header .brand:focus-visible,body footer .brand:focus-visible { outlin
  font-family:'JetBrains Mono'; src:url('/assets/fonts/Mono.ttf') format('truetype');
  font-weight:100 800; font-display:swap;
 }
-body:has(> .macwall-home, > #sr, > .chronicle-article) {
+body:has(> .site-header) {
  --site-font:Montserrat,system-ui,sans-serif;
  --mono:'JetBrains Mono',monospace;
  --ink:#ebe9e4; --muted:#bebcb6; --accent:#ffb21e; --line:rgb(235 233 228 / 20%);
@@ -1456,15 +1456,15 @@ body:has(> .macwall-home, > #sr, > .chronicle-article) {
  --container:#141518; --surface:#0c0d0f; --page-width:min(90vw,1320px);
  background:var(--surface); color:var(--ink);
 }
-body:has(> .macwall-home, > #sr, > .chronicle-article) :is(.site-header,footer) {
+body:has(> .site-header) :is(.site-header,footer) {
  padding-inline:calc((100% - var(--page-width))/2);
  background:var(--surface); border-color:var(--line);
 }
-body:has(> .macwall-home, > #sr, > .chronicle-article) .site-header nav a {
+body:has(> .site-header) .site-header nav a {
  font:400 12px/1.5 var(--mono); color:var(--ink);
 }
-body:has(> .macwall-home, > #sr, > .chronicle-article) .site-header nav a:hover { color:var(--accent); }
-body:has(> .macwall-home, > #sr, > .chronicle-article) .site-header .discord { border-radius:3px; border-color:#ffffff42; }
+body:has(> .site-header) .site-header nav a:hover { color:var(--accent); }
+body:has(> .site-header) .site-header .discord { border-radius:3px; border-color:#ffffff42; }
 body .macwall-home { --home-width:var(--page-width); }
 .guild-app.planner-site-active #raidPanel .planner-page .planner-header.guild-page-heading,
 .guild-app.character-page-active #raidPanel .character-page-root .character-profile-hero.guild-page-heading,
@@ -1542,7 +1542,7 @@ body:has(.macwall-home, > #sr, > .chronicle-article) footer a { color:var(--mute
 #home-theme:is(:hover,:focus-visible) { color:var(--accent); background:var(--container); }
 #home-theme:focus-visible { outline:2px solid currentColor; }
 [data-bs-theme=dark] #home-theme .moon,[data-bs-theme=light] #home-theme .sun { display:none; }
-html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .macwall-home, > #sr, > .chronicle-article) {
+html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .site-header) {
  color-scheme:light;
  --ink:#191a1d; --muted:#55565a; --accent:#995900; --line:rgb(25 26 29 / 20%);
  --container:#fffefa; --surface:#f6f5f0; --field:var(--container); --hover:#191a1d0a;
@@ -1551,7 +1551,7 @@ html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .macwall-home, > 
  background:var(--surface);
 }
 [data-bs-theme=light] .site-header .solstice-lockup { filter:invert(1); }
-[data-bs-theme=light] body:has(.macwall-home, > #sr, > .chronicle-article) .site-header .discord { background:var(--container); border-color:var(--line); }
+[data-bs-theme=light] body:has(> .site-header) .site-header .discord { background:var(--container); border-color:var(--line); }
 [data-bs-theme=light] .guild-app.planner-site-active #raidPanel .planner-page .planner-header.guild-page-heading,
 [data-bs-theme=light] .guild-app.character-page-active #raidPanel .character-page-root .character-profile-hero.guild-page-heading,
 [data-bs-theme=light] .guild-app.auction-active #raidPanel #marketHero.guild-page-heading,
@@ -1564,8 +1564,8 @@ html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .macwall-home, > 
 [data-bs-theme=light] .raid-links a:is(:hover,:focus-visible) { background:var(--hover); }
 [data-bs-theme=light] .macwall-home :is(.eyebrow,.journal-top h2)::before { background:#e99300; }
 @media(max-width:760px) {
- body:has(.macwall-home, > #sr, > .chronicle-article) .site-header { gap:6px; }
- body:has(.macwall-home, > #sr, > .chronicle-article) .site-header .solstice-lockup { width:min(185px,42vw); }
+ body:has(> .site-header) .site-header { gap:6px; }
+ body:has(> .site-header) .site-header .solstice-lockup { width:min(185px,42vw); }
 }
 
 /* Guild Hall */
