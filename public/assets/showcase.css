@@ -30,7 +30,7 @@ body .macwall-home .home-banner{background:var(--surface)}
 .details p{font:14px/1.6 var(--site-font);margin:0 0 18px;max-width:45ch}
 
 
-#collection .duo{order:1;display:grid;grid-template-columns:1fr 1.1fr;gap:22px}
+#collection .duo{order:1;display:grid;grid-template-columns:1.1fr 1fr;gap:22px}
 .duo .facts{padding:clamp(18px,2vw,30px);margin:0;width:100%;min-width:0;border:1px solid var(--line);border-radius:6px;background:color-mix(in srgb,var(--ink) 2%,var(--surface))}
 #collection .duo h2{font-size:clamp(21px,1.8vw,28px)}
 .duo .journal-top{margin-bottom:16px}
@@ -88,7 +88,7 @@ body .macwall-home .home-banner{background:var(--surface)}
 #collection .details p{display:block;color:#eee}
 #switch{position:static;margin:16px auto;width:max-content;color:var(--ink);background:var(--container);border-color:var(--line)}
 .status-heading,.status-title{display:flex;align-items:center;gap:18px}
-.status-heading{margin-bottom:26px;gap:34px}
+.status-heading{margin-bottom:clamp(28px,3vw,44px);gap:34px}
 .status-heading:after{content:"";flex:1;height:1px;background:var(--line)}
 .status-heading small,.status-title span,.roster-status,.priority,.progress-link,.hiring .apply{font:500 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.09em}
 .status-heading small{color:var(--accent);letter-spacing:.19em}
@@ -105,7 +105,7 @@ body .macwall-home .home-banner{background:var(--surface)}
 .roster-status{display:flex;gap:10px;align-items:center;margin:24px 0 0;color:var(--muted)}
 .roster-status:before,.hiring li i{content:"";width:9px;height:9px;flex:none;border-radius:50%;background:var(--class-color,#37cda5)}
 .hiring li i{box-shadow:0 0 0 1px var(--line)}
-.duo .hiring ul{display:grid;grid-template-columns:1fr;gap:12px;padding:0 0 20px;margin:18px 0 0}
+.duo .hiring ul{display:grid;grid-template-columns:1fr;gap:9px;padding:0;margin:0}
 .duo .hiring li{padding:0;border:0;gap:10px}
 .hiring li>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
 .hiring li strong{font-size:15px;font-weight:550}
@@ -113,6 +113,16 @@ body .macwall-home .home-banner{background:var(--surface)}
 .hiring li [data-priority=High]{color:#50d6ac}
 [data-bs-theme=light] .hiring li [data-priority=High]{color:#087657}
 .hiring li [data-priority=Low]{color:var(--muted)}
-.duo .hiring .apply{margin-top:auto;align-self:start;padding:12px 18px;color:var(--surface);background:var(--accent);text-decoration:none;border-radius:6px}
+.duo .hiring .apply{margin-top:22px;align-self:start;padding:12px 20px;color:var(--surface);background:var(--accent);text-decoration:none;border-radius:6px}
 .duo .hiring .apply:hover{filter:brightness(1.1)}
 @media(max-width:540px){.hiring li>div{display:grid}.status-heading{gap:12px}.status-title h3{font-size:19px}.hiring .status-title span{font-size:10px}}
+
+.hiring .roster-description{font:400 14px/1.55 var(--site-font);color:var(--muted);margin:16px 0 20px}
+.hiring[data-open=false] .roster-status:before{background:var(--muted)}
+.hiring[data-open=false] .status-title span{color:var(--muted)}
+.hiring .raid-time{border-top:1px solid var(--line);margin-top:16px;padding-top:14px;display:flex;align-items:center;gap:12px;line-height:1.45;font-size:15px;overflow-wrap:anywhere}
+.hiring .raid-time svg{color:var(--muted);flex:none}
+.hiring .raid-time small{font:11px/1.6 var(--mono);text-transform:uppercase;letter-spacing:.1em}
+.hiring li .priority{flex:none;margin-left:auto}
+.hiring .roster-description{overflow-wrap:anywhere}
+@media(max-width:540px){.duo .hiring ul{gap:14px}.duo .hiring .apply{text-align:center}}

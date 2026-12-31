@@ -29,29 +29,29 @@ test('recruitment permissions and same-origin writes',async t=>{
   assert.equal((await api(priest,{discord_id:'25'})).status,200);
 });
 
-test('open positions publish, closed ones stay private and the last removal hides the panel',async t=>{
+test('open positions publish, closed ones stay private and the last removal shows a closed state',async t=>{
   const {api,home}=setup(t);
-  assert.doesNotMatch(await home(),/id="hiring-title"/);
+  assert.match(await home(),/data-open="false"/);
   const {listings:[one]}=await (await api(priest)).json();
   assert.match(await home(),/Holy · Healer/);
   assert.equal((await api(priest)).status,409);
   const change={action:'toggle',id:one.id,revision:one.revision,isOpen:false};
   const {listings:[two]}=await (await api(change)).json();
   assert.equal((await api(change)).status,409);
-  assert.doesNotMatch(await home(),/id="hiring-title"|Holy · Healer/);
+  assert.doesNotMatch(await home(),/data-open="true"|Holy · Healer/);
   const {listings:[three]}=await (await api({...change,revision:two.revision,isOpen:true})).json();
   assert.match(await home(),/Holy · Healer/);
   const {listings:[four]}=await (await api({...priest,action:'edit',id:three.id,revision:three.revision,spec:'Shadow',role:'Ranged DPS'})).json();
   assert.match(await home(),/Shadow · Ranged DPS/);
   assert.equal((await api({action:'remove',id:four.id,revision:four.revision})).status,200);
-  assert.doesNotMatch(await home(),/id="hiring-title"/);
+  assert.match(await home(),/data-open="false"/);
 });
 
 test('recruitment validates specs, priority, role and Discord URLs',async t=>{
   const {api,home}=setup(t);
   for (const change of [{priority:'Unknown'},{role:'Tank'},{className:'constructor'},{spec:'Frost'},{isOpen:'false'}])
     assert.equal((await api({...priest,...change})).status,400);
-  const settings={action:'settings',revision:1,discord:'https://discord.gg/example'};
+  const settings={action:'settings',revision:1,description:'Raid <team>',schedule:'Tue / Thu · 9 PM ET',discord:'https://discord.gg/example'};
   for (const discord of ['https://discord.gg.evil.example/test','javascript:alert(1)','https://discord.gg/test"'])
     assert.equal((await api({...settings,discord})).status,400);
   assert.equal((await api(settings)).status,200);
@@ -59,6 +59,8 @@ test('recruitment validates specs, priority, role and Discord URLs',async t=>{
   await api({...priest,className:'Druid',spec:'Feral Combat',role:'Tank',priority:'Low'});
   await api(priest);
   const page=await home();
+  assert.match(page,/Raid &lt;team&gt;/);
+  assert.match(page,/Tue \/ Thu · 9 PM ET/);
   assert.match(page,/discord.gg\/example/);
   assert.ok(page.indexOf('Holy · Healer')<page.indexOf('Feral Combat · Tank'));
   assert.equal((await api({...settings,revision:2,discord:''})).status,200);

@@ -14,6 +14,13 @@ export function renderRecruitment(root,initial) {
   link.maxLength=200;
   const label=el('label','Discord application link');
   label.append(link);
+  const description=el('input'), schedule=el('input');
+  description.maxLength=200;
+  schedule.maxLength=80;
+  description.value=data.settings.description;
+  schedule.value=data.settings.schedule;
+  const intro=el('label','Public recruitment description'), times=el('label','Public raid schedule (include time zone)');
+  intro.append(description); times.append(schedule);
   let data=initial,editing=null,busy=false;
   function button(text,onClick,primary=false) {
     const b=el('button',text,primary?'raid-primary':'');
@@ -88,10 +95,10 @@ export function renderRecruitment(root,initial) {
   };
   settings.onsubmit=e=>{
     e.preventDefault();
-    update({action:'settings',discord:link.value.trim(),revision:data.settings.revision});
+    update({action:'settings',discord:link.value.trim(),description:description.value.trim(),schedule:schedule.value.trim(),revision:data.settings.revision});
   };
   link.value=data.settings.discord;
-  settings.append(label,submit('Save link'));
+  settings.append(intro,times,label,submit('Save settings'));
   const preview=el('a','View homepage ↗');
   preview.href='/';preview.target='_blank';preview.rel='noopener';
   bar.append(heading,preview,button('Add position',()=>show(null),true));

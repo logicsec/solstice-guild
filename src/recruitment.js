@@ -22,7 +22,7 @@ export async function recruitmentData(DB,publicOnly=false) {
   const {results}=await DB.prepare(`SELECT id,class_name AS className,spec,role,priority,is_open AS isOpen,revision
     FROM recruitment ${publicOnly?'WHERE is_open=1':''}
     ORDER BY is_open DESC, CASE priority WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END,class_name,spec,role`).bind().all();
-  const settings=await DB.prepare('SELECT discord_url AS discord,revision FROM recruitment_settings WHERE id=1').bind().first();
+  const settings=await DB.prepare('SELECT discord_url AS discord,description,schedule,revision FROM recruitment_settings WHERE id=1').bind().first();
   return {listings:results,settings};
 }
 
@@ -42,7 +42,10 @@ export async function recruitmentApi(request,env,session) {
   let statement;
   if (action==='settings') {
     if (discord!=='' && !validDiscord(discord)) return reply({error:'Enter a Discord invite or channel URL, or leave it blank.'},400);
-    statement=DB.prepare('UPDATE recruitment_settings SET discord_url=?,revision=revision+1 WHERE id=1 AND revision=?').bind(discord,revision);
+    const {description=null,schedule=null}=data;
+    if ([description,schedule].some((v,i)=>v!==null && (typeof v!=='string'||v.length>[200,80][i])))
+      return reply({error:'Check the recruitment description and schedule.'},400);
+    statement=DB.prepare('UPDATE recruitment_settings SET discord_url=?,description=coalesce(?,description),schedule=coalesce(?,schedule),revision=revision+1 WHERE id=1 AND revision=?').bind(discord,description?.trim()??null,schedule?.trim()??null,revision);
   } else if (action==='remove') {
     statement=DB.prepare('DELETE FROM recruitment WHERE id=? AND revision=?').bind(id,revision);
   } else if (action==='toggle' && typeof isOpen==='boolean') {
@@ -69,15 +72,17 @@ export async function recruitmentApi(request,env,session) {
 
 export function publicRecruitment({listings,settings},escape) {
   const rows=listings.filter(item=>item.isOpen && recruitmentRoles(item.className,item.spec).includes(item.role));
-  if (!rows.length) return '';
+  const open = rows.length>0;
   const colors={Druid:'#ff7c0a',Hunter:'#aad372',Mage:'#3fc7eb',Paladin:'#f48cba',Priest:'#eeeef2',Rogue:'#fff468',Shaman:'#337cff',Warlock:'#8788ee',Warrior:'#c69b6d'};
-  return `<section class="hiring" aria-labelledby="hiring-title">
-    <div class="status-title"><h3 id="hiring-title">Current recruitment</h3><span>Recruiting</span></div>
-    <p class="roster-status">Progression roster</p>
+  return `<section class="hiring" data-open="${open}" aria-labelledby="hiring-title">
+    <div class="status-title"><h3 id="hiring-title">Current Recruitment</h3><span>${open?"Recruiting":"Closed"}</span></div>
+    <p class="roster-status">Progression Roster</p>
+    <p class="roster-description">${open ? escape(settings.description || 'We’re recruiting for the following roles on our progression roster.') : 'There are no open positions right now. Check back here for new openings.'}</p>
     <ul>${rows.map(item=>`<li>
       <i aria-hidden="true" style="--class-color:${colors[item.className]}"></i>
       <div><strong>${escape(item.className)}</strong><small>${escape(item.spec)} · ${escape(item.role)}</small></div>
       <span class="priority" data-priority="${escape(item.priority)}">${escape(item.priority)}</span></li>`).join('')}</ul>
-    ${validDiscord(settings?.discord)?'<a class="apply" href="'+escape(settings.discord)+'" rel="noopener noreferrer" target="_blank">Apply on Discord ↗</a>':''}
+    ${settings.schedule ? `<div class="raid-time"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18"/></svg><div><small>Raid Schedule</small>${escape(settings.schedule)}</div></div>` : ''}
+    ${open && validDiscord(settings?.discord)?'<a class="apply" href="'+escape(settings.discord)+'" rel="noopener noreferrer" target="_blank">View Recruitment →</a>':''}
     </section>`;
 }
