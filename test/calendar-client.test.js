@@ -27,7 +27,9 @@ test('calendar renders one month grid, event previews and selectable days with m
   };
   const render=new Function('document','Option','createSchedulePicker','tablerIcon','matchMedia','return ('+renderGuildEvents.toString()+')')(document,Element,picker,()=>new Element('svg'),()=>({matches:false}));
   const root=new Element('main');
-  const now=new Date(Date.now()+86400000);
+  // Editing tomorrow's event can move the calendar into the next month.
+  const today = new Date();
+  const now=new Date(+today+86400000);
   const title='Guild dungeon night';
   let updated;
   const raidChanges = [];
@@ -41,8 +43,8 @@ test('calendar renders one month grid, event previews and selectable days with m
   const calendar=find(root,e=>e.className==='raid-card guild-events-calendar');
   assert.equal(root.children[0].children[0],calendar,'month calendar is the primary panel');
   const days=find(calendar,e=>e.className==='raid-calendar-days');
-  const first=new Date(now.getFullYear(),now.getMonth(),1);
-  const last=new Date(now.getFullYear(),now.getMonth()+1,0);
+  const first=new Date(today.getFullYear(),today.getMonth(),1);
+  const last=new Date(today.getFullYear(),today.getMonth()+1,0);
   const monday=new Date(first);monday.setDate(1-(first.getDay()+6)%7);
   const sunday=new Date(last);sunday.setDate(last.getDate()+(7-last.getDay())%7);
   assert.equal(days.children.length,1+Math.round((sunday-monday)/86400000),'grid spans complete weeks of the displayed month');
@@ -106,7 +108,7 @@ test('calendar renders one month grid, event previews and selectable days with m
   assert.notEqual(heading.children.at(-1).textContent,initial);
   find(calendar,e=>e.attributes['aria-label']==='Show current month').listeners.click();
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(heading.children.at(-1).textContent,initial);
+  assert.equal(heading.children.at(-1).textContent,new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'}).format(today));
   form.hidden=false;find(form,e=>e.attributes['aria-label']==='Close event form').listeners.click();assert.equal(form.hidden,true);
 });
 
