@@ -14,7 +14,7 @@ export function planControls(kind,snapshot,open){
     return json;
   };
   function options(title){
-    select.replaceChildren(new Option('Saved plans',''));
+    select.replaceChildren(new Option('Choose a plan',''));
     for(const entry of entries)select.add(new Option(entry.title,entry.title));
     select.value=title||'';
     remove.hidden=!select.value;

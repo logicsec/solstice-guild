@@ -1471,7 +1471,7 @@ body .macwall-home { --home-width:var(--page-width); }
 .guild-app.auction-active #raidPanel #marketHero.guild-page-heading,
 .guild-app.professions-active #raidPanel #professionPanel .tool-page-heading,
 .guild-app.raid-teams-active #raidPanel #raidList .raid-section-banner,
-body .macwall-home .home-banner,.guild-app:is(.guild-calendar-active,.characters-active,.guild-sr-active) #raidPanel #sharedRaidContent > .raid-heading, body #sr .sr-heading, .guild-app.guild-dashboard-active #raidPanel #raidList .guild-dashboard-hero {
+body .macwall-home .home-banner,.guild-app:is(.guild-calendar-active,.characters-active,.guild-sr-active) #raidPanel #sharedRaidContent > .raid-heading, body #sr .sr-heading, body .public-planner .tool-heading, .guild-app.guild-dashboard-active #raidPanel #raidList .guild-dashboard-hero {
  position:relative; isolation:isolate; overflow:hidden;
  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cpath d='M73 80h15M80 73v15' stroke='%23ebe9e4' stroke-opacity='.22'/%3E%3C/svg%3E") center/112px 112px,var(--surface);
  border-color:var(--line);
@@ -1557,7 +1557,7 @@ html[data-bs-theme=light],html[data-bs-theme=light] body:has(> .macwall-home, > 
 [data-bs-theme=light] .guild-app.auction-active #raidPanel #marketHero.guild-page-heading,
 [data-bs-theme=light] .guild-app.professions-active #raidPanel #professionPanel .tool-page-heading,
 [data-bs-theme=light] .guild-app.raid-teams-active #raidPanel #raidList .raid-section-banner,
-[data-bs-theme=light] .macwall-home .home-banner,[data-bs-theme=light] .guild-app:is(.guild-calendar-active,.characters-active,.guild-sr-active) #raidPanel #sharedRaidContent > .raid-heading, [data-bs-theme=light] body #sr .sr-heading, [data-bs-theme=light] .guild-app.guild-dashboard-active #raidPanel #raidList .guild-dashboard-hero {
+[data-bs-theme=light] .macwall-home .home-banner,[data-bs-theme=light] .guild-app:is(.guild-calendar-active,.characters-active,.guild-sr-active) #raidPanel #sharedRaidContent > .raid-heading, [data-bs-theme=light] body #sr .sr-heading, [data-bs-theme=light] .public-planner .tool-heading, [data-bs-theme=light] .guild-app.guild-dashboard-active #raidPanel #raidList .guild-dashboard-hero {
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cpath d='M73 80h15M80 73v15' stroke='%23191a1d' stroke-opacity='.18'/%3E%3C/svg%3E");
 }
 [data-bs-theme=light] .raid-links .tool-index { color:var(--muted); }
@@ -2368,18 +2368,27 @@ body.character-page-active #raidPanel .character-slot-copy small { font:400 11px
  #auctionFilterSummary { list-style:none!important; }
  #auctionFilterSummary::after { display:none!important; }
  :is(td,.raid-time-controls,.team-member-fields) select { min-height:32px!important; padding:5px 24px 5px 8px!important; background-position:right 7px center!important; }
+ :where(input:not([hidden],[type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],[type=submit],[type=reset],[type=image]),textarea:not([hidden])) {
+  box-sizing:border-box!important; border:1px solid var(--choice-line)!important; border-radius:9px!important;
+  background-color:var(--choice-bg)!important; color:var(--choice-text)!important;
+  font:500 11px/1.45 Montserrat,system-ui,sans-serif!important;
+  &:focus-visible {outline:2px solid var(--choice-focus)!important;outline-offset:2px!important}
+ }
  /* Keep the caption inside the control without replacing or covering its hit area. */
- :is(label:has(> select:only-child:not([multiple],[size],[hidden])),.planner-settings label:has(> input:only-child),.picker-filters label:has(> input:only-child)):not([hidden]) {
+ :is(label:has(> select:only-child:not([multiple],[size],[hidden])),label:has(> input:only-child:not([hidden],[type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],[type=submit],[type=reset],[type=image])),label:has(> textarea:only-child:not([hidden]))):not([hidden]) {
   --choice-indent:11px;
   display:block!important; min-width:0; position:relative;
   font:400 9px/12px 'JetBrains Mono',monospace!important; letter-spacing:.13em!important;
   text-transform:uppercase!important; text-indent:var(--choice-indent)!important; color:var(--choice-caption)!important;
   padding-top:10px!important; background:var(--choice-bg)!important; border-radius:9px!important;
-  & > :is(select,input) {
+  & > :is(select,input,textarea) {
    display:block!important; border:1px solid var(--choice-line)!important; border-radius:9px!important;
    color:var(--choice-text)!important; font:500 11px/1.45 Montserrat,system-ui,sans-serif!important; letter-spacing:normal!important; text-transform:none!important; box-sizing:border-box!important; width:100%!important;
    margin:-22px 0 0!important; height:52px!important; padding:23px 30px 7px 10px!important;
    text-indent:0!important; background-color:transparent!important;
+   &:focus-visible {outline:2px solid var(--choice-focus)!important; outline-offset:2px!important}
+   &:not(select){padding-right:10px!important}
+   &:is(textarea){min-height:108px!important;resize:vertical}
   }
  }
  #guildCharacterOptions > button, select:not([multiple],[size]) option {
@@ -2599,10 +2608,7 @@ body > .member-access {width:min(90vw,460px);margin:auto;padding:clamp(48px,8vw,
  body > :is(.chronicle-article,.member-access,.public-planner) + footer > span {flex-basis:100%;order:-1}
  body > :is(.chronicle-article,.member-access,.public-planner) + footer:has(a[href="/terms"]){gap:10px 16px}
 }
-body > main.public-planner {width:var(--page-width);max-width:1440px;flex:1 0 auto;padding:clamp(24px,4vw,60px) 0;margin:auto}
-.public-planner .planner-header {margin:0 0 24px;padding-bottom:24px;border-bottom:1px solid var(--line)}
-.public-planner .planner-header h1 {font:200 clamp(40px,5vw,74px)/1.1 var(--site-font);letter-spacing:-.055em;margin:12px 0}
-.public-planner h1 :is(strong,span){font-weight:700;color:var(--accent)}
+body > main.public-planner {width:var(--page-width);max-width:1440px;flex:1 0 auto;padding:0 0 48px;margin:auto}
 .public-planner .plan-actions {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 24px}
 .public-planner .plan-actions :is(button,input,select),.public-logout button {font:600 14px var(--site-font);border-radius:6px;padding:10px 14px;border:1px solid var(--line);background:var(--field);color:var(--ink);margin:0;width:auto;max-width:100%;min-height:42px;cursor:pointer}
 .public-planner .plan-actions select {max-width:min(100%,260px)}
@@ -2624,37 +2630,29 @@ body > main.public-planner {width:var(--page-width);max-width:1440px;flex:1 0 au
 .tool-menu>div{position:absolute;top:calc(100% + 6px);right:0;background:var(--container);border:1px solid var(--line);border-radius:10px;padding:6px;width:214px;box-shadow:0 16px 50px #0003}
 .site-header nav .tool-menu>div a{display:block;padding:12px 14px;font:550 14px var(--site-font);color:var(--ink);border-radius:5px}
 .site-header nav .tool-menu>div a:hover,.site-header nav .tool-menu>div a:focus-visible{background:var(--hover);color:var(--accent)}
-.public-planner #character-talents .character-talent-tree,.lookup-card{background:var(--container);border:1px solid var(--line);border-radius:8px;padding:20px}
-.public-planner #character-talents .character-talent-tree h4,.lookup-gear>div{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+.public-planner #character-talents .character-talent-tree{background:var(--container);border:1px solid var(--line);border-radius:8px;padding:20px}
+.public-planner #character-talents .character-talent-tree h4{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
 .public-planner #character-talents .character-talent-points,.public-planner #points,.public-planner #refund[aria-pressed=true]{color:var(--accent)}
 .public-planner #refund[aria-pressed=true]{border-color:var(--accent)}
 .public-planner #talentDetail{min-height:4em;margin-bottom:16px;color:var(--muted)}
 .public-planner #character-talents{display:block;padding:0;background:none}
-.lookup-gear{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px}
-.lookup-gear>div{padding:14px 0;font-size:14px}
-.lookup-gear small{color:var(--muted);min-width:65px}
-.lookup-gear span{margin-left:auto;color:var(--accent)}
-.lookup-card h3{margin:32px 0 12px}
 @media(max-width:760px){
  .tool-menu,.tool-menu>div{width:100%}
  .tool-menu>div{position:static;box-shadow:none}
  .tool-menu>button{padding:12px;justify-content:space-between}
- .lookup-gear{grid-template-columns:1fr}
+
 }
 #public-tool-links[hidden],.plan-actions [hidden]{display:none!important}
 #public-tool-links{z-index:99;text-align:left;background:var(--container)}
 #public-tool-links a{display:flex;align-items:center;gap:12px;white-space:nowrap;font:550 14px/1.5 var(--site-font);padding:11px 12px}
 #public-tool-links a::before{content:"";width:5px;height:5px;background:var(--accent);opacity:.65}
 .tool-menu>button:is(:hover,[aria-expanded=true]){color:var(--accent)}
-body>.public-planner .planner-header{background:radial-gradient(ellipse 50% 105% at 75% 125%,#ffb31c20,transparent);padding:12px 0 32px}
-.public-planner .planner-header p:not(.eyebrow){color:var(--muted);font-size:15px}
 .public-planner .plan-actions input,.public-planner .plan-actions select{min-width:0}
 .public-planner .plan-actions button:hover{border-color:var(--accent)}
 .public-planner .plan-actions input{cursor:text}
 .public-planner #planStatus{margin-left:auto}
 .public-planner .character-talent-node img{min-width:0;min-height:0;font-size:9px}
 .public-planner #character-talents .character-talent-node{height:auto;aspect-ratio:1}
-.public-planner .lookup-gear strong{flex:1}
 .public-planner .plan-actions input[type=search]{flex:1;max-width:540px}
 @media(max-width:760px){.public-planner .plan-actions input[type=search]{flex-basis:100%}.public-planner .plan-actions:not(form) :is(select,input){width:100%}}
 .public-planner #character-talents .character-talent-trees{background:transparent;border:none;overflow:visible}
@@ -2664,3 +2662,36 @@ body>.public-planner .planner-header{background:radial-gradient(ellipse 50% 105%
  .public-planner .planner-page .layout>.planner-settings{order:2}
  .public-planner .planner-page .planner-toolbar{flex-wrap:wrap;gap:4px}
 }
+
+/* Shared public tools use the Soft Reserves masthead and inset field captions. */
+body:has(> .public-planner) {overflow-x:clip}
+body .public-planner .tool-heading {
+ margin:0 calc((var(--page-width) - 100vw)/2) clamp(24px,3vw,44px);
+ padding:clamp(32px,4vw,64px) calc((100vw - var(--page-width))/2);
+ border-bottom:1px solid var(--line);border-radius:0;
+}
+.public-planner .tool-heading small {
+ display:flex;align-items:center;gap:12px;margin:0;font:400 12px/1.5 var(--mono);
+ letter-spacing:.09em;text-transform:uppercase;color:var(--muted)
+}
+.public-planner .tool-heading small::before {content:"";width:6px;height:6px;background:#ffb21e}
+body .public-planner .tool-heading h1 {font:200 clamp(40px,5.4vw,80px)/1.1 var(--site-font);letter-spacing:-.045em;margin:14px 0 0;color:var(--ink)}
+body .public-planner .tool-heading h1 strong {font-weight:700;color:inherit}
+.public-planner .tool-hint {font-size:14px;color:var(--muted);margin:0 0 20px}
+.public-planner .plan-actions>label {flex:0 1 210px;margin:0;box-sizing:border-box}
+.public-planner .plan-actions>button {min-height:52px}
+.public-planner .lookup-search form>label {flex:1 1 240px;max-width:540px}
+.public-planner .lookup-search form>button {flex:0 0 auto}
+body.guild-app.public-sheet > main.lookup-page {width:100%;max-width:none;margin:0;padding:0}
+body.guild-app.public-sheet > main.lookup-page > .lookup-search {display:block!important;width:var(--page-width);margin:20px auto}
+body.guild-app.public-sheet .lookup-search form {margin:0}
+body.guild-app.public-sheet > main.lookup-page > .lookup-builder {display:block!important;width:var(--page-width);margin:-6px auto 20px;font-size:13px;color:var(--accent)}
+body.guild-app.public-sheet > main.lookup-page > #raidPanel {display:block!important;min-height:0;height:auto;margin:0;width:100%;padding:0}
+body.guild-app.public-sheet #raidPanel > .raid-content {width:100%;min-height:0;height:auto;overflow:visible;margin:0;box-sizing:border-box}
+#sr .character-input>label:has(>input){flex:1}
+@media(max-width:760px){.public-planner .plan-actions>label{flex:1 1 42%}}
+
+#sr .filters label:has(>select) {flex:0 1 170px;grid-column:auto}
+#sr .filters label>select {max-width:100%}
+#sr .filters label:has(>input) {flex:1 1 200px}
+@media(max-width:620px){#sr .filters label:has(>select){flex:1 1 130px}}

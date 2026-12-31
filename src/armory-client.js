@@ -351,7 +351,7 @@ export function renderDetailedStats(character,spec) {
   return sheet;
 }
 
-export function renderJourney(character,spec,points,build,region,ornament,load) {
+export function renderJourney(character,spec,points,build,region,ornament,load,showHistory=true) {
   const root = raidElement('section',null,'character-journey');
   root.setAttribute('aria-label','Journey');
   const bold = text=>raidElement('strong',text);
@@ -386,7 +386,7 @@ export function renderJourney(character,spec,points,build,region,ornament,load) 
   const records=(character.journey ?? []).filter(row=>row.gear?.length);
   const first=records[0], last=records.at(-1);
   const history=raidElement('section',null,'journey-history');
-  root.append(history);
+  if(showHistory)root.append(history);
   if(records.length<2) {
     history.append(heading('History',''),raidElement('p','Gear changes will appear after two recorded equipment snapshots.'));
   } else {
@@ -568,8 +568,8 @@ export function renderCharacterTalents(character) {
   return panel;
 }
 
-export function openCharacterSheet(player, event, organizer, {target,onClose} = {}) {
-  if (!target && location.pathname !== '/character') {
+export function openCharacterSheet(player, event, organizer, {target,onClose,publicProfile} = {}) {
+  if (!target && !publicProfile && location.pathname !== '/character') {
     const params = new URLSearchParams({character:player.character});
     if (player.armorySlug) params.set('name',player.armorySlug);
     if (player.class_name) params.set('class',player.class_name);
@@ -579,7 +579,9 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
     location.href = '/character?'+params;
     return;
   }
-  const profileRequest=path=>armoryRequest(path+'&region='+encodeURIComponent(player.region||'us'));
+  const profileRequest=path=>publicProfile
+    ? Promise.resolve({character:publicProfile,lifetime:publicProfile.lifetime,reputations:publicProfile.reputations})
+    : armoryRequest(path+'&region='+encodeURIComponent(player.region||'us'));
   if (!target) {document.body.classList.add('character-page-active');document.title = player.character+' · Solstice';}
   (target || document).querySelector('.character-page-root')?.remove();
   const dialog = raidElement('section',null,'character-page-root');
@@ -734,12 +736,12 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   reputationPanel.tabIndex = 0;
   for (const panel of [statisticsPanel,achievementsPanel,lifetimePanel,reputationPanel]) panel.append(raidElement('p','Loading character data…'));
   const sections = [['Gear',content,'Equipped items'],['Talents',talents,'Spec builds'],['Professions',professions,'Skills & trades'],['Reputation',reputationPanel,'Faction standings'],['Achievements',achievementsPanel,'Earned & in progress'],['Activity',lifetimePanel,'Statistics & boss kills'],['Raid Readiness',review,'Character checks']];
-  const panels = sections.map(([label,panel])=>{
+  const panels = (publicProfile ? sections.slice(0,2) : sections).map(([label,panel])=>{
     const section = raidElement('section',null,'character-page-section');
     section.id = 'character-'+label.toLowerCase().replace(/ /g,'-');
     const cardHeader = raidElement('header',null,'character-section-header');
     cardHeader.append(raidElement('h2',label === 'Gear' ? 'Equipment' : label,'character-section-heading'));
-    if (label === 'Gear' && player.armorySlug) cardHeader.append(plannerLink);
+    if (!publicProfile && label === 'Gear' && player.armorySlug) cardHeader.append(plannerLink);
     if (label === 'Gear') {
       section.classList.add('character-equipment-section');
       const gearCard = raidElement('div',null,'character-equipment-card');
@@ -838,7 +840,8 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
   dialog.addEventListener('scroll',()=>{
     dialog.querySelector('.character-item-tooltip:popover-open')?.hidePopover();
   });
-  if(target) target.replaceChildren(dialog);
+  if(publicProfile) document.querySelector('#raidPanel > .raid-content').replaceChildren(dialog);
+  else if(target) target.replaceChildren(dialog);
   else {
   const main = document.querySelector('body > main');
   const siteShell = document.getElementById('raidPanel');
@@ -923,7 +926,7 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
       strip.append(row);
       const details = renderDetailedStats(character,spec);
       const loadActivity = () => profileRequest('?name='+encodeURIComponent(player.armorySlug)+'&section=lifetime');
-      dialog.append(strip,details,renderJourney(character,spec,points,build,player.region || 'us',details.querySelector('svg').cloneNode(true),loadActivity));
+      dialog.append(strip,details,renderJourney(character,spec,points,build,player.region || 'us',details.querySelector('svg').cloneNode(true),loadActivity,!publicProfile));
       const pair=raidElement('section',null,'character-skills');
       pair.setAttribute('aria-label','Professions and reputation');
       pair.append(raidElement('p','Progression'),raidElement('h2','Professions & reputation'),details.querySelector('svg').cloneNode(true));
@@ -992,6 +995,7 @@ export function openCharacterSheet(player, event, organizer, {target,onClose} = 
     showIdentity(className,character);
     freshnessText.textContent = character.lastLogin ? 'Last seen '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(character.lastLogin)) : '';
     if (character.level != null) setLevel(character.level,character.experience);
+    if(publicProfile)return;
     const gear = character.gear;
     const stats = raidElement('div',null,'raid-stats');
     raidStats(stats,[

@@ -124,7 +124,7 @@ export async function renderGuildSoftReserves(root,isCurrent) {
     });
     observer.observe(document.body,{childList:true,subtree:true});
     try {
-      const {mountReserves}=await import('/assets/soft-reserve.js?v=21');
+      const {mountReserves}=await import('/assets/soft-reserve.js?v=23');
       if(!isCurrent()||generation!==detailGeneration||controller.signal.aborted)return;
       detail.className='guild-sheet';
       detail.id='sr';

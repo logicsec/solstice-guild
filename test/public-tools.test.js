@@ -33,3 +33,13 @@ test('public character lookup needs a full name and displays only public armory 
   const html=await find('Astra+Everlight');
   assert.match(html,/Astra Everlight/);assert.match(html,/Test robe/);assert.doesNotMatch(html,/never-display/);
 });
+
+test('each public planner has one split-weight tool heading',async()=>{
+  const {publicPlanner}=await import('../src/public-planners.js');
+  for(const path of ['/gear-planner','/group-comp','/talent-builder','/character-lookup']){
+    const response=path==='/character-lookup'?await characterLookup({},new URL('https://solsticeguild.net'+path),null):publicPlanner(path,null);
+    const html=await response.text();
+    assert.equal(html.match(/<h1\b/g)?.length,1,path);
+    assert.match(html,/<header class="tool-heading"><small>World of Warcraft · Forever<\/small><h1>\w+ <strong>\w+<\/strong>/);
+  }
+});

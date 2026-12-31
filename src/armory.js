@@ -210,8 +210,9 @@ async function loadCharacter(env, slug, region = 'us', lookup=false) {
       return result.ok ? await result.json() : null;
     } catch { return null; }
   }
-  const [data, equipment, media, statistics, specializations, achievementSummary] = await Promise.all([
-    lookup?null:optional('/professions'), optional('/equipment'), lookup?null:optional('/character-media'), lookup?null:optional('/statistics'), optional('/specializations'), lookup?null:optional('/achievements'),
+  const [data, equipment, media, statistics, specializations, achievementSummary, lifetime, standings] = await Promise.all([
+    optional('/professions'), optional('/equipment'), optional('/character-media'), optional('/statistics'), optional('/specializations'), lookup?null:optional('/achievements'),
+    lookup?optional('/achievements/statistics'):null,lookup?optional('/reputations'):null,
   ]);
   const professions = parseProfessions(data);
   const renders = Array.isArray(media?.assets) ? media.assets : [];
@@ -251,6 +252,7 @@ async function loadCharacter(env, slug, region = 'us', lookup=false) {
     ['Offense',[['Attack power',statistics?.attack_power],['Spell power',statistics?.spell_power],['Spell crit',statistics?.spell_crit?.value],['Spell haste',statistics?.spell_haste?.value],['Mana regen',statistics?.mana_regen],['Spell penetration',statistics?.spell_penetration],['Defense',statistics?.defense?.effective ?? statistics?.defense]]],
   ].map(([group,values])=>[group,values.filter(([,value])=>Number.isFinite(value))]).filter(([,values])=>values.length);
   return {
+    ...(lookup?{lifetime:flattenLifetime(lifetime),reputations:sortedReputations(standings)}:{}),
     slug, name, level: profile.level ?? null,
     experience: Number.isSafeInteger(profile.experience) && profile.experience >= 0 ? profile.experience : null,
     lastLogin:Number.isFinite(profile.last_login_timestamp) ? profile.last_login_timestamp : null,

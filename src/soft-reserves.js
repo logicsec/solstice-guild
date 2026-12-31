@@ -75,7 +75,7 @@ export async function softReserves(request, env, url, session, api, id) {
   if (!api) {
     const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=25">' +
       '<main id="sr"><p role="status">Loading soft reserves…</p></main>' +
-      '<script type="module" src="/assets/soft-reserve.js?v=22"></script>';
+      '<script type="module" src="/assets/soft-reserve.js?v=23"></script>';
     return new Response(request.method === 'HEAD' ? null : shell('Soft Reserves', body, {session,next:url.pathname,showRealm:false}),
       {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
   }

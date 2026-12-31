@@ -1,3 +1,4 @@
+import {sheetUtilities} from './sheet-utilities.js';
 import {publicPlanner,personalPlans,characterLookup} from './public-planners.js';
 import {loginPage} from './login.js';
 import { wowheadNews } from './wowhead-news.js';
@@ -537,7 +538,7 @@ ${privacyScript}
 <section id="auctionPanel" class="board" aria-label="Market listings">
 <form id="searchForm" class="auction-toolbar" role="search" aria-label="Auction House search">
 <span class="market-tag">Listings</span>
-<input id="query" type="search" aria-label="Item name or ID" placeholder="Search by item name or ID" autocomplete="off">
+<label>Item name or ID<input id="query" type="search" aria-label="Item name or ID" placeholder="Search by item name or ID" autocomplete="off"></label>
 <details class="filters" id="auctionFilters"><summary id="auctionFilterSummary">Filter</summary><div class="auction-filter-menu">
 <fieldset><legend>Rarity</legend><div class="auction-rarities"><label><input type="checkbox" name="auctionQuality" value="POOR"><span style="color:#aaa">Poor</span></label><label><input type="checkbox" name="auctionQuality" value="COMMON"><span style="color:#fff">Common</span></label><label><input type="checkbox" name="auctionQuality" value="UNCOMMON"><span style="color:#83df71">Uncommon</span></label><label><input type="checkbox" name="auctionQuality" value="RARE"><span style="color:#7ba7df">Rare</span></label><label><input type="checkbox" name="auctionQuality" value="EPIC"><span style="color:#c49aef">Epic</span></label><label><input type="checkbox" name="auctionQuality" value="LEGENDARY"><span style="color:#ffad58">Legendary</span></label><label><input type="checkbox" name="auctionQuality" value="ARTIFACT"><span style="color:#ebcf94">Artifact</span></label><label><input type="checkbox" name="auctionQuality" value="HEIRLOOM"><span style="color:#83d8db">Heirloom</span></label></div></fieldset>
 <fieldset><legend>Required level</legend><div class="auction-level-range"><label>Min<input type="number" min="0" step="1" id="auctionMinLevel"></label><label>Max<input type="number" min="0" step="1" id="auctionMaxLevel"></label></div></fieldset>
@@ -619,7 +620,7 @@ ${privacyScript}
 <section class="profession-card profession-picker"><div id="professionGrid" class="profession-grid" role="group" aria-label="Crafting professions"></div></section>
 <section class="profession-card profession-recipes"><header class="tool-card-heading"><h2 id="recipeHeading">Blacksmithing recipes</h2><small>Net sale reflects the 5% Auction House fee.</small></header>
 <div class="toolbar profession-filters">
-<div class="search"><label for="craftQuery">Search recipes and materials</label><input id="craftQuery" type="search" placeholder="Recipe or material name"></div>
+<div class="search"><label for="craftQuery">Search recipes and materials<input id="craftQuery" type="search" placeholder="Recipe or material name"></label></div>
 <div><label for="craftSort">Sort by</label><select id="craftSort"><option value="profit">Profit</option><option value="cost">Cost</option><option value="name">Name</option><option value="skill">Skill</option></select></div>
 <label class="toggle"><input id="profitable" type="checkbox"> Profitable only</label><button id="refreshCraft">Refresh</button>
 </div>
@@ -1140,81 +1141,7 @@ function catalogIconUrl(reference) {
   return 'https://render.worldofwarcraft.com/' + match[1].toLowerCase() + '/icons/56/' + match[2].toLowerCase() + '.jpg';
 }
 
-const iconLookups = new Map();
-const iconQueue = [];
-let iconRequests = 0;
-
-function runIconQueue() {
-  while (iconRequests < 4 && iconQueue.length) {
-    const { id, resolve } = iconQueue.shift();
-    iconRequests++;
-    fetch('https://nether.wowhead.com/forever/tooltip/item/' + id, {
-      referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000),
-    }).then(async response => {
-      if (response.status === 404) return null;
-      if (!response.ok) throw new Error('Item icon unavailable');
-      const { icon } = await response.json();
-      return typeof icon === 'string' && /^[a-z0-9_]+$/i.test(icon)
-        ? 'https://wow.zamimg.com/images/wow/icons/medium/' + icon.toLowerCase() + '.jpg' : null;
-    }).then(resolve, () => {
-      iconLookups.delete(id);
-      resolve(null);
-    }).finally(() => {
-      iconRequests--;
-      runIconQueue();
-    });
-  }
-}
-
-function lookupItemIcon(id) {
-  if (!iconLookups.has(id)) {
-    const pending = new Promise(resolve => iconQueue.push({ id, resolve }));
-    iconLookups.set(id, pending);
-    runIconQueue();
-  }
-  return iconLookups.get(id);
-}
-
-const observedIcons = new WeakMap();
-const iconObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
-  for (const entry of entries) {
-    if (!entry.isIntersecting) continue;
-    iconObserver.unobserve(entry.target);
-    const load = observedIcons.get(entry.target);
-    observedIcons.delete(entry.target);
-    if (entry.target.isConnected) load?.();
-  }
-}, { rootMargin: '80px' }) : null;
-
-function setItemIcon(tile, itemId) {
-  const id = Number(itemId);
-  if (!Number.isSafeInteger(id) || id <= 0) return;
-  function loadImage(source, onError) {
-    if (!source) return;
-    const image = document.createElement('img');
-    image.alt = '';
-    image.decoding = 'async';
-    image.referrerPolicy = 'no-referrer';
-    image.addEventListener('load', () => tile.replaceChildren(image), { once: true });
-    if (onError) image.addEventListener('error', onError, { once: true });
-    image.src = source;
-  }
-  function fallback() {
-    lookupItemIcon(id).then(source => {
-      if (tile.isConnected) loadImage(source);
-    });
-  }
-  const load = () => {
-    const primary = itemIcons.get(id);
-    if (primary) loadImage(primary, fallback);
-    else fallback();
-  };
-  if (iconObserver) {
-    observedIcons.set(tile, load);
-    iconObserver.observe(tile);
-  } else load();
-}
-
+${sheetUtilities}
 function itemLabel(id, name, quality) {
   const validId = Number.isSafeInteger(Number(id)) && Number(id) > 0;
   const label = document.createElement(validId ? 'a' : 'span');
@@ -1231,11 +1158,6 @@ function itemLabel(id, name, quality) {
   setItemIcon(frame, id);
   label.append(frame, name);
   return label;
-}
-
-const qualityColors = { POOR:'var(--theme-secondary-color)', COMMON:'var(--theme-light-text-emphasis)', UNCOMMON:'var(--theme-success-text-emphasis)', RARE:'var(--item-rare,#7ba7df)', EPIC:'var(--theme-purple-text-emphasis)', LEGENDARY:'var(--theme-warning-text-emphasis)', ARTIFACT:'var(--theme-warning-text-emphasis)', HEIRLOOM:'var(--theme-info-text-emphasis)' };
-function rarityColor(id, quality) {
-  return qualityColors[String(itemQualities.get(Number(id)) ?? quality).toUpperCase()] || 'var(--ink)';
 }
 
 const label = id => names.get(id) || 'Item #' + id;
@@ -1768,14 +1690,6 @@ function raidReset(view, id) {
   characterForm.hidden = true;
   raidForm.hidden = true;
   byId('raidDetail').hidden = true;
-}
-function raidStats(target, values) {
-  target.replaceChildren();
-  for (const [name, value] of values) {
-    const box = raidElement('div');
-    box.append(raidElement('small', name), raidElement('strong', value));
-    target.append(box);
-  }
 }
 function accentPageTitle(heading) {
   const title = heading.textContent;

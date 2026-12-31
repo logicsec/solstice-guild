@@ -32,6 +32,8 @@ test('Battle.net checks state, US Forever ownership and guild membership before 
     const start=await send('/auth/battlenet?next=%2Fgear-planner');
     const auth=new URL(start.headers.get('location'));
     assert.equal(auth.origin,'https://oauth.battle.net');
+    assert.equal(auth.searchParams.get('redirect_uri'),origin+'/auth/battlenet/callback');
+    assert.equal(auth.searchParams.get('response_type'),'code');
     assert.equal(auth.searchParams.get('scope'),'openid wow.profile');
     const cookie=start.headers.get('set-cookie').split(';')[0];
     const state=bad?'bad':auth.searchParams.get('state');

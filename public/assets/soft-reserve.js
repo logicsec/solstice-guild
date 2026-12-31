@@ -71,14 +71,14 @@ function sheetList(raids, sheets) {
   return `<section class="panel" aria-labelledby="sr-sheets-heading">
     <div class="line"><h2 id="sr-sheets-heading">My sheets</h2><span id="sr-sheet-count" role="status"></span></div>
     <div class="filters sheet-filters">
-      <label>${icon('search')}<input type="search" id="sr-sheet-query" aria-label="Search my sheets" placeholder="Search name, raid, date or status"></label>
-      <select id="sr-sheet-raid" aria-label="Filter sheets by raid">
+      <label>Search sheets<input type="search" id="sr-sheet-query" aria-label="Search my sheets" placeholder="Search name, raid, date or status"></label>
+      <label>Raid<select id="sr-sheet-raid" aria-label="Filter sheets by raid">
         <option value="">All raids</option>
         ${Object.entries(raids).map(([key,raid])=>`<option value="${escape(key)}">${escape(raid.name)}</option>`).join('')}
-      </select>
-      <select id="sr-sheet-state" aria-label="Filter sheets by status">
+      </select></label>
+      <label>Status<select id="sr-sheet-state" aria-label="Filter sheets by status">
         <option value="">All statuses</option><option value="draft">Draft</option><option value="open">Open</option><option value="locked">Locked</option>
-      </select>
+      </select></label>
       <button type="button" id="sr-sheet-reset">${icon('refresh')}Reset</button>
     </div>
     ${sheets.map(s=>`<a class="sheet-row" href="/soft-reserve/${s.id}">
@@ -188,7 +188,7 @@ function organizer() {
     <details><summary>Import Gargul awards</summary>
       <p>Use /gl export and choose That’s My BIS or JSON. Select this raid’s date, then upload or paste the export. Awards stay private.</p>
       <input type="file" id="sr-file" aria-label="Gargul export" accept=".csv,.txt,.tsv,.json">
-      <textarea id="sr-export" rows="4" maxlength="100000" aria-label="Gargul awards" placeholder="dateTime,character,itemID,offspec,id"></textarea>
+      <label>Gargul awards<textarea id="sr-export" rows="4" maxlength="100000" aria-label="Gargul awards" placeholder="dateTime,character,itemID,offspec,id"></textarea></label>
       <button id="sr-preview">Preview awards</button><div id="sr-preview-list"></div>
     </details>
     <details id="sr-awards-details"><summary>Received loot</summary>
@@ -345,10 +345,10 @@ function characterField() {
     ${guild.characters.map(c=>`<option value="${escape(c.name)}" ${c.slug===guild.slug?'selected':''}>${escape(c.name)}</option>`).join('')}
     </select></label>`;
   return `<div class="character-search">
-    <label for="sr-name">Character name</label>
+
     <div class="character-input">
-      <input id="sr-name" type="search" maxlength="61" autocomplete="off" spellcheck="false" placeholder="First Last"
-        aria-describedby="sr-match" value="${mine?escape(displayName(mine)):''}" ${mine?.className?'readonly':''}>
+      <label>Character name<input id="sr-name" type="search" maxlength="61" autocomplete="off" spellcheck="false" placeholder="First Last"
+        aria-describedby="sr-match" value="${mine?escape(displayName(mine)):''}" ${mine?.className?'readonly':''}></label>
       ${mine?.className?'':`<button id="sr-lookup" type="button" aria-label="Search Armory">${icon('search')}Search</button>`}
     </div>
     <div id="sr-matches" hidden></div>
@@ -468,8 +468,8 @@ async function discardChanges() {
 }
 
 function bossFilter(id, label) {
-  return `<select id="${id}" aria-label="${escape(label)}"><option value="">All bosses</option>
-    ${raidBosses(sheet.items).map(boss=>`<option value="${escape(boss)}">${escape(boss)}</option>`).join('')}</select>`;
+  return `<label>Boss<select id="${id}" aria-label="${escape(label)}"><option value="">All bosses</option>
+    ${raidBosses(sheet.items).map(boss=>`<option value="${escape(boss)}">${escape(boss)}</option>`).join('')}</select></label>`;
 }
 
 function reservedItem(id) {
@@ -556,14 +556,14 @@ function renderSheet(data, editHard = false) {
     </div>`}
     <div class="workspace"><aside>${playerPanel()}${hardMode ? '' : organizer()}</aside>
     <div class="sr-content"><section class="catalog panel guild-sr-panel"><div class="line"><h2>${hardMode ? 'Choose hard reserves' : 'Raid loot'}</h2><span id="sr-results"></span></div>
-    <div class="filters loot-filters guild-sr-filters"><label>${icon('search')}<input type="search" id="sr-query" aria-label="Search raid loot" placeholder="Find loot, stats or players"></label>
-    <select id="sr-filter" aria-label="Filter raid loot"><option value="all">All items</option><option value="hard">Hard reserves</option>
+    <div class="filters loot-filters guild-sr-filters"><label>Search loot<input type="search" id="sr-query" aria-label="Search raid loot" placeholder="Find loot, stats or players"></label>
+    <label>Loot<select id="sr-filter" aria-label="Filter raid loot"><option value="all">All items</option><option value="hard">Hard reserves</option>
       ${sheet.catalog==='atlasloot' ? '<option value="tokens">Tier tokens</option>' : ''}
-      ${!draft && !concealed ? '<option value="taken">Reserved</option><option value="contested">Contested</option><option value="free">Unreserved</option>' : ''}</select>${bossFilter('sr-boss','Filter raid loot by boss')}</div>
+      ${!draft && !concealed ? '<option value="taken">Reserved</option><option value="contested">Contested</option><option value="free">Unreserved</option>' : ''}</select></label>${bossFilter('sr-boss','Filter raid loot by boss')}</div>
     <div id="sr-list"></div>
     <p class="loot-source">${sheet.catalog==='atlasloot' ? 'AtlasLoot Forever Edition + WoWSims Forever' : 'Original ForeverMyBIS list · Saved reserves preserved'}</p></section>
     ${hardMode ? '' : `<section class="roster-panel panel guild-sr-panel"><div class="line"><h2>Raiders</h2><div class="roster-summary"><span id="sr-raider-results"></span><button id="sr-refresh" aria-label="Refresh sheet">${icon('refresh')}</button></div></div>
-    <div class="filters roster-filters guild-sr-filters"><label>${icon('search')}<input type="search" id="sr-raider-query" aria-label="Search raiders or reserved items" placeholder="Search raider, item, class, spec or ID"></label>${bossFilter('sr-raider-boss','Filter raiders by boss')}</div>
+    <div class="filters roster-filters guild-sr-filters"><label>Search raiders<input type="search" id="sr-raider-query" aria-label="Search raiders or reserved items" placeholder="Search raider, item, class, spec or ID"></label>${bossFilter('sr-raider-boss','Filter raiders by boss')}</div>
     ${concealed ? '<p class="roster-hint">Hidden picks cannot match item or boss filters until the sheet is locked.</p>' : ''}
     <div id="sr-roster"></div>
     <div class="sr-totals-bar">
