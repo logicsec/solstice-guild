@@ -1,4 +1,4 @@
-import {planControls} from './public-plans.js';
+import {planControls} from './public-plans.js?v=2';
 
 export function validRanks(trees,ranks){
   const nodes=trees.flatMap(tree=>tree[3]);
@@ -28,6 +28,7 @@ export function builder(layout){
     detail.textContent=name+' · '+value+'/'+max+' · '+prefix+' — '+(descriptions[Math.min(value,max-1)]||'');
   }
   function draw(){
+    el('planStatus').replaceChildren();
     const total=ranks.reduce((a,b)=>a+b,0);
     el('points').textContent=total+' / 51 points · '+(51-total)+' available';
     let i=0;
@@ -51,11 +52,15 @@ export function builder(layout){
     const className=plan?plan.className:'Priest';
     if(!Object.hasOwn(layout,className))throw Error('Unknown class');
     const data=layout[className];
+    if(typeof plan?.digits==='string'){
+      const count=data.reduce((n,tree)=>n+tree[3].length,0);
+      plan={className,ranks:Array.from(plan.digits.padEnd(count,'0'),Number)};
+    }
     if(plan&&!validRanks(data,plan.ranks))throw Error('Invalid allocation');
     select.value=className;trees=data;nodes=trees.flatMap(tree=>tree[3]);
     ranks=plan?plan.ranks.slice():nodes.map(()=>0);
     buttons=[];totals=[];list.replaceChildren();
-    detail.textContent='Choose a talent to see its effects.';
+    detail.textContent='Click to add points. Right-click or select Remove to refund them.';
     for(const [name,,,tree] of trees){
       const card=document.createElement('section');card.className='character-talent-tree';
       const title=document.createElement('h4'),total=document.createElement('span');
@@ -91,5 +96,5 @@ export function builder(layout){
   };
   refund.onclick=()=>refund.setAttribute('aria-pressed',String(refund.getAttribute('aria-pressed')!=='true'));
   el('resetRanks').onclick=()=>{ranks.fill(0);draw();detail.textContent='All points refunded.';};
-  planControls('talent',()=>({className:select.value,ranks:ranks.slice()}),open);
+  planControls('talent',()=>({className:select.value,ranks:ranks.slice()}),open,{shareOnly:true});
 }

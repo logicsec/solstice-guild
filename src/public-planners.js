@@ -56,13 +56,13 @@ export function publicPlanner(path,account){
   </div>`;
   const copyLink=`<button id="sharePlan"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l2-2"/></svg>Copy link</button>`;
   const content=talent?`
-    <p class="tool-hint">Click to add points. Right-click or select Remove to refund them.</p>
-    ${bar}<div id="character-talents" class="guild-app">
-    <div class="plan-actions"><label>Class<select id="talentClass" aria-label="Class">${Object.keys(foreverTalentLayout).map(c=>'<option>'+c+'</option>') .join('')}</select></label>
-    <button id="refund" aria-pressed="false">Remove</button><button id="resetRanks">Reset points</button><strong id="points"></strong></div>
+    <div id="character-talents" class="guild-app">
+    <div class="plan-actions talent-actions"><label>Class<select id="talentClass" aria-label="Class">${Object.keys(foreverTalentLayout).map(c=>'<option>'+c+'</option>') .join('')}</select></label>
+    <strong id="points"></strong><button id="refund" aria-pressed="false">Remove</button><button id="resetRanks">Reset points</button>${copyLink}</div>
+    <div id="planStatus" role="status"></div>
     <p id="talentDetail" aria-live="polite">Choose a talent to see its effects.</p>
     <div class="character-talent-trees"></div></div><a href="https://theforeverera.com/en/talents/">Talent data from The Forever Era</a>
-    <script type="module">import {builder} from '/assets/talent-builder.js';builder(${JSON.stringify(foreverTalentLayout).replaceAll('<','\\u003c')});</script>`:gear?gearPlannerPage(null,bar):`
+    <script type="module">import {builder} from '/assets/talent-builder.js?v=2';builder(${JSON.stringify(foreverTalentLayout).replaceAll('<','\\u003c')});</script>`:gear?gearPlannerPage(null,bar):`
     <p class="tool-hint">Choose a specialization, then place it in a group or use Auto-Optimize.</p>
     <div id="planStatus" role="status"></div>
     <div class="guild-app">${copyLink}<div id="raidList"></div></div>

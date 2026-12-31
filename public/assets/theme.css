@@ -2634,7 +2634,17 @@ body > main.public-planner {width:var(--page-width);max-width:1440px;flex:1 0 au
 .public-planner #character-talents .character-talent-tree h4{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
 .public-planner #character-talents .character-talent-points,.public-planner #points,.public-planner #refund[aria-pressed=true]{color:var(--accent)}
 .public-planner #refund[aria-pressed=true]{border-color:var(--accent)}
-.public-planner #talentDetail{min-height:4em;margin-bottom:16px;color:var(--muted)}
+.public-planner .talent-actions {margin-bottom:14px}
+.public-planner .talent-actions #points {margin-inline:10px auto;font-size:14px}
+.public-planner .talent-actions #sharePlan {display:flex;align-items:center;justify-content:center;gap:9px;background:var(--accent);color:var(--surface);padding-inline:20px}
+.public-planner #character-talents #planStatus:not(:empty){margin-bottom:10px}
+.public-planner #character-talents #planStatus input{width:100%;padding:10px}
+.public-planner #talentDetail{min-height:3em;margin:0 0 12px;color:var(--muted);font:400 14px/1.5 var(--site-font)}
+@media(max-width:900px){
+ .public-planner .talent-actions #points{flex:1 1 42%;margin:0;text-align:right}
+ .public-planner .talent-actions>button{flex:1 1 auto;padding-inline:8px;font-size:13px}
+ .public-planner .talent-actions #sharePlan{padding-inline:10px}
+}
 .public-planner #character-talents{display:block;padding:0;background:none}
 @media(max-width:760px){
  .tool-menu,.tool-menu>div{width:100%}
