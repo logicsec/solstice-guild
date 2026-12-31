@@ -872,9 +872,6 @@ body :is(button,input[type="submit"],input[type="button"],input[type="reset"],.b
 
 /* Keep the legal links visible while leaving the guild navigation accessible. */
 body > footer:has(a[href="/terms"]), .guild-app #guildTermsFooter {
-  position: fixed;
-  inset: auto 0 0;
-  z-index: 20;
   box-sizing: border-box;
   margin: 0;
   padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
@@ -883,22 +880,46 @@ body > footer:has(a[href="/terms"]), .guild-app #guildTermsFooter {
   justify-content: center;
   flex-wrap: wrap;
   gap: 6px clamp(12px, 3vw, 48px);
-  max-height: 35dvh;
-  overflow-y: auto;
   background: var(--theme-secondary-bg, #21222b);
   border-top: 1px solid var(--theme-border-color, #343540);
 }
 @media (min-width: 901px) {
+  body > footer:has(a[href="/terms"]), .guild-app #guildTermsFooter {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    max-height: 35dvh;
+    overflow-y: auto;
+  }
   .guild-app #guildTermsFooter { inset-inline-start: var(--guild-sidebar-width); }
+  body:has(> footer a[href="/terms"])::after,
+  .guild-app .raid-content:has(> #guildTermsFooter)::after {
+    content: "";
+    display: block;
+    flex: none;
+    height: var(--legal-footer-height, 64px);
+  }
+  html:has(footer a[href="/terms"]) { scroll-padding-bottom: var(--legal-footer-height, 64px); }
 }
-body:has(> footer a[href="/terms"])::after,
-.guild-app .raid-content:has(> #guildTermsFooter)::after {
-  content: "";
-  display: block;
-  flex: none;
-  height: var(--legal-footer-height, 64px);
+@media (max-width: 900px) {
+  body:has(> footer a[href="/terms"]) { min-height: 100dvh; height: auto; }
+  body:has(> footer a[href="/terms"]),
+  .guild-app #raidPanel > .raid-content:has(> #guildTermsFooter) {
+    display: flex;
+    flex-direction: column;
+  }
+  body > footer:has(a[href="/terms"]), .guild-app #guildTermsFooter {
+    position: static;
+    flex: none;
+    margin-top: auto;
+  }
+  .guild-app #raidPanel > .raid-content:has(> #guildTermsFooter) {
+    min-height: calc(100dvh - 64px);
+    padding-bottom: 0;
+    box-sizing: border-box;
+  }
+  .guild-app #raidPanel > .raid-content > #guildTermsFooter { display: flex !important; }
 }
-html:has(footer a[href="/terms"]) { scroll-padding-bottom: var(--legal-footer-height, 64px); }
 body.character-page-active #raidPanel > .raid-content > #guildTermsFooter { display: flex !important; }
 
 /* Guild Hall reserve history uses the existing muted Solstice theme. */
@@ -2582,7 +2603,7 @@ html[data-bs-theme=dark] .guild-app {
  }
 }
 
-/* Reserve the measured footer height above, including wrapped links and safe areas. */
+/* Desktop reserves the measured footer height. Mobile keeps links in document flow. */
 body:has(> .chronicle-article, > .member-access, > .public-planner) {display:flex;flex-direction:column;min-height:100dvh;height:auto}
 body > footer:has(a[href="/terms"]), body.guild-app #guildTermsFooter {
  padding-block:24px calc(24px + env(safe-area-inset-bottom));gap:14px 24px;
