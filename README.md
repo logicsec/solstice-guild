@@ -120,3 +120,9 @@ all AtlasLoot tier redemption IDs and prefer AtlasLoot for shared entries.
 An unavailable feed retains its last valid data while the other can advance.
 The cache stores both inputs, including WoWSims changes at the same AtlasLoot
 version. Removed supplements stay available to protect existing reservations.
+
+### Recruitment
+
+Guild Hall → Recruitment manages the public homepage widget. Set RECRUITMENT_ADMIN_DISCORD_IDS to a comma-separated list of Discord user IDs. When unset or blank, the site uses CMS_ADMIN_DISCORD_IDS. A configured recruitment list replaces that fallback. Team permissions do not grant site-wide recruitment access.
+
+Migration 0042 starts empty. Only open positions appear on the homepage, ordered by priority. Closing the last one hides the entire section. An optional Discord invite or channel link is public whenever the section is visible.

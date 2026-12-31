@@ -1,0 +1,23 @@
+.hiring{width:var(--home-width);margin:32px auto 0;padding:clamp(18px,2vw,30px);border:1px solid var(--line);border-radius:6px}
+.hiring .journal-top h2{font-size:24px}
+.hiring ul{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px 28px}
+.hiring li,.recruit-bar,.recruit-row,.position-actions,.recruit-settings{display:flex;gap:12px;align-items:center}
+.hiring li{border-top:1px solid var(--line);padding:14px 0 4px}
+.hiring .guild-symbol.forever-icon,.recruit-row .guild-symbol.forever-icon{width:34px;height:34px}
+.hiring li>span,.recruit-open,.recruit-bar a,.hiring a{color:var(--accent);font:12px var(--mono)}
+.hiring li>span,.recruit-bar a{margin-left:auto}
+.hiring small,.recruit-row small,.recruit-manager>small{display:block;color:var(--muted);font:13px/1.5 var(--site-font)}
+.recruit-manager{width:100%;padding:clamp(14px,2vw,28px)}
+.recruit-bar{flex-wrap:wrap;margin-bottom:16px}
+.recruit-manager .recruit-bar h3{margin:0}
+.recruit-manager .recruit-row{display:grid;grid-template-columns:auto 1fr auto auto;padding:16px 0;border-top:1px solid var(--line)}
+.recruit-manager label{display:grid;gap:8px;min-width:0;font-size:13px}
+.recruit-manager :is(input,select){width:100%;min-width:0;min-height:40px}
+.recruit-manager .position-form:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:14px;align-items:end;padding:18px 0;border-top:1px solid var(--line)}
+.recruit-settings{align-items:end;flex-wrap:wrap;padding-top:20px;border-top:1px solid var(--line);margin-bottom:8px}
+.recruit-settings label{flex:1 1 245px}
+.recruit-manager [role=status]:not(:empty){margin:14px 0;color:var(--ink)}
+#recruitmentNav[hidden]{display:none!important}
+@media(max-width:760px){.recruit-manager .recruit-row{grid-template-columns:auto 1fr auto}.position-actions{grid-column:1/-1;flex-wrap:wrap}.recruit-bar h3{width:100%}.recruit-bar a{margin:0 auto 0 0}.hiring li>span{max-width:9ch;text-align:right}}
+.recruit-manager:has(.position-form:not([hidden])) .recruit-bar button{display:none!important}
+.guild-app #raidPanel #raidList .recruit-manager select{padding-right:32px}

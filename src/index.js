@@ -1,3 +1,6 @@
+import { wowheadNews } from './wowhead-news.js';
+import { canRecruit, recruitmentApi, recruitmentRoles } from './recruitment.js';
+import { renderRecruitment } from './recruitment-client.js';
 import { softReserves } from './soft-reserves.js';
 import { guildSoftReserves } from './guild-soft-reserves.js';
 import { renderGuildSoftReserves } from './guild-soft-reserves-client.js';
@@ -522,7 +525,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 ${privacyScript}
-<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-3"><link rel="stylesheet" href="/assets/theme.css?v=ca2e7921e1c32d2e" onerror="this.onerror=null;this.href='/assets/theme.css?v=ca2e7921e1c32d2e&amp;retry='+Date.now()"><link rel="stylesheet" href="/assets/soft-reserve.css?v=25"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-3"><link rel="stylesheet" href="/assets/theme.css?v=ca2e7921e1c32d2e" onerror="this.onerror=null;this.href='/assets/theme.css?v=ca2e7921e1c32d2e&amp;retry='+Date.now()"><link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/soft-reserve.css?v=25"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
@@ -637,6 +640,7 @@ ${privacyScript}
 <button data-raid-view="guildDashboard" title="Overview" aria-label="Overview"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#layout-dashboard"></use></svg>Overview</button>
 <button data-raid-view="calendar" title="Events" aria-label="Events"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#calendar-event"></use></svg>Events</button>
 <button data-raid-view="characters" title="My characters" aria-label="My characters"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#user-circle"></use></svg>My characters</button>
+<button hidden id="recruitmentNav" data-raid-view="recruitment" title="Recruitment" aria-label="Recruitment"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#users"></use></svg>Recruitment</button>
 <div class="nav-caption">Raiding</div>
 <button data-raid-view="raiding" title="Raid teams" aria-label="Raid teams"><svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#swords"></use></svg>Raid teams<svg class="tabler-icon raid-team-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-3#chevron-down"></use></svg></button>
 <div id="raidTeamNavigation" role="group" aria-label="Raid team navigation" hidden></div>
@@ -1711,8 +1715,8 @@ function raidError(error) {
 }
 function raidReset(view, id) {
   document.body.classList.toggle('guild-sr-active',view === 'softReserves');
-  document.body.classList.toggle('characters-active',view === 'characters');
-  document.querySelector('#sharedRaidContent > .raid-heading .eyebrow').textContent=view==='characters'?'Guild profile':view==='softReserves'?'Guild Hall':'Alliance Guild';
+  document.body.classList.toggle('characters-active',view === 'characters' || view === 'recruitment');
+  document.querySelector('#sharedRaidContent > .raid-heading .eyebrow').textContent=view==='characters'?'Guild profile':['softReserves','recruitment'].includes(view)?'Guild Hall':'Alliance Guild';
   document.body.classList.toggle('guild-calendar-active',view === 'calendar');
   document.body.classList.toggle('guild-dashboard-active',view === 'guildDashboard');
   document.body.classList.toggle('raid-teams-active',view === 'raiding');
@@ -1732,7 +1736,7 @@ function raidReset(view, id) {
   }
   for (const node of document.querySelectorAll('[data-raid-tab]')) node.setAttribute('aria-current',String(node.dataset.raidTab === view));
   byId('raidDashboardControls').hidden = !dashboard;
-  byId('raidTitle').textContent = dashboard ? 'Raid Dashboard' : { raiding:'Raiding', groupPlanner:'Group Planner', signups:'My sign-ups', characters:'My characters', guildDashboard:'Overview', guildChat:'Guild Chat', softReserves:'Soft Reserves', craftingDirectory:'Crafting Directory', calendar:'Events', discover:'Find a raid', manage:'Manage raids', new:'New Raid', detail:'Raid details' }[view];
+  byId('raidTitle').textContent = dashboard ? 'Raid Dashboard' : { raiding:'Raiding', groupPlanner:'Group Planner', signups:'My sign-ups', characters:'My characters', recruitment:'Recruitment', guildDashboard:'Overview', guildChat:'Guild Chat', softReserves:'Soft Reserves', craftingDirectory:'Crafting Directory', calendar:'Events', discover:'Find a raid', manage:'Manage raids', new:'New Raid', detail:'Raid details' }[view];
   if (view === 'calendar') byId('raidTitle').replaceChildren(document.createTextNode('Guild '),raidElement('strong','events'));
   else accentPageTitle(byId('raidTitle'));
   byId('hallLocation').textContent = byId('raidTitle').textContent;
@@ -1740,6 +1744,7 @@ function raidReset(view, id) {
   byId('raidMenuToggle').setAttribute('aria-label','Guild Hall menu, current view: ' + byId('raidTitle').textContent);
   byId('raidMenuToggle').setAttribute('aria-expanded','false');
   byId('raidSubtitle').textContent = dashboard ? 'Choose a working raid to see its readiness, roster, preparation, and loot.' : {
+    recruitment:'Manage the positions shown on the public homepage.',
     characters:'Choose the character you use for raid sign-ups.',
     raiding:'Raid planning for Solstice.',
     guildDashboard:'See the guild’s class, role, and profession coverage.',
@@ -1750,7 +1755,7 @@ function raidReset(view, id) {
   }[view] ?? 'World of Warcraft: Forever · US Normal Alliance';
   byId('raidMessage').textContent = '';
   byId('raidSignIn').hidden = true;
-  const guildView = ['guildDashboard','guildChat','craftingDirectory','softReserves'].includes(view);
+  const guildView = ['recruitment','guildDashboard','guildChat','craftingDirectory','softReserves'].includes(view);
   const createButton = byId('newRaid');
   createButton.hidden = view === 'new' || view === 'raiding' || view === 'groupPlanner' || guildView;
   createButton.replaceChildren(tablerIcon('plus'),document.createTextNode(view === 'characters' ? 'Add character' : view === 'calendar' ? 'New Event' : 'New Raid'));
@@ -1977,6 +1982,11 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
   raidReset(view, id);
   const revision = ++raidRevision;
   try {
+    if (view === 'recruitment') {
+      const data = await guildRequest('/api/recruitment');
+      if (revision===raidRevision) renderRecruitment(byId('raidList'),data);
+      return;
+    }
     if (view === 'raiding') {
       await renderRaidTeams(byId('raidList'),{
         request:(path,data)=>guildRequest('/api/raid-teams'+path,data),specs:armorySpecs,isCurrent:()=>revision===raidRevision,navigationRoot:byId('raidTeamNavigation'),raidInstances,renderRaidBanner:raidSectionBanner,openEvent:openEventRaid,changeRaidSignup:changeEventRaidSignup,
@@ -2261,6 +2271,8 @@ async function openRaidView(view, id, navigate = true, showAllEvents = false) {
 }
 ${createSchedulePicker.toString()}
 ${renderGuildEvents.toString()}
+${recruitmentRoles.toString()}
+${renderRecruitment.toString()}
 
 const workspaceViews = ['readiness','roster','tonight','loot','logs'];
 const workingRaid = byId('workingRaid');
@@ -3239,7 +3251,7 @@ function route() {
   if (tool === 'raid') {
     const id = params.get('raid');
     const view = params.get('view');
-    openRaidView(id ? 'detail' : [...workspaceViews,'raiding','groupPlanner','signups','calendar','discover','characters','guildDashboard','guildChat','craftingDirectory','softReserves','guildCharacters','manage','new'].includes(view) ? view : 'guildDashboard',id,false,params.get('scope') === 'all');
+    openRaidView(id ? 'detail' : [...workspaceViews,'recruitment','raiding','groupPlanner','signups','calendar','discover','characters','guildDashboard','guildChat','craftingDirectory','softReserves','guildCharacters','manage','new'].includes(view) ? view : 'guildDashboard',id,false,params.get('scope') === 'all');
   } else {
     ++raidRevision;
     activeRaid = null;
@@ -3311,6 +3323,7 @@ discordAccount.addEventListener('keydown',event=>{
 fetch('/api/session').then(response => response.ok ? response.json() : null)
   .then(session => {
     if (!session) return;
+    byId('recruitmentNav').hidden = !session.canRecruit;
     const username = session.username ? '@'+session.username : session.displayName;
     byId('guildIdentity').textContent = session.displayName || username;
     byId('discordCardName').textContent = session.displayName || username;
@@ -3402,6 +3415,7 @@ export default {
       }
       catch { return new Response('Raid storage is unavailable.', { status: 503 }); }
     }
+    if (pathname === '/api/wowhead-news' && request.method === 'GET') return wowheadNews();
     try {
       const articleImage = pathname.match(/^\/chronicle\/images\/([0-9a-f-]{36})$/);
       if (articleImage || pathname === '/cms/images') {
@@ -3419,6 +3433,10 @@ export default {
     if (!session && request.method === 'GET' && ['/character','/gear-planner'].includes(pathname)) return Response.redirect(url.origin+'/auth/discord?next='+encodeURIComponent(pathname+url.search),303);
     if (!session) return Response.json({ error: 'Sign in with Discord to continue.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
     if (pathname === '/gear-planner' && request.method === 'GET') return new Response(gearPlannerPage(page),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
+    if (pathname === '/api/recruitment') {
+      try { return await recruitmentApi(request,env,session); }
+      catch { return Response.json({error:'Recruitment is unavailable. Please try again.'},{status:503}); }
+    }
     if (pathname === '/api/guild-soft-reserves') {
       try { return await guildSoftReserves(request,env,url,session); }
       catch { return Response.json({error:'Reserve history is temporarily unavailable.'},{status:503,headers:{'Cache-Control':'no-store'}}); }
@@ -3462,7 +3480,7 @@ export default {
       if (!sameOriginWrite(request,url)) return new Response('Invalid origin.',{status:403});
       return renewSession(request,env);
     }
-    if (pathname === '/api/session') return Response.json({ displayName: session.display_name, username:session.username ?? null, discordProfile:session.profile ? JSON.parse(session.profile) : null }, { headers: { 'Cache-Control': 'no-store' } });
+    if (pathname === '/api/session') return Response.json({ canRecruit:canRecruit(env,session), displayName: session.display_name, username:session.username ?? null, discordProfile:session.profile ? JSON.parse(session.profile) : null }, { headers: { 'Cache-Control': 'no-store' } });
     if (pathname === '/api/guild-events') {
       try { return await guildEventsApi(request, env, url, session); }
       catch { return Response.json({ error: 'Event storage is unavailable.' }, { status: 503 }); }

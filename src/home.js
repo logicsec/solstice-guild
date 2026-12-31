@@ -1,3 +1,5 @@
+import { showcase } from './showcase.js';
+import { recruitmentData, publicRecruitment } from './recruitment.js';
 import { privacyArticle, privacyScript, cookieBanner, settingsButton } from './privacy.js';
 import { showSolsticeDialog } from '../public/assets/solstice-dialog.js';
 import { armorySpecs, findForeverCharacter, linkedRosterProfiles, publicRosterProfile } from './armory.js';
@@ -66,14 +68,14 @@ export const publicThemeButton = `<button id="home-theme" type="button" hidden>
 
 export function shell(title, body, { session, editor, next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true } = {}) {
   const themed = title === "Home" || title === "Soft Reserves";
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-17" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-17&amp;retry='+Date.now()"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-17" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-17&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=1">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header id="top" class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   ${themed ? publicThemeButton : ''}
   <button class="site-menu-toggle"  type="button" aria-expanded="false" aria-controls="site-navigation" hidden>
     <svg class="tabler-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/tabler-icons.svg?v=theme-2#menu-2"></use></svg>
     Menu
   </button>
-  <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : (themed ? '' : '<a href="/soft-reserve">Soft Reserves</a>') + '<a class="journal-link" href="/#chronicle">Chronicle</a>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
+  <nav id="site-navigation" aria-label="Main navigation">${raidView ? '' : '<a class="journal-link" href="/#chronicle">Chronicle</a><a href="/soft-reserve">Soft Reserves</a>'}${editor ? '<a href="/cms">Article Editor</a>' : ''}
   ${session ? '<a class="button discord" href="' + escape(hall) + '">Guild Hall</a>' : '<a class="button discord" href="' + escape(loginLink(next)) + '">Sign in with Discord</a>'}</nav></header>
   ${body}
   ${raidView ? '' : `<footer>${themed ? '<a href="#top">Back to top ↑</a>' : '<a class="brand" href="/">'+solsticeLockup+'</a>'}<span>World of Warcraft: Forever · ${showRealm?'US Normal ':''}Alliance</span>${legalLinks}</footer>`}
@@ -153,41 +155,41 @@ export async function publicHome(env, url, session) {
   const { results } = await env.DB.prepare(`SELECT id, title, summary, published_at, body, body_format, category
     FROM articles WHERE published_at IS NOT NULL AND (? IS NULL OR category = ?)
     ORDER BY published_at DESC LIMIT 12`).bind(category,category).all();
-  const cards = results.map((article, index) => {
-    const link = '/chronicle/' + escape(article.id);
+  const cards = results.map(article => {
     const { cover } = articleContent(article);
-    return `<article class="news-card chronicle-card${index === 0 ? ' chronicle-feature' : ''}"><a class="chronicle-card-link" href="${link}">
-      ${cover ? `<div class="chronicle-card-cover">${cover}</div>` : ''}
-      <div class="chronicle-card-copy"><p class="chronicle-card-meta"><span class="text-link">${escape(categoryLabel(article.category))}</span> <time datetime="${escape(article.published_at)}">${dateLabel(article.published_at)}</time></p>
+    return `<article><a href="/chronicle/${escape(article.id)}">
+      <div class="dispatch-cover">${cover || ''}</div>
+      <div class="dispatch-copy"><div><span title="Official Solstice post">Official</span> <time datetime="${escape(article.published_at)}">${dateLabel(article.published_at)}</time></div>
       <h3>${escape(article.title)}</h3>
-      ${article.summary ? `<p>${escape(article.summary)}</p>` : ''}
-      ${index === 0 ? '<span class="text-link">Read article <span aria-hidden="true">→</span></span>' : ''}</div>
+      <small>Read on Solstice →</small></div>
     </a></article>`;
   }).join('');
   return html(shell('Home', `<main class="guild-home macwall-home">
   <section class="home-banner" aria-labelledby="home-title"><div class="home-banner-content"><div class="home-banner-copy">
     <p class="eyebrow">World of Warcraft: Forever · US Normal</p>
     <h1 id="home-title">Raid night<br><strong>starts here.</strong></h1>
-    <p class="home-intro">We’re an Alliance guild that runs dungeons, raids together, and helps new raiders gear up.</p>
+    <p class="home-intro">We’re an Alliance guild that runs dungeons, raids together, and helps new raiders gear up.</p><a class="advance" href="#milestones">Explore raid progress ↓</a>
     ${notice ? '<p class="notice" role="status">' + escape(notice) + '</p>' : ''}
     </div>
-    <nav class="raid-links" aria-label="Raid tools">
-      <a href="/soft-reserve">
-        <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
-          <path d="M3 7 12 2l9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/>
-        </svg>
-        <span><strong>Soft Reserves</strong><small>Reserve loot for your next run</small></span>
-        <span class="tool-arrow" aria-hidden="true">↗</span>
-      </a>
-    </nav>
   </div></section>
-  <section class="chronicle home-journal" id="chronicle" aria-labelledby="chronicle-title">
-      <div class="journal-top"><h2 id="chronicle-title">The Chronicle</h2>
-      <nav class="chronicle-filters" aria-label="Chronicle categories">
-        ${[null, ...articleCategories].map(label => `<a href="${label ? categoryLink(label) : '/#chronicle'}"${label === category ? ' aria-current="true"' : ''}>${escape(categoryLabel(label ?? 'All Posts'))}</a>`).join('')}
-      </nav></div>
-      <div class="news-grid chronicle-grid">${cards || (category ? '<p class="empty">No posts in this category yet.</p>' : '<p class="empty">Guild news and raid recaps will appear here as they’re published.</p>')}</div>
+  ${await showcase(env.DB,publicRecruitment(await recruitmentData(env.DB,true),escape))}
+  <script type="module" src="/assets/showcase.js?v=1"></script>
+  <section class="dispatch" id="chronicle" aria-labelledby="chronicle-title">
+    <div class="dispatch-top"><div><p>Azeroth Dispatch</p>
+      <h2 id="chronicle-title">${category ? escape(categoryLabel(category)) : 'Latest from Azeroth'}</h2></div>
+      <button type="button" hidden id="dispatch-more" aria-controls="dispatch-grid" aria-expanded="false">View all news →</button>
+    </div>
+    <div id="dispatch-grid" data-source="${category ? 'guild' : 'all'}">${cards || '<p class="empty">No posts yet.</p>'}</div>
+    <nav aria-label="News sources"><a href="/#chronicle" aria-current="${!category}">All Posts</a>
+      ${category ? '' : '<a href="#chronicle" data-filter="official">Official</a><a href="#chronicle" data-filter="wowhead">Wowhead</a>'}
+    </nav>
+    <template id="wowhead-story"><article class="wowhead"><a target="_blank" rel="noopener noreferrer">
+      <div class="dispatch-cover"><img loading="lazy" alt="" referrerpolicy="no-referrer"></div>
+      <div class="dispatch-copy"><div><span>Wowhead</span> <time></time></div><h3></h3><small>Read on Wowhead ↗</small></div>
+    </a></article></template>
+    <script type="module" src="/assets/dispatch.js?v=2"></script>
   </section>
+  <label id="switch"><input type="checkbox" id="motion">Motion</label>
   </main>`, { session, editor: canEditArticles(env, session), next }));
 }
 

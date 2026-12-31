@@ -841,7 +841,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   const articleWithCover = await (await send('/chronicle/' + articleId)).text();
   assert.ok(articleWithCover.includes('<div class="chronicle-article-cover"><img src="' + imagePath + '"'));
   assert.ok(articleWithCover.indexOf('chronicle-article-cover') < articleWithCover.indexOf('<h1>'));
-  assert.ok((await (await send('/')).text()).includes('<div class="chronicle-card-cover"><img src="' + imagePath + '"'));
+  assert.ok((await (await send('/')).text()).includes('<div class="dispatch-cover"><img src="' + imagePath + '"'));
   const publicImage = await send(imagePath);
   assert.equal(publicImage.headers.get('Content-Type'),'image/png');
   assert.deepEqual(new Uint8Array(await publicImage.arrayBuffer()),largeImage);

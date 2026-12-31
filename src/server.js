@@ -9,7 +9,7 @@ import { refreshGoldEdition } from './weekly-gold.js';
 import { authReady } from './auth.js';
 import { openSqlite } from './sqlite.js';
 
-const { PUBLIC_ORIGIN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID, CMS_ADMIN_DISCORD_IDS, BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, WCL_CLIENT_ID, WCL_CLIENT_SECRET, GUILD_CHAT_BOT_TOKEN, GUILD_CHAT_CHANNEL_ID } = process.env;
+const { PUBLIC_ORIGIN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID, CMS_ADMIN_DISCORD_IDS, RECRUITMENT_ADMIN_DISCORD_IDS, BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, WCL_CLIENT_ID, WCL_CLIENT_SECRET, GUILD_CHAT_BOT_TOKEN, GUILD_CHAT_CHANNEL_ID } = process.env;
 const origin = new URL(PUBLIC_ORIGIN ?? 'https://solsticeguild.net');
 if (origin.protocol !== 'https:' || origin.href !== origin.origin + '/' || origin.username || origin.password) {
   throw new Error('PUBLIC_ORIGIN must be an HTTPS origin with no path.');
@@ -18,7 +18,7 @@ if (!/^\d+$/.test(DISCORD_CLIENT_ID ?? '') || !authReady({ DB: true, DISCORD_CLI
   throw new Error('Set DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET and DISCORD_GUILD_ID.');
 }
 const DB = openSqlite(process.env.SQLITE_PATH ?? '/data/solstice.sqlite');
-const env = { DB, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID, CMS_ADMIN_DISCORD_IDS, BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, WCL_CLIENT_ID, WCL_CLIENT_SECRET, GUILD_CHAT_BOT_TOKEN, GUILD_CHAT_CHANNEL_ID };
+const env = { DB, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID, CMS_ADMIN_DISCORD_IDS, RECRUITMENT_ADMIN_DISCORD_IDS, BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, WCL_CLIENT_ID, WCL_CLIENT_SECRET, GUILD_CHAT_BOT_TOKEN, GUILD_CHAT_CHANNEL_ID };
 const assets = new Map([
   ...['onyxia','barrow','hyjal'].map(raid => [
     '/assets/chronicle-'+raid+'.jpg', ['chronicle-'+raid+'.jpg','image/jpeg']
@@ -31,6 +31,11 @@ const assets = new Map([
   ['/assets/solstice-title.svg', ['solstice-title.svg', 'image/svg+xml']],
   ['/assets/soft-reserve.js', ['soft-reserve.js', 'text/javascript; charset=utf-8']],
   ['/assets/soft-reserve-filters.js', ['soft-reserve-filters.js', 'text/javascript; charset=utf-8']],
+  ['/assets/showcase.js', ['showcase.js', 'text/javascript; charset=utf-8']],
+  ['/assets/showcase.css', ['showcase.css', 'text/css; charset=utf-8']],
+  ['/assets/dispatch.js', ['dispatch.js', 'text/javascript; charset=utf-8']],
+  ['/assets/dispatch.css', ['dispatch.css', 'text/css; charset=utf-8']],
+  ['/assets/recruitment.css', ['recruitment.css', 'text/css; charset=utf-8']],
   ['/assets/soft-reserve.css', ['soft-reserve.css', 'text/css; charset=utf-8']],
   ['/assets/privacy.js', ['privacy.js', 'text/javascript; charset=utf-8']],
   ['/assets/home.css', ['home.css', 'text/css; charset=utf-8']],

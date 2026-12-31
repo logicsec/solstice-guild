@@ -45,9 +45,12 @@ function setup(t) {
 
 test('public navigation, private drafts, organizer checks and isolated raid lists',async t=>{
   const {call,owner,other} = setup(t);
-  const homeTools = (await (await call('/')).text()).match(/<nav class="raid-links"[^>]*>(.*?)<\/nav>/s)?.[1] ?? '';
-  assert.deepEqual([...homeTools.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]), ['/soft-reserve']);
-  assert.match(homeTools, /<strong>Soft Reserves<\/strong>/);
+  const home = await (await call('/')).text();
+  const navigation = home.match(/<nav id="site-navigation"[^>]*>(.*?)<\/nav>/s)?.[1] ?? '';
+  assert.match(navigation, /<a href="\/soft-reserve">Soft Reserves<\/a>/);
+  assert.equal(home.match(/href="\/soft-reserve"/g)?.length,1);
+  assert.match(home, /id="milestones"/);
+  assert.match(home, /id="dispatch-grid"/);
   assert.match(await (await call('/soft-reserve')).text(),/soft-reserve.js/);
   assert.equal((await call(base,create)).status,201);
   assert.equal((await call(base,{...create,blind:true},owner)).status,400);

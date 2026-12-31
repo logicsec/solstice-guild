@@ -1,0 +1,26 @@
+#chronicle.dispatch{width:var(--home-width);max-width:100%;margin:auto;padding:48px 0;scroll-margin-top:16px;color:var(--ink)}
+.dispatch-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:32px}
+.dispatch-top p,#dispatch-more,#dispatch-grid small{color:var(--accent);font:500 12px/1.5 var(--mono,monospace);letter-spacing:.12em;text-transform:uppercase;margin:0}
+.dispatch-top h2#chronicle-title{margin:8px 0 0;font-family:inherit;font-weight:600;font-size:clamp(27px,3vw,42px);letter-spacing:-.045em;line-height:1.12}
+#dispatch-more{background:none;border:0;padding:6px 0;cursor:pointer}
+#dispatch-more:hover{color:var(--ink)}
+#dispatch-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,1.5vw,26px)}
+#dispatch-grid article{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--container);transition:border-color .2s}
+#dispatch-grid article:is(:hover,:focus-within){border-color:var(--accent)}
+#dispatch-grid a{display:flex;flex-direction:column;height:100%;color:inherit;text-decoration:none}
+.dispatch-cover{aspect-ratio:16/9;background:var(--surface) url(/assets/solstice-twilight.webp) center/cover;overflow:hidden}
+.dispatch-cover img{display:block;width:100%;height:100%;object-fit:cover}
+.dispatch-copy{display:flex;flex:1;flex-direction:column;align-items:start;gap:14px;padding:clamp(15px,1.3vw,22px)}
+.dispatch-copy div{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}
+.dispatch-copy span{font:600 11px/1.5 var(--mono,monospace);letter-spacing:.09em;text-transform:uppercase;border:1px solid transparent;border-radius:4px;padding:2px 9px;background:var(--accent);color:var(--surface)}
+.wowhead .dispatch-copy span{background:#488ef321;border-color:#488ef366;color:#8cbaff}
+[data-bs-theme=light] .wowhead .dispatch-copy span{color:#205caa}
+#dispatch-grid h3{font-family:inherit;font-size:clamp(16px,1.26vw,20px);font-weight:600;line-height:1.38;letter-spacing:-.025em;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+#dispatch-grid small{margin-top:auto;padding-top:7px;font-size:11px;letter-spacing:.065em}
+#chronicle.dispatch nav{display:flex;gap:10px 20px;flex-wrap:wrap;margin-top:22px}
+#chronicle.dispatch nav a{font-size:13px;color:var(--muted);text-decoration:none}
+#chronicle.dispatch nav a:is(:hover,[aria-current]){color:var(--accent)}
+@media(max-width:1020px){#dispatch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#dispatch-grid{grid-template-columns:1fr}.dispatch-top{margin-bottom:18px;gap:8px}}
+
+.wowhead .dispatch-cover img{object-fit:contain;background:#171719}
