@@ -1,4 +1,5 @@
 export function renderRecruitment(root,initial) {
+  let data=initial,editing=null,busy=false;
   const el=raidElement;
   const panel=el('section',null,'raid-card armory-card recruit-manager');
   const bar=el('div',null,'recruit-bar');
@@ -21,7 +22,6 @@ export function renderRecruitment(root,initial) {
   schedule.value=data.settings.schedule;
   const intro=el('label','Public recruitment description'), times=el('label','Public raid schedule (include time zone)');
   intro.append(description); times.append(schedule);
-  let data=initial,editing=null,busy=false;
   function button(text,onClick,primary=false) {
     const b=el('button',text,primary?'raid-primary':'');
     b.type='button';
@@ -107,7 +107,7 @@ export function renderRecruitment(root,initial) {
     const count=data.listings.filter(row=>row.isOpen).length;
     heading.textContent='Positions · '+count+' open';
     rows.replaceChildren();
-    if(!count)rows.append(el('p','Recruitment is hidden on the homepage until a position opens.'));
+    if(!count)rows.append(el('p','The homepage shows recruitment as closed until a position opens.'));
     for(const item of data.listings){
       const row=el('div',null,'recruit-row');
       const name=el('div');
