@@ -44,7 +44,7 @@ import { changePrep, prepTasks, prepCategories, schedulePrep } from './prep.js';
 import { renderTonight } from './tonight.js';
 import { attachCharacterTooltip, characterIcons, openCharacterSheet, professionIcon, renderArmory, renderArmoryConfirmation, renderArmoryProfile, renderDetailedStats, renderJourney, renderCharacterTalents, renderCharacterAchievements, renderCharacterLifetime, renderCharacterReputations, characterSectionIcon } from './armory-client.js';
 import { articleImagePage } from './article-images.js';
-import { articlePage, canEditArticles, cmsPage, publicEventPage, publicHome, publicRaidPage, publicTerms, publicPrivacy, legalLinks, solsticeFavicon, solsticeLockup, solsticeMark, publicThemeScript, publicThemeButton } from './home.js';
+import { articlePage, canEditArticles, cmsPage, publicEventPage, publicHome, publicRaidPage, publicTerms, publicPrivacy, footerContents, solsticeFavicon, solsticeLockup, solsticeMark, publicThemeScript, publicThemeButton } from './home.js';
 import { authReady, discordAuth, renewSession, sameOriginWrite, sessionFor } from './auth.js';
 
 const auctionCategories = [
@@ -528,7 +528,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 ${privacyScript}
-<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-3"><link rel="stylesheet" href="/assets/theme.css?v=ca2e7921e1c32d2e" onerror="this.onerror=null;this.href='/assets/theme.css?v=ca2e7921e1c32d2e&amp;retry='+Date.now()"><link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/soft-reserve.css?v=25"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-3"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-27" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-27&amp;retry='+Date.now()"><link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/soft-reserve.css?v=26"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
@@ -717,7 +717,7 @@ ${privacyScript}
 </div>
 </div></section>
 <footer id="marketFooter"><a href="https://ahledger.com">Prices from AHledger</a> · Player-submitted scans · Feed checked every 10 minutes while open</footer>
-<footer id="guildTermsFooter">${legalLinks}</footer>
+<footer id="guildTermsFooter">${footerContents()}</footer>
 <dialog id="detail"><form method="dialog"><button aria-label="Close details">Close</button></form><h2 id="detailTitle"></h2><div id="detailBody"></div></dialog>
 <script>
 const sharedToolMain = document.querySelector('#raidPanel > .raid-content');

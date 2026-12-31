@@ -73,7 +73,7 @@ export async function softReserves(request, env, url, session, api, id) {
   const read = request.method === 'GET' || request.method === 'HEAD';
   if (!read && (!api || request.method !== 'POST')) return error('Method not allowed.',405);
   if (!api) {
-    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=25">' +
+    const body = '<link rel="stylesheet" href="/assets/soft-reserve.css?v=26">' +
       '<main id="sr"><p role="status">Loading soft reserves…</p></main>' +
       '<script type="module" src="/assets/soft-reserve.js?v=23"></script>';
     return new Response(request.method === 'HEAD' ? null : shell('Soft Reserves', body, {session,next:url.pathname,showRealm:false}),

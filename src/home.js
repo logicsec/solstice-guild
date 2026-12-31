@@ -26,6 +26,10 @@ export const solsticeFavicon = '<link rel="icon" type="image/svg+xml" href="' + 
 export const solsticeLockup = '<img class="solstice-lockup" src="/assets/solstice-wordmark.svg?v=singularity2" alt="Solstice" width="224" height="34">';
 
 export const legalLinks = `<a href="/terms">Terms of Service</a> <a href="/privacy">Privacy Policy</a> ${settingsButton}`;
+export function footerContents(showRealm = true) {
+  return `<a href="#top">Back to top ↑</a><span>World of Warcraft: Forever · ${showRealm ? 'US Normal ' : ''}Alliance</span>${legalLinks}`;
+}
+
 
 export function canEditArticles(env, session) {
   return Boolean(session && !session.publicOnly && (env.CMS_ADMIN_DISCORD_IDS ?? '').split(',').map(id => id.trim()).includes(session.discord_id));
@@ -73,8 +77,8 @@ function armorySearch(query='') {
   </form>`;
 }
 
-export function shell(title, body, { session, editor, characterQuery, next = '/?tool=raid', raidView = false, hall = '/?tool=raid', showRealm = true, themed = true } = {}) {
-  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-26" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-26&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=6">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
+export function shell(title, body, { session, editor, characterQuery, next = '/?tool=raid', hall = '/?tool=raid', showRealm = true, themed = true } = {}) {
+  return `<!doctype html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">${themed ? publicThemeScript : ''}${privacyScript}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Solstice, an Alliance guild in World of Warcraft: Forever."><title>${escape(title)} · Solstice Guild</title>${solsticeFavicon}<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-1"><link rel="stylesheet" href="/assets/theme.css?v=solstice-macwall-27" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-macwall-27&amp;retry='+Date.now()">${title==='Home'?'<link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/dispatch.css?v=2"><link rel="stylesheet" href="/assets/showcase.css?v=6">':''}<script src="/assets/mobile-tables.js?v=1" defer></script></head><body>
   <header id="top" class="site-header"><a class="brand" href="/">${solsticeLockup}</a>
   ${armorySearch(characterQuery)}
   ${themed ? publicThemeButton : ''}
@@ -85,7 +89,7 @@ export function shell(title, body, { session, editor, characterQuery, next = '/?
   <nav id="site-navigation" aria-label="Main navigation"><a class="journal-link" href="/#chronicle">Chronicle</a><div class="tool-menu"><button type="button" aria-controls="public-tool-links" aria-expanded="false">Tools</button><div id="public-tool-links" hidden><a href="/talent-builder">Talent Builder</a><a href="/gear-planner?public=1">Gear Planner</a><a href="/group-comp">Group Comp</a><a href="/soft-reserve">Soft Reserves</a>${editor ? '<a href="/cms">Article Editor</a>' : ''}</div></div>
   ${session?.publicOnly ? '<form class="public-logout" method="post" action="/auth/logout"><button class="button discord">Sign out</button></form>' : session ? '<a class="button discord" href="' + escape(hall) + '">Guild Hall</a>' : '<a class="button discord" href="' + escape(loginLink(next)) + '">Sign in</a>'}</nav></header>
   ${body}
-  ${raidView ? '' : `<footer>${themed ? '<a href="#top">Back to top ↑</a>' : '<a class="brand" href="/">'+solsticeLockup+'</a>'}<span>World of Warcraft: Forever · ${showRealm?'US Normal ':''}Alliance</span>${legalLinks}</footer>`}
+  <footer>${footerContents(showRealm)}</footer>
   <script>
     (() => {
       const navigation = document.getElementById('site-navigation');
@@ -215,7 +219,7 @@ export async function publicEventPage(request, env, url, flyerId, session, raidR
   const events = '/?tool=raid&view=calendar';
   const path = '/event/' + flyerId;
   const respond = (title, body, status) => {
-    const response = html(shell(title, body, { next: path, session, raidView: true, hall: events }), status);
+    const response = html(shell(title, body, { next: path, session, hall: events }), status);
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
     return response;
   };
@@ -708,7 +712,7 @@ export async function publicRaidPage(env, id, roles, session, requested) {
   const db = env.DB;
   const next = '/raid/' + id;
   const respond = (title, body, status) => {
-    const response = html(shell(title, body, { next, session, raidView:true, hall:'/?tool=raid&view=detail&raid='+id }),status);
+    const response = html(shell(title, body, { next, session, hall:'/?tool=raid&view=detail&raid='+id }),status);
     response.headers.set('X-Robots-Tag','noindex, nofollow');
     return response;
   };

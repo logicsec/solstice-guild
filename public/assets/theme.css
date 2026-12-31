@@ -895,6 +895,7 @@ body:has(> footer a[href="/terms"])::after,
 .guild-app .raid-content:has(> #guildTermsFooter)::after {
   content: "";
   display: block;
+  flex: none;
   height: var(--legal-footer-height, 64px);
 }
 html:has(footer a[href="/terms"]) { scroll-padding-bottom: var(--legal-footer-height, 64px); }
@@ -1649,7 +1650,6 @@ body.guild-app #raidPanel > .raid-content,
 }
 .guild-app #raidList .guild-dashboard-layout .guild-agenda-week button[aria-pressed=true] { background:#ffb21e; color:#141518; }
 .guild-app #raidList .guild-dashboard-layout .guild-agenda-week button[aria-pressed=true] small { color:#141518; }
-:is(.guild-dashboard-active,.guild-calendar-active,.raid-teams-active,.professions-active,.auction-active,.characters-active,.character-page-active,.planner-site-active,.guild-sr-active) #guildTermsFooter { font:400 11px/1.5 var(--mono); border-color:var(--line); }
 @media(min-width:1051px) {
  .guild-app #raidList .guild-dashboard-layout { grid-template-columns:minmax(0,1fr) clamp(306px,25vw,360px); }
 }
@@ -1670,7 +1670,6 @@ body.guild-app #raidPanel > .raid-content,
 .guild-app #raidList .guild-dashboard-layout .guild-character-name small { font:400 12px/1.5 var(--site-font); }
 .guild-app #raidList .guild-dashboard-layout .guild-dashboard-entry { padding-block:8px; }
 .guild-app #raidList .guild-dashboard-layout .roster-filters select { background-image: none; appearance:auto; padding-right:6px; }
-:is(.guild-dashboard-active,.guild-calendar-active,.raid-teams-active,.professions-active,.auction-active,.characters-active,.character-page-active,.planner-site-active,.guild-sr-active) #guildTermsFooter { position:static; margin-top:32px; }
 :is(.guild-dashboard-active,.guild-calendar-active,.raid-teams-active,.professions-active,.auction-active,.characters-active,.character-page-active,.planner-site-active,.guild-sr-active) #guildTermsFooter a { color:var(--muted); }
 .guild-dashboard-active #guildRosterAdvancedFilters {
  grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr)); border-radius:3px;
@@ -2583,19 +2582,19 @@ html[data-bs-theme=dark] .guild-app {
  }
 }
 
-/* Keep the public footer below the last paragraph, even on short screens. */
+/* Reserve the measured footer height above, including wrapped links and safe areas. */
 body:has(> .chronicle-article, > .member-access, > .public-planner) {display:flex;flex-direction:column;min-height:100dvh;height:auto}
-body:has(> .chronicle-article, > .member-access, > .public-planner)::after {display:none}
-body > :is(.chronicle-article,.member-access,.public-planner) + footer:has(a[href="/terms"]) {
- position:static;max-height:none;overflow:visible;flex:none;margin-top:auto;
+body > footer:has(a[href="/terms"]), body.guild-app #guildTermsFooter {
  padding-block:24px calc(24px + env(safe-area-inset-bottom));gap:14px 24px;
  justify-content:flex-start;font:400 12px/1.6 var(--mono);color:var(--muted);
+ background:var(--surface);border-color:var(--line);
 }
-body > :is(.chronicle-article,.member-access,.public-planner) + footer > span {margin-right:auto}
-body > :is(.chronicle-article,.member-access,.public-planner) + footer :is(a,button) {
+body.guild-app #guildTermsFooter {padding-inline:clamp(16px,3vw,48px)}
+:is(body > footer,#guildTermsFooter) > span {margin-right:auto}
+body > footer :is(a,button), #guildTermsFooter :is(a,button) {
  background:none;border:0;color:inherit;font:inherit;text-decoration:none;padding:0;cursor:pointer;
 }
-body > :is(.chronicle-article,.member-access,.public-planner) + footer :is(a,button):hover {color:var(--accent)}
+body > footer :is(a,button):hover, #guildTermsFooter :is(a,button):hover {color:var(--accent)}
 body > .chronicle-article {width:var(--page-width);flex:1 0 auto;padding-bottom:clamp(48px,6vw,84px)}
 body > .member-access {width:min(90vw,460px);margin:auto;padding:clamp(48px,8vw,110px) 0;line-height:1.65}
 .member-access h1 {font:600 48px/1.1 var(--site-font);letter-spacing:-.05em;margin:12px 0 18px}
@@ -2604,9 +2603,15 @@ body > .member-access {width:min(90vw,460px);margin:auto;padding:clamp(48px,8vw,
 .member-access a.button {display:block;text-align:center;padding:14px;font:600 15px/1.4 var(--site-font);border-radius:7px;margin:12px 0;background:var(--container);color:var(--ink);border:1px solid var(--line)}
 .member-access a.gold {background:var(--accent);color:var(--surface)}
 .member-access a.button:hover {border-color:var(--accent);filter:brightness(1.1)}
-@media(max-width:760px){
- body > :is(.chronicle-article,.member-access,.public-planner) + footer > span {flex-basis:100%;order:-1}
- body > :is(.chronicle-article,.member-access,.public-planner) + footer:has(a[href="/terms"]){gap:10px 16px}
+@media(max-width:900px), (max-height:550px){
+ body > footer:has(a[href="/terms"]), body.guild-app #guildTermsFooter {
+  padding-block:8px calc(8px + env(safe-area-inset-bottom));gap:4px 14px;justify-content:center;
+ }
+ :is(body > footer,#guildTermsFooter) > span {flex-basis:100%;order:-1;text-align:center;margin:0}
+}
+@media(max-width:540px){
+ :is(body > footer,#guildTermsFooter) > span {display:none}
+ :is(body > footer,#guildTermsFooter) > :is(a,button) {flex:0 0 46%;text-align:center;min-height:24px;line-height:24px}
 }
 body > main.public-planner {width:var(--page-width);max-width:1440px;flex:1 0 auto;padding:0 0 48px;margin:auto}
 .public-planner .plan-actions {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 24px}
@@ -2635,9 +2640,6 @@ body > main.public-planner {width:var(--page-width);max-width:1440px;flex:1 0 au
 .public-planner #character-talents .character-talent-points,.public-planner #points,.public-planner #refund[aria-pressed=true]{color:var(--accent)}
 .public-planner #refund[aria-pressed=true]{border-color:var(--accent)}
 .public-planner .talent-actions {margin-bottom:14px;gap:8px}
-.public-planner .plan-actions.talent-actions>button {min-height:32px;padding:5px 10px;font-size:12px;line-height:1.3}
-.public-planner .talent-actions #sharePlan svg {width:14px;height:14px}
-@media(pointer:coarse){.public-planner .plan-actions.talent-actions>button {min-height:38px}}
 #talentClass {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;width:min(100%,382px)}
 #talentClass button {display:grid;place-items:center;width:100%;aspect-ratio:1;min-height:0;padding:2px;border-radius:6px}
 #talentClass button .forever-icon {width:100%;height:100%;border-radius:3px}
@@ -2647,14 +2649,13 @@ body > main.public-planner {width:var(--page-width);max-width:1440px;flex:1 0 au
 @media(max-width:760px){.public-planner .talent-actions #talentClass {max-width:none;gap:3px}
  .public-planner .talent-actions #talentClass + #points {flex:1 0 100%;text-align:left}}
 .public-planner .talent-actions #points {margin-inline:10px auto;font-size:14px}
-.public-planner .talent-actions #sharePlan {display:flex;align-items:center;justify-content:center;gap:6px;background:var(--accent);color:var(--surface);padding-inline:10px}
+.public-planner .talent-actions #sharePlan {display:flex;align-items:center;justify-content:center;gap:6px;background:var(--accent);color:var(--surface)}
 .public-planner #character-talents #planStatus:not(:empty){margin-bottom:10px}
 .public-planner #character-talents #planStatus input{width:100%;padding:10px}
 .public-planner #talentDetail{min-height:3em;margin:0 0 12px;color:var(--muted);font:400 14px/1.5 var(--site-font)}
 @media(max-width:900px){
  .public-planner .talent-actions #points{flex:1 1 42%;margin:0;text-align:right}
- .public-planner .talent-actions>button{flex:1 1 auto;padding-inline:8px;font-size:13px}
- .public-planner .talent-actions #sharePlan{padding-inline:10px}
+ .public-planner .talent-actions>button{flex:1 1 auto}
 }
 .public-planner #character-talents{display:block;padding:0;background:none}
 @media(max-width:760px){
@@ -2700,7 +2701,6 @@ body .public-planner .tool-heading h1 {font:200 clamp(40px,5.4vw,80px)/1.1 var(-
 body .public-planner .tool-heading h1 strong {font-weight:700;color:inherit}
 .public-planner .tool-hint {font-size:14px;color:var(--muted);margin:0 0 20px}
 .public-planner .plan-actions>label {flex:0 1 210px;margin:0;box-sizing:border-box}
-.public-planner .plan-actions>button {min-height:52px}
 body.guild-app.public-sheet > main.lookup-page {width:100%;max-width:none;margin:0;padding:0}
 body.guild-app.public-sheet > main.lookup-page > #raidPanel {display:block!important;min-height:0;height:auto;margin:0;width:100%;padding:0}
 body.guild-app.public-sheet #raidPanel > .raid-content {width:100%;min-height:0;height:auto;overflow:visible;margin:0;box-sizing:border-box}
@@ -2736,14 +2736,14 @@ body.guild-app.public-sheet #raidPanel > .raid-content {width:100%;min-height:0;
 .public-planner .tool-heading .comp-actions {gap:8px;margin:0}
 .public-planner .tool-heading .comp-actions button {
  display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;
- padding:0 14px;min-height:42px;margin:0;border:1px solid var(--line);border-radius:6px;
- background:var(--field);color:var(--ink);font:600 13px var(--site-font);cursor:pointer
+ margin:0;border:1px solid var(--line);border-radius:6px;
+ background:var(--field);color:var(--ink);cursor:pointer
 }
 .public-planner .tool-heading .comp-actions button:hover {border-color:var(--accent)}
 .public-planner .tool-heading .comp-actions #sharePlan {background:var(--accent);color:var(--surface)}
 @media(max-width:480px){
  .public-planner .tool-heading .comp-actions {width:100%;gap:5px}
- .public-planner .tool-heading .comp-actions button {flex:1 0 auto;font-size:12px;padding-inline:6px;gap:4px;min-height:44px}
+ .public-planner .tool-heading .comp-actions button {flex:1 0 auto}
 }
 .public-planner > #planStatus:not(:empty){margin-bottom:12px}
 .public-planner > #planStatus input{width:100%;padding:10px}
@@ -2754,3 +2754,22 @@ body.guild-app.public-sheet #raidPanel > .raid-content {width:100%;min-height:0;
  font:inherit;color:inherit;cursor:pointer;letter-spacing:inherit;text-transform:none
 }
 :is(body > footer,#guildTermsFooter) button[data-cookie-settings]:is(:hover,:focus-visible) {color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+
+/* Small text actions share a 2rem baseline. Allow long translations to wrap. */
+:is(.public-planner .plan-actions, .tool-heading .comp-actions, .planner-page .actions,
+    .guild-sr-heading, .guild-sr-row .guild-sr-actions, .raid-actions) > button,
+#sr :is(.draft-actions, .create-actions, .sr-management-actions) > button,
+#sr button:is(#sr-save,#sr-share,#sr-private,#sr-refresh,#sr-lock,#sr-edit-hard,#sr-cancel-hard,
+              #sr-edit-date,#sr-preview,#sr-import,#sr-awards-refresh,#sr-sheet-reset,#sr-lookup,#sr-breakdown) {
+ box-sizing:border-box;
+ min-height:2rem!important;
+ padding:0.3125rem 0.75rem!important;
+ font:500 0.875rem/1.25rem var(--site-font)!important;
+ border-radius:0.375rem!important;
+ gap:0.375rem!important;
+ & svg {width:1rem;height:1rem;flex-shrink:0}
+}
+@media(max-width:420px){
+ .public-planner .tool-heading .comp-actions>button,
+ .public-planner .plan-actions>button {padding-inline:0.375rem!important;gap:0.25rem!important}
+}

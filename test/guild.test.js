@@ -726,7 +726,7 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
     const body = await guest.text();
     assert.match(body,/Barrow Deeps/);
     assert.match(body,/data-raid-instance="barrow-deeps"/);
-    assert.doesNotMatch(body,/<footer>/);
+    assert.match(body,/<footer><a href="#top">Back to top ↑<\/a>.*data-cookie-settings/);
     assert.match(body,/Astra Mortis/);
     assert.match(body,/Ranged DPS/);
     assert.match(body,/forever-icon[^>]*title="Mage"/);

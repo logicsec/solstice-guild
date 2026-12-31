@@ -511,6 +511,4 @@ body #sr .sheet-heading h1 { font:400 clamp(30px,3.6vw,54px)/1.14 var(--site-fon
 #sr .workspace .drop .sr-drop-status { margin:0; }
 #sr .workspace #sr-picks button:focus-visible { outline-offset:-2px; }
 #sr .sheet-heading #sr-edit-date { border-radius:3px; }
-body:has(> #sr .workspace) > footer { position:static; }
-body:has(> #sr .workspace)::after { content:none; }
 body #sr:not(.sr-landing):has(.workspace) { margin-bottom:44px; }
