@@ -31,6 +31,9 @@ test('public character lookup needs a full name and displays only public armory 
     return Response.json({name:'Astra',surname:'Everlight',character_class:{name:'Priest'},level:60,private:'never-display'});
   });
   const html=await find('Astra+Everlight');
+  assert.match(html,/<header id="top"[^]*?class="armory-search"[^]*?<\/header>/);
+  assert.equal(html.match(/class="armory-search"/g)?.length,1);
+  assert.doesNotMatch(html,/Search Armory/);
   assert.match(html,/Astra Everlight/);assert.match(html,/Test robe/);assert.doesNotMatch(html,/never-display/);
 });
 

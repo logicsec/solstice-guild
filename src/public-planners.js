@@ -107,12 +107,14 @@ export async function characterLookup(env,url,account){
         ${[attachCharacterTooltip,characterIcons,professionIcon,renderArmoryProfile,renderDetailedStats,renderJourney,renderCharacterTalents,characterSectionIcon,openCharacterSheet].join('\n')}
         const profile=${json(c)};
         document.body.classList.add('guild-app','public-sheet');
-        openCharacterSheet({...profile,character:profile.name,class_name:profile.className,armorySlug:profile.slug,region:'us'},null,false,{publicProfile:profile});
+        openCharacterSheet({...profile,character:profile.name,class_name:profile.className,armorySlug:profile.slug,region:'us'},null,false,{publicProfile:profile,builderUrl:${json(link)}});
       </script>`;
-    if(link)result=`<a class="lookup-builder" href="${escape(link)}">Open in Talent Builder →</a>`+result;
   }
-  const body=`<main class="public-planner macwall-home lookup-page">
-    <div class="lookup-search">${c&&!c.error?'':toolHeader('Character Lookup')}
-    <form class="plan-actions" action="/character-lookup"><label>Character name<input type="search" name="name" placeholder="First and last name" maxlength="80" value="${escape(query)}" required></label><button id="savePlan">Search Armory</button></form></div>${result}</main>`;
-  return new Response(shell('Character Lookup',body,{session:account,next:url.pathname+url.search,themed:true}),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
+  const hasSheet=Boolean(c&&!c.error);
+  const search=`<form role="search" aria-label="Character lookup" class="armory-search" action="/character-lookup">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" aria-label="Search characters by first and last name" name="name" enterkeyhint="search" placeholder="Search characters by full name" maxlength="80" value="${escape(query)}" required>
+  </form>`;
+  const body=`<main class="public-planner macwall-home lookup-page">${hasSheet?'':toolHeader('Character Lookup')+search}${result}</main>`;
+  return new Response(shell('Character Lookup',body,{session:account,headerSearch:hasSheet?search:'',next:url.pathname+url.search,themed:true}),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
 }

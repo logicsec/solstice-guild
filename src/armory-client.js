@@ -568,7 +568,7 @@ export function renderCharacterTalents(character) {
   return panel;
 }
 
-export function openCharacterSheet(player, event, organizer, {target,onClose,publicProfile} = {}) {
+export function openCharacterSheet(player, event, organizer, {target,onClose,publicProfile,builderUrl} = {}) {
   if (!target && !publicProfile && location.pathname !== '/character') {
     const params = new URLSearchParams({character:player.character});
     if (player.armorySlug) params.set('name',player.armorySlug);
@@ -989,6 +989,11 @@ export function openCharacterSheet(player, event, organizer, {target,onClose,pub
 
     professions.replaceChildren(profile.professions);
     talents.replaceChildren(renderCharacterTalents(character));
+    if(publicProfile && builderUrl){
+      const builder=raidElement('a','Open in Talent Builder →','lookup-builder');
+      builder.href=builderUrl;
+      talents.prepend(builder);
+    }
     const className = character.className || player.class_name;
     reviewIdentity = {...reviewIdentity,character:character.name || player.character,class:className,ruleset:event?.settings?.team?.ruleset || player.rulesetId || character.rulesetId || 2};
     if (reviewRequested) loadReview();

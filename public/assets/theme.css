@@ -2680,12 +2680,7 @@ body .public-planner .tool-heading h1 strong {font-weight:700;color:inherit}
 .public-planner .tool-hint {font-size:14px;color:var(--muted);margin:0 0 20px}
 .public-planner .plan-actions>label {flex:0 1 210px;margin:0;box-sizing:border-box}
 .public-planner .plan-actions>button {min-height:52px}
-.public-planner .lookup-search form>label {flex:1 1 240px;max-width:540px}
-.public-planner .lookup-search form>button {flex:0 0 auto}
 body.guild-app.public-sheet > main.lookup-page {width:100%;max-width:none;margin:0;padding:0}
-body.guild-app.public-sheet > main.lookup-page > .lookup-search {display:block!important;width:var(--page-width);margin:20px auto}
-body.guild-app.public-sheet .lookup-search form {margin:0}
-body.guild-app.public-sheet > main.lookup-page > .lookup-builder {display:block!important;width:var(--page-width);margin:-6px auto 20px;font-size:13px;color:var(--accent)}
 body.guild-app.public-sheet > main.lookup-page > #raidPanel {display:block!important;min-height:0;height:auto;margin:0;width:100%;padding:0}
 body.guild-app.public-sheet #raidPanel > .raid-content {width:100%;min-height:0;height:auto;overflow:visible;margin:0;box-sizing:border-box}
 #sr .character-input>label:has(>input){flex:1}
@@ -2695,3 +2690,19 @@ body.guild-app.public-sheet #raidPanel > .raid-content {width:100%;min-height:0;
 #sr .filters label>select {max-width:100%}
 #sr .filters label:has(>input) {flex:1 1 200px}
 @media(max-width:620px){#sr .filters label:has(>select){flex:1 1 130px}}
+
+.armory-search {
+ position:relative; display:flex; align-items:center; width:min(100%,540px); margin:0;
+}
+.armory-search svg { position:absolute; left:14px; color:var(--muted); pointer-events:none }
+.armory-search input[type=search] { width:100%; min-width:0; height:48px; padding:0 12px 0 41px; font-size:13px!important }
+.site-header > .armory-search { margin-inline-start:auto; width:clamp(250px,26vw,380px) }
+.site-header > .armory-search input[type=search] { height:40px }
+.site-header > .armory-search + #home-theme { margin-inline-start:0 }
+.public-sheet #character-talents .lookup-builder { display:block; width:fit-content; margin:0 auto 18px; color:var(--accent); font-size:13px }
+@media(max-width:930px){
+ .site-header:has(> .armory-search) { flex-wrap:wrap }
+ .site-header > .armory-search { order:3; width:100%; margin:0 0 4px }
+ .site-header > .armory-search + #home-theme { margin-inline-start:auto }
+ .armory-search input[type=search] { font-size:16px!important }
+}
