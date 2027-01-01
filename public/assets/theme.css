@@ -2590,13 +2590,7 @@ html[data-bs-theme=dark] .guild-app {
    background:radial-gradient(ellipse 52% 140% at 67% 115%,color-mix(in srgb,var(--hero-tint) 16%,transparent),transparent 72%);
   }
   & :is(.eyebrow,small:first-child)::before { background-color:var(--hero-tint); }
-  &:not(.character-profile-hero):not(.sheet-heading) :is(#raidTitle,#marketTitle,h1,h2) {
-   color:var(--ink);
-   font:200 clamp(34px,4.7vw,76px)/1.1 var(--site-font);
-   letter-spacing:-.045em;
-   overflow-wrap:anywhere;
-   & > :is(strong,.title-accent) { color:var(--hero-tint); font-weight:700; }
-  }
+
  }
  & #raidPanel #raidList :is(.raid-card,.guild-sr-panel,.team-summary,.team-list-heading) h3::before {
   background-color:var(--hero-tint);
@@ -2718,8 +2712,16 @@ body .public-planner .tool-heading {
  letter-spacing:.09em;text-transform:uppercase;color:var(--muted)
 }
 .public-planner .tool-heading small::before {content:"";width:6px;height:6px;background:#ffb21e}
-body .public-planner .tool-heading h1 {font:200 clamp(40px,5.4vw,80px)/1.1 var(--site-font);letter-spacing:-.045em;margin:14px 0 0;color:var(--ink)}
-body .public-planner .tool-heading h1 strong {font-weight:700;color:inherit}
+body .public-planner .tool-heading h1 {margin:14px 0 0}
+/* Public and Guild Hall titles share the same contrast in both themes. */
+body .public-planner .tool-heading h1,
+body.guild-app #raidPanel :is(#marketHero,.guild-page-heading):not(.character-profile-hero):not(.sheet-heading) :is(#raidTitle,#marketTitle,h1,h2) {
+ font:200 clamp(40px,5.4vw,80px)/1.1 var(--site-font);
+ letter-spacing:-.045em;
+ color:var(--ink);
+ overflow-wrap:anywhere;
+ & > :is(strong,.title-accent) {font-weight:700;color:inherit}
+}
 .public-planner .tool-hint {font-size:14px;color:var(--muted);margin:0 0 20px}
 .public-planner .plan-actions>label {flex:0 1 210px;margin:0;box-sizing:border-box}
 body.guild-app.public-sheet > main.lookup-page {width:100%;max-width:none;margin:0;padding:0}

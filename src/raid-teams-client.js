@@ -82,7 +82,7 @@ export async function renderRaidTeams(root,{request,specs,isCurrent=()=>true,ren
   function drawCreation(){
     creationPage.dataset.step=creationStep;
     creationPage.replaceChildren();
-    const heading=banner('Create a raid team',creationStep==='size'?'Choose a raid size to continue.':'Enter your team information.','All raid teams',()=>{creating=false;path();drawLanding();});
+    const heading=banner('Create a Raid Team',creationStep==='size'?'Choose a raid size to continue.':'Enter your team information.','All raid teams',()=>{creating=false;path();drawLanding();});
     const cards=el('div',null,'team-size-cards');cards.setAttribute('role','group');cards.setAttribute('aria-label','Choose raid size');
     const continueActions=el('div',null,'team-create-next');const next=btn('Next',()=>{if(![10,20,40].includes(Number(size.value)))return;creationStep='details';drawCreation();name.focus();},'raid-primary');continueActions.append(next);
     function choose(value){size.value=String(value);continueActions.hidden=creationStep!=='size';selectedSize.textContent=value+'-player team · WoW Forever';for(const card of cards.children)card.setAttribute('aria-pressed',String(card.dataset.raidSize===String(value)));}
