@@ -47,11 +47,14 @@ function toolHeader(title,summary=''){
 export function publicPlanner(path,account){
   const talent=path==='/talent-builder',gear=path==='/gear-planner',title=talent?'Talent Builder':gear?'Gear Planner':'Group Comp';
   const next=gear?'/gear-planner?public=1':path;
-  const bar=`<div class="plan-actions" data-sync="${account?'account':'browser'}">
+  const bar=`<div class="plan-actions gear-actions" data-sync="${account?'account':'browser'}">
     <label>Saved plans<select id="plans" aria-label="Saved plans"><option value="">Choose a plan</option></select></label>
     <label>${gear?'Build':'Plan'} name<input id="planName" maxlength="60" aria-label="Plan name" placeholder="${gear?'Raid BiS':'My plan'}"></label>
-    <button id="savePlan">Save ${gear?'build':'plan'}</button><button id="sharePlan">Copy link</button>
-    <button id="deletePlan" hidden>Delete</button>
+    <label>Specialization<input id="spec" maxlength="40" placeholder="Optional"></label>
+    <div class="actions" role="group" aria-label="Build actions">
+      <button id="deletePlan" hidden>Delete</button>
+      <button id="savePlan">Save Build</button><button id="sharePlan">Copy Link</button>
+    </div>
     <span id="planStatus" role="status">${account?'Saved plans sync across devices.':'Save in this browser or sign in to sync.'}</span>
   </div>`;
   const copyLink=`<button id="sharePlan"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l2-2"/></svg>Copy link</button>`;

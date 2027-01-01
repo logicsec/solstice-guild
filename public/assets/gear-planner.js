@@ -1,7 +1,13 @@
 import { showSolsticeDialog } from './solstice-dialog.js?v=1';
 import { tablerIcon } from './icons.js?v=theme-3';
 import { gearItems, itemFitsSlot } from './gear-items.js';
-const slots=['Head','Neck','Shoulder','Back','Chest','Wrist','Hands','Waist','Legs','Feet','Finger 1','Finger 2','Trinket 1','Trinket 2','Main Hand','Off Hand','Ranged'];
+// Shirt and tabard are cosmetic and aren't part of a saved build.
+const columns={
+ gearLeft:['Head','Neck','Shoulder','Back','Chest','Wrist'],
+ gearRight:['Hands','Waist','Legs','Feet','Finger 1','Finger 2','Trinket 1','Trinket 2'],
+ gearWeapons:['Main Hand','Off Hand','Ranged']
+};
+const slots=Object.values(columns).flat();
 const isPublic=!!document.getElementById('planName');
 const $=id=>document.getElementById(id);
 let plannerCharacters=[],builds=[],current=null,catalog=gearItems,draft=new Map(),editingSlot=null,loading=false,loadVersion=0;
@@ -20,17 +26,57 @@ function updateCharacterReturn(){
  if(character?.armorySlug)params.set('name',character.armorySlug);
  link.href='/character?'+params;link.textContent='Return to '+name;
 }
+// Show only the linked character's current appearance. Planned items have no display IDs.
+async function loadPreview(name){
+ const preview=$('gearPreview');
+ preview.hidden=true;
+ preview.replaceChildren();
+ const slug=plannerCharacters.find(c=>c.name===name)?.armorySlug;
+ if(!slug)return;
+ const version=loadVersion;
+ try{
+  const response=await fetch('/api/armory?name='+encodeURIComponent(slug)+'&region=us');
+  if(!response.ok)return;
+  const {character}=await response.json();
+  const src=character?.render||character?.portrait;
+  if(!src||version!==loadVersion)return;
+  const image=element('img');
+  image.alt=name+' in currently equipped gear';
+  if(character.renderStyle==='main-raw')image.className='character-model-raw';
+  image.src=src;
+  await image.decode();
+  if(version!==loadVersion)return;
+  preview.replaceChildren(image,element('span',name+' · Current gear','preview-caption'));
+  preview.hidden=false;
+ }catch{ /* Keep the equipment totals in the center if the Armory is unavailable. */ }
+}
 function draw(){
  if(!isPublic)updateCharacterReturn();
- $('slots').replaceChildren();
  const lookup=new Map(catalog.map(item=>[item.id,item]));
- for(const slot of slots){
-  const item=draft.get(slot),details=lookup.get(item?.item_id);
-  const box=element('button',null,'gear-slot');box.type='button';box.dataset.slot=slot;box.setAttribute('aria-label',slot+': '+(item?.item_name||'Choose item'));
-  box.style.setProperty('--item-color',colors[details?.quality]||'var(--ink)');
-  const copy=element('span',null,'gear-slot-copy');copy.append(element('small',slot),element('strong',item?.item_name||(item?'Item '+item.item_id:'Choose item')),element('small',item?[details?.ilvl?'iLvl '+details.ilvl:'',item.priority,details?.source].filter(Boolean).join(' · '):'No target selected'));
-  box.append(icon(details),copy);if(item?.acquired)box.append(element('span','Acquired','gear-state'));
-  box.addEventListener('click',()=>openPicker(slot));$('slots').append(box);
+ for(const [id,group] of Object.entries(columns)){
+  const column=$(id);
+  column.replaceChildren();
+  for(const slot of group){
+   const item=draft.get(slot),details=lookup.get(item?.item_id);
+   const box=element('button',null,'gear-slot character-slot-button');
+   box.type='button';
+   box.dataset.slot=slot;
+   const title=item?.item_name||(item?'Item '+item.item_id:slot);
+   box.setAttribute('aria-label',slot+': '+(item?title:'Choose item')+(item?.acquired?', acquired':''));
+   if(colors[details?.quality])box.style.setProperty('--gear-quality',colors[details.quality]);
+   const tile=element('span',null,'character-slot-icon');
+   tile.append(item?icon(details):tablerIcon('plus'));
+   const copy=element('span',null,'character-slot-copy');
+   copy.append(element('strong',title));
+   if(item){
+    copy.append(element('small',[slot,details?.ilvl?'iLvl '+details.ilvl:'',item.priority].filter(Boolean).join(' · ')));
+    if(details?.source)copy.append(element('small',details.source));
+    if(item.acquired)copy.append(element('small','Acquired','gear-state'));
+   }else copy.append(element('small','Choose item'));
+   box.append(tile,copy);
+   box.addEventListener('click',()=>openPicker(slot));
+   column.append(box);
+  }
  }
  const chosen=[...draft.values()];$('buildSummary').replaceChildren();
  for(const [label,value] of [['Slots planned',chosen.length+' / '+slots.length],['Acquired',chosen.filter(item=>item.acquired).length],['BiS targets',chosen.filter(item=>item.priority==='BiS').length]]){const cell=element('div');cell.append(element('strong',value),element('span',label,'muted'));$('buildSummary').append(cell)}
@@ -40,7 +86,7 @@ function draw(){
  for(const [key,label] of Object.entries(statLabels)){if(!stats[key])continue;const row=element('div');row.append(element('span',label),element('strong',new Intl.NumberFormat().format(stats[key])));$('gearStats').append(row)}
  if(!$('gearStats').children.length)$('gearStats').append(element('p','Select gear to see equipment totals.','muted'));
  if(unknown)$('gearStats').append(element('p',unknown+' item(s) missing from catalog totals.','muted'));
- $('equipmentTitle').textContent=$(isPublic?'planName':'title').value.trim()||'Target gear';
+ $('equipmentTitle').textContent=$(isPublic?'planName':'title').value.trim()||'Target Gear';
 }
 function openPicker(slot){editingSlot=slot;const item=draft.get(slot);$('pickerTitle').textContent=slot;$('itemSearch').value='';$('manualId').value=item?.item_id||'';$('manualName').value=item?.item_name||'';$('itemPriority').value=item?.priority||'Upgrade';$('itemAcquired').checked=!!item?.acquired;$('pickerError').textContent='';$('removeItem').disabled=!item;renderPicker();$('itemPicker').showModal();$('itemSearch').focus()}
 function renderPicker(){
@@ -75,7 +121,7 @@ $('itemPriority').addEventListener('change',updateOptions);$('itemAcquired').add
 function updateOptions(){const item=draft.get(editingSlot);if(item){item.priority=$('itemPriority').value;item.acquired=$('itemAcquired').checked;draw();message('Unsaved changes. Save the build to keep this plan.')}}
 function selected(){return builds.find(b=>b.id===$('build').value)||null}
 function choose(){current=selected();draft=new Map((current?.items??[]).map(item=>[item.slot,{...item,acquired:!!item.acquired}]));$('title').value=current?.title||'';$('spec').value=current?.spec||'';draw()}
-async function load(){const version=++loadVersion,character=$('character').value;loading=true;$('save').disabled=true;try{if(!character){builds=[];current=null;draft.clear();$('build').replaceChildren(new Option('New build',''));draw();return}const data=await api(null,'?character='+encodeURIComponent(character));if(version!==loadVersion)return;builds=data.builds;$('build').replaceChildren(new Option('New build',''));for(const b of builds)$('build').add(new Option((b.is_active?'★ ':'')+b.title,b.id));$('build').value=builds[0]?.id||'';choose()}finally{if(version===loadVersion){loading=false;$('save').disabled=!$('character').value}}}
+async function load(){const version=++loadVersion,character=$('character').value;loadPreview(character);loading=true;$('save').disabled=true;try{if(!character){builds=[];current=null;draft.clear();$('build').replaceChildren(new Option('New build',''));draw();return}const data=await api(null,'?character='+encodeURIComponent(character));if(version!==loadVersion)return;builds=data.builds;$('build').replaceChildren(new Option('New build',''));for(const b of builds)$('build').add(new Option((b.is_active?'★ ':'')+b.title,b.id));$('build').value=builds[0]?.id||'';choose()}finally{if(version===loadVersion){loading=false;$('save').disabled=!$('character').value}}}
 if(isPublic){
  const {planControls}=await import('./public-plans.js');
  planControls('gear',()=>({spec:$('spec').value,items:[...draft.values()]}),plan=>{
@@ -90,7 +136,7 @@ if(isPublic){
  $('catalogStatus').textContent='WoWSims Forever · '+catalog.length.toLocaleString()+' items';
 }else{
 $('character').addEventListener('change',()=>{document.dispatchEvent(new CustomEvent('guild-character-selected',{detail:{name:$('character').value}}));load().catch(e=>message(e.message))});
-document.addEventListener('guild-character-change',event=>{const name=event.detail.name;if ([...$('character').options].some(option=>option.value === name) && $('character').value !== name) {$('character').value=name;load().catch(e=>message(e.message));}});$('build').addEventListener('change',choose);$('title').addEventListener('input',()=>$('equipmentTitle').textContent=$(isPublic?'planName':'title').value.trim()||'Target gear');
+document.addEventListener('guild-character-change',event=>{const name=event.detail.name;if ([...$('character').options].some(option=>option.value === name) && $('character').value !== name) {$('character').value=name;load().catch(e=>message(e.message));}});$('build').addEventListener('change',choose);$('title').addEventListener('input',()=>$('equipmentTitle').textContent=$(isPublic?'planName':'title').value.trim()||'Target Gear');
 $('save').addEventListener('click',async()=>{
  if(loading)return;
  $('save').disabled=true;

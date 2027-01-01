@@ -528,7 +528,7 @@ dialog::backdrop{background:#000b}dialog form{float:right}.history{display:grid;
 </style>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 ${privacyScript}
-<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-3"><link rel="stylesheet" href="/assets/theme.css?v=solstice-guild-titles-1" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-guild-titles-1&amp;retry='+Date.now()"><link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/soft-reserve.css?v=26"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
+<link rel="stylesheet" href="/assets/home.css?v=solstice-macwall-3"><link rel="stylesheet" href="/assets/theme.css?v=solstice-equipment-1" onerror="this.onerror=null;this.href='/assets/theme.css?v=solstice-equipment-1&amp;retry='+Date.now()"><link rel="stylesheet" href="/assets/recruitment.css?v=1"><link rel="stylesheet" href="/assets/soft-reserve.css?v=26"><script src="/assets/mobile-tables.js?v=1" defer></script></head><body class="guild-app"><main>
 <div class="guild-topbar">
 <nav class="guild-nav" aria-label="Guild tools"><div class="guild-nav-items" hidden><button id="raidTab" aria-pressed="false" hidden>Guild Hall</button></div></nav></div>
 <section id="marketHero" class="hero guild-page-heading" aria-labelledby="marketTitle">
