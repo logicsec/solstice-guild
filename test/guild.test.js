@@ -106,7 +106,10 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal(visitor.headers.get('location'), '/?login=membership');
   const visitorCookie=visitor.headers.getSetCookie().find(value=>value.startsWith('__Host-solstice-session=')).split(';')[0];
   assert.equal((await send('/api/session',{headers:{cookie:visitorCookie}})).status,401);
-  assert.match(await (await send('/gear-planner?public=1',{headers:{cookie:visitorCookie}})).text(),/data-sync="account"/);
+  const publicGearHtml = await (await send('/gear-planner?public=1',{headers:{cookie:visitorCookie}})).text();
+  assert.match(publicGearHtml,/data-sync="account"/);
+  assert.match(publicGearHtml,/aria-label="Build actions">[\s\S]*?id="savePlan"[\s\S]*?id="sharePlan"/);
+  assert.doesNotMatch(publicGearHtml,/id="plannerCharacterReturn"/);
   isMember = true;
   assert.equal((await signIn('//bad.example/')).headers.get('location'), '/');
   const loginStarted = Date.now();
@@ -136,6 +139,11 @@ test('Discord membership, invite-link return, SPA, raid RSVP and sign-out', asyn
   assert.equal((plannerHtml.match(/id="save"/g) ?? []).length,1);
   assert.match(plannerHtml,/class="panel planner-equipment"/);
   assert.match(plannerHtml,/class="panel planner-stats"/);
+  for (const sheet of [publicGearHtml,plannerHtml]) {
+    for (const id of ['gearLeft','gearRight','gearWeapons','gearStats','gearPreview','spec','itemPicker']) {
+      assert.equal(sheet.split('id="'+id+'"').length-1,1,'one '+id+' per planner');
+    }
+  }
   assert.match(plannerHtml,/assets\/theme\.css/);
   const tablerSprite = fs.readFileSync(new URL('../public/assets/tabler-icons.svg',import.meta.url),'utf8');
   assert.equal((tablerSprite.match(/<svg\b/g) ?? []).length,1,'sprite has only one SVG root');

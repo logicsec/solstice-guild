@@ -9,21 +9,21 @@ const settings = publicBar || `<header class="planner-header guild-page-heading"
   <label>Character<select id="character"></select></label><label>Saved build<select id="build"><option value="">New build</option></select></label><label>Build name<input id="title" maxlength="60" placeholder="Raid BiS"></label><label>Specialization<input id="spec" maxlength="40" placeholder="Optional"></label><div class="actions"><button id="save">Save Build</button><button id="activate">Set Active</button><button id="delete">Delete</button></div><p class="status" id="plannerStatus" role="status"></p><p class="muted">Your active build is shared with raid organizers. Gear targets do not create soft reservations.</p></section>`;
 const content = `<div class="planner-page">
 ${settings}
-<section class="panel planner-equipment character-page-root">
+<section class="panel planner-equipment">
   <div class="planner-toolbar"><h2 id="equipmentTitle">Target Gear</h2><span class="muted">Select a slot to choose an item</span></div>
-  <div class="character-equipment-card">
+  <div class="character-page-root"><div class="character-equipment-card">
     <div id="slots" class="character-sheet equipment-with-model">
       <div id="gearLeft" class="character-gear"></div>
       <div id="gearPreview" class="character-showcase" hidden></div>
       <div id="gearRight" class="character-gear character-gear-right"></div>
       <div id="gearWeapons" class="character-weapons"></div>
-      <section class="planner-stats">
+      <section class="panel planner-stats">
         <h3>Equipment Stats</h3>
         <div id="gearStats"></div>
         <p class="muted">Base stats before enchants, buffs, and random suffixes.</p>
       </section>
     </div>
-  </div>
+  </div></div>
   <div class="planner-source"><span id="catalogStatus" role="status">Checking WoWSims Forever database…</span>
     <a href="https://github.com/wowsims/forever" target="_blank" rel="noopener noreferrer">WoWSims Forever</a></div>
 </section>
